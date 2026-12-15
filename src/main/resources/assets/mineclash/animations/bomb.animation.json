@@ -1,0 +1,20 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"idle": {
+			"loop": true,
+			"bones": {
+				"Bomb": {
+					"rotation": {
+						"0.0": {
+							"post": {
+								"vector": ["-540*query.anim_time", "-query.body_y_rotation", 0]
+							},
+							"lerp_mode": "catmullrom"
+						}
+					}
+				}
+			}
+		}
+	}
+}

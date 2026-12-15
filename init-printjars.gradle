@@ -1,0 +1,14 @@
+allprojects {
+    afterEvaluate { p ->
+        if (p == rootProject) {
+            p.tasks.register("printRuntimeJars") {
+                doLast {
+                    def cfg = p.configurations.findByName("runtimeClasspath")
+                    if (cfg != null) {
+                        cfg.files.sort { it.name }.each { println(it.absolutePath) }
+                    }
+                }
+            }
+        }
+    }
+}

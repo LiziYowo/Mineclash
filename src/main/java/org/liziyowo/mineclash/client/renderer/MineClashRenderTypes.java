@@ -1,0 +1,147 @@
+package org.liziyowo.mineclash.client.renderer;
+
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.Util;
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.resources.ResourceLocation;
+
+import java.util.function.Function;
+
+public final class MineClashRenderTypes extends RenderStateShard {
+
+    public static final RenderType HEALTH_BAR = RenderType.create(
+            "mineclash_health_bar",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS,
+            786432,
+            RenderType.CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(NO_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false)
+    );
+
+    /**
+     * 状态罩色（狂暴紫 / 冰冻蓝）共用的半透明渲染类型：沿用原版实体半透明着色器，但只写颜色、
+     * 不写深度（{@code LEQUAL} + {@code COLOR_WRITE}），避免与本体 z-fighting 闪烁。
+     *
+     * <p>关键在于贴图随实体走：用模型/实体的自身贴图而非纯白，于是本该透明的部位
+     * （盔甲层、第二层皮肤、半透贴图）按贴图 alpha 自然不渲染，不会被罩色染上颜色。
+     * 颜色与不透明度由顶点色 ARGB 决定（乘在贴图之上）。</p>
+     */
+    private static final Function<ResourceLocation, RenderType> TINT_SHELL = Util.memoize(texture ->
+            RenderType.create(
+                    "mineclash_tint_shell",
+                    DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS,
+                    1536,
+                    false,
+                    false,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
+                            .setTextureState(new TextureStateShard(texture, false, false))
+                            .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                            .setLightmapState(LIGHTMAP)
+                            .setOverlayState(OVERLAY)
+                            .setCullState(NO_CULL)
+                            .setDepthTestState(LEQUAL_DEPTH_TEST)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .createCompositeState(false)
+            ));
+
+    public static RenderType tintShell(ResourceLocation texture) {
+        return TINT_SHELL.apply(texture);
+    }
+
+    public static final RenderType ICE_RENDER_TYPE = RenderType.create(
+            "mineclash_frozen_ice",
+            DefaultVertexFormat.NEW_ENTITY,
+            VertexFormat.Mode.QUADS,
+            1536,
+            false,
+            false,
+            RenderType.CompositeState.builder()
+                    .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
+                    .setTextureState(new TextureStateShard(FrozenOverlay.ICE_TEXTURE, false, false))
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setLightmapState(LIGHTMAP)
+                    .setOverlayState(OVERLAY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false)
+    );
+
+    public static final RenderType ZAP_ARC = RenderType.create(
+            "mineclash_zap_arc",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS,
+            4096,
+            RenderType.CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false)
+    );
+
+    public static final RenderType ZAP_IMPACT = RenderType.create(
+            "mineclash_zap_impact",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS,
+            8192,
+            RenderType.CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false)
+    );
+
+    public static final RenderType SHOCKWAVE = RenderType.create(
+            "mineclash_shockwave",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS,
+            4096,
+            RenderType.CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false)
+    );
+
+    private static final Function<ResourceLocation, RenderType> GLOW_LAYER = Util.memoize(texture ->
+            RenderType.create(
+                    "mineclash_glow_layer",
+                    DefaultVertexFormat.NEW_ENTITY,
+                    VertexFormat.Mode.QUADS,
+                    1536,
+                    false,
+                    false,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
+                            .setTextureState(new TextureStateShard(texture, false, false))
+                            .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                            .setLightmapState(LIGHTMAP)
+                            .setOverlayState(OVERLAY)
+                            .setCullState(NO_CULL)
+                            .setDepthTestState(LEQUAL_DEPTH_TEST)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .createCompositeState(false)
+            ));
+
+    public static RenderType glowLayer(ResourceLocation texture) {
+        return GLOW_LAYER.apply(texture);
+    }
+
+    private MineClashRenderTypes(String name, Runnable setup, Runnable teardown) {
+        super(name, setup, teardown);
+    }
+}

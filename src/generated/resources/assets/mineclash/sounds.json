@@ -1,0 +1,444 @@
+{
+  "entity.barbarian.attack": {
+    "sounds": [
+      "mineclash:entity/barbarians/attack1",
+      "mineclash:entity/barbarians/attack2",
+      "mineclash:entity/barbarians/attack3",
+      "mineclash:entity/barbarians/attack4",
+      "mineclash:entity/barbarians/attack5",
+      "mineclash:entity/barbarians/attack6",
+      "mineclash:entity/barbarians/attack7"
+    ]
+  },
+  "entity.barbarian.step": {
+    "sounds": [
+      "mineclash:entity/barbarians/step1",
+      "mineclash:entity/barbarians/step2",
+      "mineclash:entity/barbarians/step3",
+      "mineclash:entity/barbarians/step4",
+      "mineclash:entity/barbarians/step5",
+      "mineclash:entity/barbarians/step6"
+    ]
+  },
+  "entity.bomber.attack": {
+    "sounds": [
+      "mineclash:entity/bomber/attack"
+    ]
+  },
+  "entity.bomber.evolution.step": {
+    "sounds": [
+      "mineclash:entity/bomber/evolution/step"
+    ]
+  },
+  "entity.bomber.explode": {
+    "sounds": [
+      "mineclash:entity/bomber/explode"
+    ]
+  },
+  "entity.bomber.step": {
+    "sounds": [
+      "mineclash:entity/bomber/step"
+    ]
+  },
+  "entity.evolved_mega_knight.attack": {
+    "sounds": [
+      "mineclash:entity/mega_knight/evolution/attack1",
+      "mineclash:entity/mega_knight/evolution/attack2",
+      "mineclash:entity/mega_knight/evolution/attack3",
+      "mineclash:entity/mega_knight/evolution/attack4",
+      "mineclash:entity/mega_knight/evolution/attack5"
+    ]
+  },
+  "entity.evolved_mega_knight.heavy_hit": {
+    "sounds": [
+      "mineclash:entity/mega_knight/evolution/heavy_hit"
+    ]
+  },
+  "entity.evolved_mega_knight.hit": {
+    "sounds": [
+      "mineclash:entity/mega_knight/evolution/hit"
+    ]
+  },
+  "entity.evolved_mega_knight.jump": {
+    "sounds": [
+      "mineclash:entity/mega_knight/evolution/jump"
+    ]
+  },
+  "entity.evolved_mega_knight.land": {
+    "sounds": [
+      "mineclash:entity/mega_knight/evolution/land"
+    ]
+  },
+  "entity.evolved_mega_knight.prepare": {
+    "sounds": [
+      "mineclash:entity/mega_knight/evolution/prepare"
+    ]
+  },
+  "entity.evolved_mega_knight.step": {
+    "sounds": [
+      "mineclash:entity/mega_knight/evolution/step"
+    ]
+  },
+  "entity.evolved_pekka.attack": {
+    "sounds": [
+      "mineclash:entity/pekka/evolution/attack"
+    ]
+  },
+  "entity.evolved_pekka.heal": {
+    "sounds": [
+      "mineclash:entity/pekka/evolution/heal"
+    ]
+  },
+  "entity.evolved_pekka.hit": {
+    "sounds": [
+      "mineclash:entity/pekka/evolution/hit"
+    ]
+  },
+  "entity.evolved_pekka.step": {
+    "sounds": [
+      "mineclash:entity/pekka/evolution/step"
+    ]
+  },
+  "entity.evolved_valkyrie.attack": {
+    "sounds": [
+      "mineclash:entity/valkyrie/evolution/attack1",
+      "mineclash:entity/valkyrie/evolution/attack2",
+      "mineclash:entity/valkyrie/evolution/attack3",
+      "mineclash:entity/valkyrie/evolution/attack4",
+      "mineclash:entity/valkyrie/evolution/attack5"
+    ]
+  },
+  "entity.evolved_witch.attack": {
+    "sounds": [
+      "mineclash:entity/witch/evolution/attack"
+    ]
+  },
+  "entity.evolved_witch.summon": {
+    "sounds": [
+      "mineclash:entity/witch/evolution/summon1",
+      "mineclash:entity/witch/evolution/summon2",
+      "mineclash:entity/witch/evolution/summon3",
+      "mineclash:entity/witch/evolution/summon4",
+      "mineclash:entity/witch/evolution/summon5"
+    ]
+  },
+  "entity.general_gerry.death": {
+    "sounds": [
+      "mineclash:entity/skeletons/general/death1",
+      "mineclash:entity/skeletons/general/death2"
+    ]
+  },
+  "entity.get_evolved": {
+    "sounds": [
+      "mineclash:entity/get_evolved"
+    ]
+  },
+  "entity.golem.attack": {
+    "sounds": [
+      "mineclash:entity/golem/attack"
+    ]
+  },
+  "entity.golem.death": {
+    "sounds": [
+      "mineclash:entity/golem/death"
+    ]
+  },
+  "entity.golem.hit": {
+    "sounds": [
+      "mineclash:entity/golem/hit"
+    ]
+  },
+  "entity.golem.step": {
+    "sounds": [
+      "mineclash:entity/golem/step"
+    ]
+  },
+  "entity.guard.attack": {
+    "sounds": [
+      "mineclash:entity/skeletons/guard/attack"
+    ]
+  },
+  "entity.guard.shield_break": {
+    "sounds": [
+      "mineclash:entity/skeletons/guard/shield_break"
+    ]
+  },
+  "entity.guard.step": {
+    "sounds": [
+      "mineclash:entity/skeletons/guard/step"
+    ]
+  },
+  "entity.hero_mini_pekka.boost": {
+    "sounds": [
+      "mineclash:entity/mini_pekka/hero/boost"
+    ]
+  },
+  "entity.hero_mini_pekka.skill": {
+    "sounds": [
+      "mineclash:entity/mini_pekka/hero/skill1",
+      "mineclash:entity/mini_pekka/hero/skill2",
+      "mineclash:entity/mini_pekka/hero/skill3"
+    ]
+  },
+  "entity.knight.hit": {
+    "sounds": [
+      "mineclash:entity/knight/hit"
+    ]
+  },
+  "entity.knight.shield": {
+    "sounds": [
+      "mineclash:entity/knight/shield"
+    ]
+  },
+  "entity.knight.step": {
+    "sounds": [
+      "mineclash:entity/knight/step1",
+      "mineclash:entity/knight/step2",
+      "mineclash:entity/knight/step3",
+      "mineclash:entity/knight/step4"
+    ]
+  },
+  "entity.mega_knight.attack": {
+    "sounds": [
+      "mineclash:entity/mega_knight/attack1",
+      "mineclash:entity/mega_knight/attack2",
+      "mineclash:entity/mega_knight/attack3"
+    ]
+  },
+  "entity.mega_knight.heavy_hit": {
+    "sounds": [
+      "mineclash:entity/mega_knight/heavy_hit"
+    ]
+  },
+  "entity.mega_knight.hit": {
+    "sounds": [
+      "mineclash:entity/mega_knight/hit"
+    ]
+  },
+  "entity.mega_knight.jump": {
+    "sounds": [
+      "mineclash:entity/mega_knight/jump"
+    ]
+  },
+  "entity.mega_knight.prepare": {
+    "sounds": [
+      "mineclash:entity/mega_knight/prepare"
+    ]
+  },
+  "entity.mini_pekka.attack": {
+    "sounds": [
+      "mineclash:entity/mini_pekka/attack"
+    ]
+  },
+  "entity.mini_pekka.hit": {
+    "sounds": [
+      "mineclash:entity/mini_pekka/hit"
+    ]
+  },
+  "entity.mini_pekka.step": {
+    "sounds": [
+      "mineclash:entity/mini_pekka/step"
+    ]
+  },
+  "entity.monk.attack": {
+    "sounds": [
+      "mineclash:entity/monk/attack"
+    ]
+  },
+  "entity.monk.death": {
+    "sounds": [
+      "mineclash:entity/monk/death"
+    ]
+  },
+  "entity.monk.hit": {
+    "sounds": [
+      "mineclash:entity/monk/hit"
+    ]
+  },
+  "entity.monk.reflect": {
+    "sounds": [
+      "mineclash:entity/monk/reflect"
+    ]
+  },
+  "entity.monk.skill": {
+    "sounds": [
+      "mineclash:entity/monk/skill"
+    ]
+  },
+  "entity.musket.reload": {
+    "sounds": [
+      "mineclash:entity/musket/reload"
+    ]
+  },
+  "entity.newspaper_zombie.enrage": {
+    "sounds": [
+      "mineclash:entity/newspaper_zombie/enrage1",
+      "mineclash:entity/newspaper_zombie/enrage2"
+    ]
+  },
+  "entity.newspaper_zombie.paperrip": {
+    "sounds": [
+      "mineclash:entity/newspaper_zombie/paperrip1",
+      "mineclash:entity/newspaper_zombie/paperrip2",
+      "mineclash:entity/newspaper_zombie/paperrip3",
+      "mineclash:entity/newspaper_zombie/paperrip4"
+    ]
+  },
+  "entity.newspaper_zombie.rage": {
+    "sounds": [
+      "mineclash:entity/newspaper_zombie/rage1",
+      "mineclash:entity/newspaper_zombie/rage2",
+      "mineclash:entity/newspaper_zombie/rage3"
+    ]
+  },
+  "entity.pekka.attack": {
+    "sounds": [
+      "mineclash:entity/pekka/attack"
+    ]
+  },
+  "entity.pekka.death": {
+    "sounds": [
+      "mineclash:entity/pekka/death"
+    ]
+  },
+  "entity.pekka.hit": {
+    "sounds": [
+      "mineclash:entity/pekka/hit"
+    ]
+  },
+  "entity.pekka.step": {
+    "sounds": [
+      "mineclash:entity/pekka/step"
+    ]
+  },
+  "entity.royal_recruit.attack": {
+    "sounds": [
+      "mineclash:entity/royal_recruits/attack"
+    ]
+  },
+  "entity.royal_recruits.charge": {
+    "sounds": [
+      "mineclash:entity/royal_recruits/charge"
+    ]
+  },
+  "entity.royal_recruits.shield_break": {
+    "sounds": [
+      "mineclash:entity/royal_recruits/shield_break"
+    ]
+  },
+  "entity.skeleton.attack": {
+    "sounds": [
+      "mineclash:entity/skeletons/attack"
+    ]
+  },
+  "entity.skeleton.change": {
+    "sounds": [
+      "mineclash:entity/skeletons/soul/change"
+    ]
+  },
+  "entity.skeleton.hit": {
+    "sounds": [
+      "mineclash:entity/skeletons/hit1",
+      "mineclash:entity/skeletons/hit2",
+      "mineclash:entity/skeletons/hit3",
+      "mineclash:entity/skeletons/hit4"
+    ]
+  },
+  "entity.skeleton.horn": {
+    "sounds": [
+      "mineclash:entity/skeletons/soul/horn"
+    ]
+  },
+  "entity.skeleton.step": {
+    "sounds": [
+      "mineclash:entity/skeletons/step"
+    ]
+  },
+  "entity.spirits.attack": {
+    "sounds": [
+      "mineclash:entity/spirits/attack"
+    ]
+  },
+  "entity.spirits.ice.death": {
+    "sounds": [
+      "mineclash:entity/spirits/ice/death1",
+      "mineclash:entity/spirits/ice/death2"
+    ]
+  },
+  "entity.spirits.ice.explode": {
+    "sounds": [
+      "mineclash:entity/spirits/ice/explode"
+    ]
+  },
+  "entity.super_mini_pekka.attack": {
+    "sounds": [
+      "mineclash:entity/mini_pekka/super/attack"
+    ]
+  },
+  "entity.three_musketeers.attack": {
+    "sounds": [
+      "mineclash:entity/three_musketeers/attack1",
+      "mineclash:entity/three_musketeers/attack2",
+      "mineclash:entity/three_musketeers/attack3"
+    ]
+  },
+  "entity.three_musketeers.fire": {
+    "sounds": [
+      "mineclash:entity/three_musketeers/fire1",
+      "mineclash:entity/three_musketeers/fire2",
+      "mineclash:entity/three_musketeers/fire3"
+    ]
+  },
+  "entity.valkyrie.attack": {
+    "sounds": [
+      "mineclash:entity/valkyrie/attack1",
+      "mineclash:entity/valkyrie/attack2",
+      "mineclash:entity/valkyrie/attack3",
+      "mineclash:entity/valkyrie/attack4",
+      "mineclash:entity/valkyrie/attack5",
+      "mineclash:entity/valkyrie/attack6",
+      "mineclash:entity/valkyrie/attack7"
+    ]
+  },
+  "entity.valkyrie.hit": {
+    "sounds": [
+      "mineclash:entity/valkyrie/hit"
+    ]
+  },
+  "entity.valkyrie.step": {
+    "sounds": [
+      "mineclash:entity/valkyrie/step"
+    ]
+  },
+  "entity.witch.attack": {
+    "sounds": [
+      "mineclash:entity/witch/attack"
+    ]
+  },
+  "entity.witch.hit": {
+    "sounds": [
+      "mineclash:entity/witch/magic_ball/hit"
+    ]
+  },
+  "entity.witch.step": {
+    "sounds": [
+      "mineclash:entity/witch/step"
+    ]
+  },
+  "entity.witch.summon": {
+    "sounds": [
+      "mineclash:entity/witch/summon"
+    ]
+  },
+  "entity.zap.attack": {
+    "sounds": [
+      "mineclash:entity/zap/attack1",
+      "mineclash:entity/zap/attack2"
+    ]
+  },
+  "entity.zappies.death": {
+    "sounds": [
+      "mineclash:entity/zappies/death"
+    ]
+  }
+}

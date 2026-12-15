@@ -1,0 +1,26 @@
+{
+  "values": [
+    "mineclash:skeleton",
+    "mineclash:royal_recruits",
+    "mineclash:elite_musketeer",
+    "mineclash:knight_zombie",
+    "mineclash:ice_spirit",
+    "mineclash:tower_princess",
+    "mineclash:pekka",
+    "mineclash:mini_pekka",
+    "mineclash:super_mini_pekka",
+    "mineclash:zappies",
+    "mineclash:golem",
+    "mineclash:valkyrie",
+    "mineclash:monk",
+    "mineclash:mega_knight",
+    "mineclash:guard",
+    "mineclash:skeleton_servant",
+    "mineclash:skeleton_general",
+    "mineclash:witch",
+    "mineclash:bomber",
+    "mineclash:barbarian",
+    "mineclash:elite_barbarian",
+    "#mineclash:buildings"
+  ]
+}

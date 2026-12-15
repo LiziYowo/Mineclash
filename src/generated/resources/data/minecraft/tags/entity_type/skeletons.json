@@ -1,0 +1,13 @@
+{
+  "values": [
+    "minecraft:skeleton",
+    "minecraft:stray",
+    "minecraft:wither_skeleton",
+    "minecraft:skeleton_horse",
+    "minecraft:bogged",
+    "mineclash:skeleton",
+    "mineclash:guard",
+    "mineclash:skeleton_servant",
+    "mineclash:skeleton_general"
+  ]
+}

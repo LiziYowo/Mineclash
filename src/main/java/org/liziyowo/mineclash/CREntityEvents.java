@@ -1,0 +1,134 @@
+package org.liziyowo.mineclash;
+
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.entity.monster.Vex;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import org.liziyowo.mineclash.datagen.CRDamageTypeTagsProvider;
+import org.liziyowo.mineclash.datagen.CREntityTypesProvider;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import org.liziyowo.mineclash.entity.ai.WitchTargeting;
+import org.liziyowo.mineclash.entity.mob.*;
+
+@EventBusSubscriber(modid = MineClash.MODID/*,bus = EventBusSubscriber.Bus.MOD*/)
+public class CREntityEvents {
+    @SubscribeEvent
+    public static void onLivingIncomingDamage(LivingIncomingDamageEvent event){
+        float rawDamage = event.getAmount();
+        float fixedDamage = rawDamage;
+        Entity causer = event.getSource().getEntity();
+        Entity direct = event.getSource().getDirectEntity();
+        Entity entity = event.getEntity();
+        if (causer != null){
+            if (causer.getType().is(CREntityTypesProvider.BUILDING_DESTROYERS)){
+                if (entity.getType().is(CREntityTypesProvider.BUILDINGS)){
+                    fixedDamage *= 2.0f;
+                }
+            }
+        }
+        if (entity.getType().is(EntityTypeTags.FREEZE_IMMUNE_ENTITY_TYPES) && event.getSource().is(DamageTypeTags.IS_FREEZING)){
+            event.setCanceled(true);
+        }
+        if (entity instanceof LivingEntity livingEntity
+                && event.getSource().is(DamageTypeTags.IS_FIRE)
+                && CRUtils.isFrozen(livingEntity)) {
+            CRUtils.meltFreeze(livingEntity);
+        }
+        if ((entity.getType().is(CREntityTypesProvider.CONDUCTIVE) || entity.isInWaterRainOrBubble()) && event.getSource().is(CRDamageTypeTagsProvider.IS_ELECTRIC)){
+            fixedDamage *= 2.0f;
+        }
+        float multiplier = 1.0f;
+        if (causer != null){
+            multiplier = (float) CRLeveled.multiplier(causer);
+        }else if (direct != null){
+            multiplier = (float) CRLeveled.multiplier(direct);
+        }
+        fixedDamage *= multiplier;
+        fixedDamage = Math.min(fixedDamage, 340000000000000000000000000000000000000F);
+        event.setAmount(fixedDamage);
+    }
+
+    @SubscribeEvent
+    public static void preLivingDamage(LivingDamageEvent.Pre event){
+        Entity attacker = event.getSource().getEntity();
+        Entity entity = event.getEntity();
+        DamageSource source = event.getSource();
+        float damage = event.getNewDamage();
+        if (entity instanceof ShieldedMob shieldMob){
+            if (shieldMob.canShieldBlock(source) && !shieldMob.isShieldBroken()){
+                if (damage < shieldMob.getShieldHealth()){
+                    shieldMob.shieldDamage(damage,source);
+                    event.setNewDamage(0);
+                }else {
+                    event.setNewDamage(shieldMob.damagePassOn(source) ? damage - shieldMob.getShieldHealth() : 0.0f);
+                    shieldMob.shieldDamage(damage,source);
+                }
+            }
+        }
+        event.setNewDamage((float) (event.getNewDamage() / CRLeveled.multiplier(entity)));
+    }
+
+    @SubscribeEvent
+    public static void onLivingDamage(LivingDamageEvent.Post event){
+        Entity attacker = event.getSource().getEntity();
+        Entity beAttacker = event.getEntity();
+        DamageSource source = event.getSource();
+        Float damage = event.getNewDamage();
+    }
+
+    /**
+     * 召唤物继承召唤者的等级：唤魔者召唤恼鬼时原版会先 {@code setOwner} 再加入世界，
+     * 因此入世界时直接把 owner 的等级复制过来，让恼鬼与唤魔者处于同一等级压制档位。
+     */
+    @SubscribeEvent
+    public static void onSummonedEntityJoinLevel(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide()) return;
+        if (!(event.getEntity() instanceof Vex vex)) return;
+        Mob owner = vex.getOwner();
+        if (owner != null) {
+            CRLeveled.set(vex, CRLeveled.of(owner));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onEntityTick(EntityTickEvent.Post event) {
+        if (event.getEntity().level().isClientSide) return;
+        if (!(event.getEntity() instanceof FallingBlockEntity falling)) return;
+
+        if (!falling.getPersistentData().getBoolean("SmashRisingBlock")) return;
+
+        if (falling.onGround() && falling.tickCount > 5) {
+            falling.discard();
+        }
+    }
+
+    /**
+     * 敌方索敌仲裁（{@link WitchTargeting}）：只仲裁“已经与女巫小队交战”的单位。
+     * 近战在当前小队内换更近、可见、合法的女巫 / 骷髅；远程保持首先选中的目标（短暂遮挡宽限 60 tick）。
+     * 不改变女巫自身的逃跑 / 走路 / 攻击间隔 / 射程 / 弹体。
+     */
+    @SubscribeEvent
+    public static void onLivingChangeTarget(LivingChangeTargetEvent event) {
+        if (event.isCanceled()) {
+            return;
+        }
+        if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide()) {
+            return;
+        }
+        LivingEntity proposed = event.getNewAboutToBeSetTarget();
+        LivingEntity chosen = WitchTargeting.choose(mob, proposed);
+        if (chosen != proposed) {
+            event.setNewAboutToBeSetTarget(chosen);
+        }
+    }
+}

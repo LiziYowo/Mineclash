@@ -1,0 +1,9 @@
+{
+  "values": [
+    "minecraft:magic",
+    "minecraft:indirect_magic",
+    "minecraft:sonic_boom",
+    "minecraft:thorns",
+    "#mineclash:is_spell"
+  ]
+}

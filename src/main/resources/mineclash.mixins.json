@@ -1,0 +1,30 @@
+{
+  "required": true,
+  "package": "org.liziyowo.mineclash.mixins",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "LivingEntityMixin",
+    "LivingEntityLevelMixin",
+    "AnimationControllerMixin",
+    "MobMixin",
+    "MobInvoker",
+    "GuardianMixin",
+    "PlayerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "overwrites": {
+    "requireAnnotations": true
+  },
+  "client": [
+    "EntityRenderDispatcherMixin",
+    "GeoEntityRendererMixin",
+    "LivingEntityRendererMixin",
+    "VanillaPoseFreezeMixin",
+    "AnimationStateMixin",
+    "KeyboardInputMixin",
+    "MouseHandlerMixin",
+    "MinecraftMixin"
+  ]
+}

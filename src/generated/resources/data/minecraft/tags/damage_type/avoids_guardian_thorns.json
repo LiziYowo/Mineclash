@@ -1,0 +1,11 @@
+{
+  "values": [
+    "minecraft:magic",
+    "minecraft:thorns",
+    "#minecraft:is_explosion",
+    "minecraft:sonic_boom",
+    "#minecraft:is_freezing",
+    "#mineclash:is_electric",
+    "#mineclash:is_spell"
+  ]
+}

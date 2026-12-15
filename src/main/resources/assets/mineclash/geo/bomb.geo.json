@@ -1,0 +1,26 @@
+{
+	"format_version": "1.12.0",
+	"minecraft:geometry": [
+		{
+			"description": {
+				"identifier": "geometry.bomb",
+				"texture_width": 64,
+				"texture_height": 64,
+				"visible_bounds_width": 2,
+				"visible_bounds_height": 3.5,
+				"visible_bounds_offset": [0, 1.25, 0]
+			},
+			"bones": [
+				{
+					"name": "Bomb",
+					"pivot": [0, 3.45878, 0],
+					"cubes": [
+						{"origin": [-3, -0.03333, -3], "size": [6, 6, 6], "uv": [0, 52]},
+						{"origin": [-1, 5.56667, -1], "size": [2, 2, 2], "uv": [18, 54]},
+						{"origin": [-0.5, 7.46667, -0.5], "size": [1, 2, 1], "uv": [0, 55]}
+					]
+				}
+			]
+		}
+	]
+}

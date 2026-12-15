@@ -1,0 +1,28 @@
+{
+    "vertex": "mineclash:volumetric_vfx",
+    "fragment": "mineclash:volumetric_vfx",
+    "samplers": [
+        { "name": "SceneDepth" }
+    ],
+    "uniforms": [
+        { "name": "Projection", "type": "matrix4x4", "count": 16, "values": [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] },
+        { "name": "InverseProjection", "type": "matrix4x4", "count": 16, "values": [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] },
+        { "name": "VolumeToView", "type": "matrix4x4", "count": 16, "values": [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] },
+        { "name": "ViewToVolume", "type": "matrix4x4", "count": 16, "values": [1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1] },
+        { "name": "TargetSize", "type": "float", "count": 2, "values": [1,1] },
+        { "name": "BoundsMin", "type": "float", "count": 3, "values": [0,0,0] },
+        { "name": "BoundsMax", "type": "float", "count": 3, "values": [0,0,0] },
+        { "name": "Params", "type": "float", "count": 4, "values": [0,0,0,1] },
+        { "name": "Shape", "type": "float", "count": 4, "values": [0.34,20,0,0] },
+        { "name": "ColorEdge", "type": "float", "count": 3, "values": [0.18,0.025,0.30] },
+        { "name": "ColorMid", "type": "float", "count": 3, "values": [0.67,0.15,0.80] },
+        { "name": "ColorCore", "type": "float", "count": 3, "values": [0.97,0.57,0.94] },
+        { "name": "Tail0", "type": "float", "count": 4, "values": [0,0,0,0] },
+        { "name": "Tail1", "type": "float", "count": 4, "values": [0,0,0,0] },
+        { "name": "Tail2", "type": "float", "count": 4, "values": [0,0,0,0] },
+        { "name": "Tail3", "type": "float", "count": 4, "values": [0,0,0,0] },
+        { "name": "Tail4", "type": "float", "count": 4, "values": [0,0,0,0] },
+        { "name": "Tail5", "type": "float", "count": 4, "values": [0,0,0,0] },
+        { "name": "Tail6", "type": "float", "count": 4, "values": [0,0,0,0] }
+    ]
+}
