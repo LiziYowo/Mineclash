@@ -20,7 +20,7 @@ MineClash 是一个面向 **Minecraft 1.21.1 / NeoForge** 的模组：它把《�
 | 加载器 | NeoForge 21.1.268 及以上（1.21.1） |
 | 必需依赖 | GeckoLib 4.9.6（NeoForge 1.21.1，需单独安装） |
 | Java | 21 |
-| 作者 | LiziYowo、YangXuKun、4y4u、AX_ZHANG、LieNiaoBiBai |
+| 作者 | LiziYowo |
 | 许可证 | All Rights Reserved（模组内容）；NeoForge MDK 模板文件为 MIT |
 
 ## 特性
@@ -119,7 +119,7 @@ src/generated/resources/  数据生成产物
 
 ## 作者
 
-LiziYowo、YangXuKun、4y4u、AX_ZHANG、LieNiaoBiBai
+LiziYowo
 
 ## 声明
 
