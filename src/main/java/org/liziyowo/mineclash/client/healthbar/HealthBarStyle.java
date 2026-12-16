@@ -6,36 +6,47 @@ import org.liziyowo.mineclash.MineClash;
 import java.util.Objects;
 
 /**
- * 血条的外观资源与几何参数。
+ * 主血条的外观资源与几何参数。
  *
- * <p>当前只有内置默认样式；后续接入数据驱动样式时，具体的资源路径、九宫格边距、
- * 高度和间距都从这里读取，渲染层不需要关心贴图细节。</p>
+ * <p>样式由 {@code assets/<namespace>/healthbar/styles/*.json} 定义，经
+ * {@link HealthBarStyleManager} 加载；渲染层只消费解析后的对象。</p>
  */
 public record HealthBarStyle(
+        int priority,
+        boolean tower,
+        float minMaxHealth,
+        float width,
+        float barHeight,
+        float fillInset,
         ResourceLocation trackTexture,
         ResourceLocation fillTexture,
-        ResourceLocation badgeTexture,
         Slice barSlice,
-        Slice badgeSlice,
-        float barHeight,
-        float shieldHeight,
-        float gap,
-        float badgePadding,
-        float badgeGap,
-        float fillInset
+        BadgeStyle badge,
+        HealthNumberStyle healthNumber,
+        boolean showWhenFull
 ) {
     public HealthBarStyle {
         Objects.requireNonNull(trackTexture, "trackTexture");
         Objects.requireNonNull(fillTexture, "fillTexture");
-        Objects.requireNonNull(badgeTexture, "badgeTexture");
         Objects.requireNonNull(barSlice, "barSlice");
-        Objects.requireNonNull(badgeSlice, "badgeSlice");
-        if (barHeight <= 0.0F || shieldHeight <= 0.0F) {
-            throw new IllegalArgumentException("bar heights must be positive");
+        Objects.requireNonNull(badge, "badge");
+        Objects.requireNonNull(healthNumber, "healthNumber");
+        if (width <= 0.0F || barHeight <= 0.0F) {
+            throw new IllegalArgumentException("width and barHeight must be positive");
         }
-        if (gap < 0.0F || badgePadding < 0.0F || badgeGap < 0.0F || fillInset < 0.0F) {
-            throw new IllegalArgumentException("paddings and gaps must be non-negative");
+        if (fillInset < 0.0F || fillInset * 2.0F >= barHeight) {
+            throw new IllegalArgumentException("fillInset must be non-negative and smaller than half the bar height");
         }
+        if (minMaxHealth < 0.0F) {
+            throw new IllegalArgumentException("minMaxHealth must be non-negative");
+        }
+    }
+
+    public enum BadgeColorMode {
+        /** 跟随队伍颜色；没有队伍时退回默认蓝色。 */
+        TEAM,
+        /** 使用 {@link BadgeStyle#color()}（白色表示原样使用贴图颜色）。 */
+        FIXED
     }
 
     /**
@@ -53,17 +64,58 @@ public record HealthBarStyle(
         }
     }
 
+    public record BadgeStyle(
+            ResourceLocation texture,
+            Slice slice,
+            float padding,
+            float gap,
+            float minWidth,
+            BadgeColorMode colorMode,
+            int color,
+            int textColor,
+            boolean textShadow
+    ) {
+        public BadgeStyle {
+            Objects.requireNonNull(texture, "badge texture");
+            Objects.requireNonNull(slice, "badge slice");
+            Objects.requireNonNull(colorMode, "badge colorMode");
+            if (padding < 0.0F || gap < 0.0F || minWidth < 0.0F) {
+                throw new IllegalArgumentException("badge paddings must be non-negative");
+            }
+        }
+    }
+
+    public record HealthNumberStyle(
+            boolean show,
+            int color,
+            boolean shadow,
+            float offsetX,
+            float offsetY
+    ) {
+    }
+
     public static final HealthBarStyle DEFAULT = new HealthBarStyle(
+            0,
+            false,
+            0.0F,
+            40.0F,
+            6.0F,
+            1.0F,
             MineClash.prefix("textures/gui/healthbar/track.png"),
             MineClash.prefix("textures/gui/healthbar/fill.png"),
-            MineClash.prefix("textures/gui/healthbar/badge.png"),
             new Slice(16, 6, 4.0F, 4.0F, 2.0F, 2.0F),
-            new Slice(16, 16, 4.0F, 4.0F, 4.0F, 4.0F),
-            6.0F,
-            5.0F,
-            1.0F,
-            3.0F,
-            1.0F,
-            1.0F
+            new BadgeStyle(
+                    MineClash.prefix("textures/gui/healthbar/badge.png"),
+                    new Slice(16, 16, 4.0F, 4.0F, 4.0F, 4.0F),
+                    3.0F,
+                    1.0F,
+                    0.0F,
+                    BadgeColorMode.TEAM,
+                    0xFFFFFFFF,
+                    0xFFFFFFFF,
+                    true
+            ),
+            new HealthNumberStyle(false, 0xFFFFFFFF, true, 0.0F, -10.0F),
+            false
     );
 }

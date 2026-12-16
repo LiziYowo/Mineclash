@@ -7,8 +7,10 @@ import com.mojang.logging.LogUtils;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import org.liziyowo.mineclash.MineClash;
+import org.liziyowo.mineclash.client.healthbar.HealthBarStyleReloadListener;
 import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.slf4j.Logger;
 
@@ -35,5 +37,10 @@ public final class CRClientSetup {
         } catch (IOException exception) {
             LOGGER.error("Failed to register volumetric_vfx shader", exception);
         }
+    }
+
+    @SubscribeEvent
+    public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener(new HealthBarStyleReloadListener());
     }
 }

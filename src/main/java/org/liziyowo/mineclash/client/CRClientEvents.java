@@ -132,7 +132,7 @@ public class CRClientEvents {
      * 头顶血条与护盾条：此时所有实体与半透明方块均已绘制完成，血条最后画，既不会被其他
      * 生物遮挡，也不会被水面染色。
      *
-     * <p>等级牌不在此绘制（Iris 只在实体渲染主循环内更新原版文字 shader 的 uniforms），
+     * <p>等级牌与生命数字不在此绘制（Iris 只在实体渲染主循环内更新原版文字 shader 的 uniforms），
      * 改由 {@code EntityRenderDispatcherMixin} 在实体渲染主循环内绘制。</p>
      */
     @SubscribeEvent

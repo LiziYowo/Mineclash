@@ -15,14 +15,10 @@ import org.liziyowo.mineclash.entity.mob.ShieldedMob;
  * 同一实体在后两阶段渲染共用的布局结果。
  *
  * <p>血条几何（AFTER_TRANSLUCENT_BLOCKS）与等级牌（实体渲染主循环）分别调用
- * {@link #create(LivingEntity, HealthBarStyle)}，因此锚点高度、狂暴缩放、等级与颜色必须完全由
- * 这里统一计算，避免两条渲染路径各自推进或漏掉缩放。</p>
+ * {@link #create(LivingEntity, HealthBarStyle, ShieldBarStyle)}，因此锚点高度、狂暴缩放、
+ * 等级与颜色必须完全由这里统一计算，避免两条渲染路径各自推进或漏掉缩放。</p>
  */
 public final class HealthBarLayout {
-    private static final float BAR_WIDTH_SHORT = 24.0F;
-    private static final float BAR_WIDTH_MEDIUM = 40.0F;
-    private static final float BAR_WIDTH_LONG = 56.0F;
-    private static final float BAR_WIDTH_LONGEST = 72.0F;
     private static final double ANCHOR_OFFSET = 0.4D;
     private static final float BASE_SCALE = 0.025F;
 
@@ -78,18 +74,21 @@ public final class HealthBarLayout {
         this.badgeColor = badgeColor;
     }
 
-    public static HealthBarLayout create(LivingEntity entity, HealthBarStyle style) {
+    public static HealthBarLayout create(LivingEntity entity, HealthBarStyle barStyle, ShieldBarStyle shieldStyle) {
         float maxHealth = entity.getMaxHealth();
         float healthRatio = Mth.clamp(entity.getHealth() / maxHealth, 0.0F, 1.0F);
         float shieldRatio = shieldRatioOf(entity, maxHealth);
         boolean hasShield = shieldRatio > 0.0F;
 
         boolean showBars = CRConfig.ENABLE_HEALTH_BAR.get()
-                && (healthRatio < 1.0F || hasShield || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get());
+                && (healthRatio < 1.0F
+                || hasShield
+                || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get()
+                || barStyle.showWhenFull());
 
-        float barWidth = barWidthForHealth(maxHealth);
-        float hpTop = -style.barHeight();
-        float shieldTop = hasShield ? hpTop - style.gap() - style.shieldHeight() : 0.0F;
+        float barWidth = barStyle.width();
+        float hpTop = -barStyle.barHeight();
+        float shieldTop = hasShield ? hpTop - shieldStyle.gap() - shieldStyle.height() : 0.0F;
         float componentTop = hasShield ? shieldTop : hpTop;
         float componentHeight = -componentTop;
 
@@ -100,7 +99,9 @@ public final class HealthBarLayout {
         Integer teamColor = CRConfig.USE_TEAM_COLOR_FOR_BAR.get() ? getTeamColor(entity) : null;
         int hpColor = teamColor != null ? teamColor : healthGradientColor(healthRatio);
         int shieldColor = teamColor != null ? teamColor : SHIELD_COLOR;
-        int badgeColor = teamColor != null ? teamColor : BADGE_BG_COLOR;
+        int badgeColor = barStyle.badge().colorMode() == HealthBarStyle.BadgeColorMode.FIXED
+                ? barStyle.badge().color()
+                : (teamColor != null ? teamColor : BADGE_BG_COLOR);
 
         return new HealthBarLayout(
                 anchorY,
@@ -127,7 +128,7 @@ public final class HealthBarLayout {
         poseStack.scale(scale, -scale, scale);
     }
 
-    /** 等级牌阶段 PoseStack 已经位于实体原点，只叠加锚点高度与朝向、缩放。 */
+    /** 等级牌/文字阶段 PoseStack 已经位于实体原点，只叠加锚点高度与朝向、缩放。 */
     public void applyEntityTransform(PoseStack poseStack, Quaternionf cameraOrientation) {
         poseStack.translate(0.0D, anchorY, 0.0D);
         poseStack.mulPose(cameraOrientation);
@@ -191,19 +192,6 @@ public final class HealthBarLayout {
             return Mth.clamp(shieldedMob.getShieldHealth() / maxHealth, 0.0F, 1.0F);
         }
         return 0.0F;
-    }
-
-    private static float barWidthForHealth(float maxHealth) {
-        if (maxHealth < 15.0F) {
-            return BAR_WIDTH_SHORT;
-        }
-        if (maxHealth < 60.0F) {
-            return BAR_WIDTH_MEDIUM;
-        }
-        if (maxHealth < 120.0F) {
-            return BAR_WIDTH_LONG;
-        }
-        return BAR_WIDTH_LONGEST;
     }
 
     private static Integer getTeamColor(LivingEntity livingEntity) {

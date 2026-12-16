@@ -12,6 +12,7 @@ public record HealthBarContext(
         LivingEntity entity,
         HealthBarLayout layout,
         HealthBarStyle style,
+        ShieldBarStyle shieldStyle,
         PoseStack poseStack,
         MultiBufferSource buffer,
         float partialTick

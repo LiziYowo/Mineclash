@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * 在实体渲染主循环内（{@code EntityRenderDispatcher#render} 调用完具体 renderer 之后）
- * 绘制等级牌。
+ * 绘制血条文字层（等级牌与生命数字）。
  *
  * <p>必须走 Mixin：等级数字要用原版文字管线，Iris 只在实体渲染主循环内更新其 uniforms，
  * {@code AFTER_TRANSLUCENT_BLOCKS} 阶段文字不可见；而 GeckoLib 的 {@code GeoEntityRenderer}
