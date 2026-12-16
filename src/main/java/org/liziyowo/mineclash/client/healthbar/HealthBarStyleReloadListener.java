@@ -20,6 +20,7 @@ public final class HealthBarStyleReloadListener extends SimpleJsonResourceReload
     @Override
     protected void apply(Map<ResourceLocation, JsonElement> data, ResourceManager resourceManager,
                          ProfilerFiller profiler) {
+        McFontGlyphs.clear();
         HealthBarStyleManager.replace(data);
     }
 }

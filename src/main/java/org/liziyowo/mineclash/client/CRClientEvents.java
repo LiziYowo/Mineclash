@@ -133,9 +133,8 @@ public class CRClientEvents {
 
     /**
      * 头顶 HUD 默认在 {@link RenderLevelStageEvent.Stage#AFTER_LEVEL} 阶段绘制，此时世界渲染
-     * （含水、云、天气）已全部完成；检测到 Iris/Oculus 时，等级牌与 MC 字体文字会退回实体
-     * 渲染阶段，避免光影模组下原版文字不可见。各元素使用独立贴图，渲染器按图层顺序逐层绘制
-     * 并 flush，保证图层叠放顺序。
+     * （含水、云、天气）已全部完成。各元素使用独立贴图，渲染器按图层顺序逐层绘制并 flush；
+     * 数字使用原版 MC 字体字形配合自定义着色器，不再依赖实体渲染阶段。
      */
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event) {

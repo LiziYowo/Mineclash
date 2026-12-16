@@ -1,11 +1,9 @@
 package org.liziyowo.mineclash.client.healthbar.layer;
 
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
 import org.liziyowo.mineclash.client.healthbar.HealthBarBadgeStyle;
 import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
+import org.liziyowo.mineclash.client.healthbar.McFontGlyphs;
 
 /**
  * 等级牌布局计算，供底图、装饰层与文字层共用。
@@ -31,8 +29,8 @@ final class BadgeGeometry {
     static Box compute(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
         HealthBarBadgeStyle badge = context.badgeStyle();
-        Component text = Component.literal(Integer.toString(layout.level())).withStyle(ChatFormatting.BOLD);
-        float textWidth = Minecraft.getInstance().font.width(text);
+        String text = Integer.toString(layout.level());
+        float textWidth = McFontGlyphs.width(text, true);
         float paddingX = badge.paddingX();
         float paddingY = badge.paddingY();
         float badgeWidth = Math.max(badge.minWidth(), textWidth + paddingX * 2.0F);
@@ -46,11 +44,13 @@ final class BadgeGeometry {
         float bodyTop = layout.showBars()
                 ? -layout.componentHeight() / 2.0F - bodyHeight / 2.0F
                 : -bodyHeight / 2.0F;
-        float top = bodyTop - topHeight;
+        // 王冠底部略微压进牌体，避免顶部透明边缘与牌体之间出现缝隙。
+        float topTrimOverlap = Math.min(1.5F, topHeight * 0.5F);
+        float top = bodyTop - topHeight + topTrimOverlap;
         float badgeLeft = badgeRight - badgeWidth;
         float textX = badgeLeft + (badgeWidth - textWidth) / 2.0F;
         float textY = bodyTop + paddingY;
-        return new Box(badgeLeft, top, badgeWidth, totalHeight,
+        return new Box(badgeLeft, top, badgeWidth, totalHeight - topTrimOverlap,
                 bodyTop, bodyHeight, textX, textY, topHeight);
     }
 }

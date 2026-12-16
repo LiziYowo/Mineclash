@@ -144,13 +144,6 @@ public final class HealthBarLayout {
         poseStack.scale(scale, -scale, scale);
     }
 
-    /** 实体渲染阶段使用：poseStack 已定位到实体，只需再叠加血条锚点、相机朝向和缩放。 */
-    public void applyEntityTransform(PoseStack poseStack, Quaternionf cameraOrientation) {
-        poseStack.translate(0.0D, anchorY, 0.0D);
-        poseStack.mulPose(cameraOrientation);
-        poseStack.scale(scale, -scale, scale);
-    }
-
     public float barLeft() {
         return -barWidth / 2.0F;
     }

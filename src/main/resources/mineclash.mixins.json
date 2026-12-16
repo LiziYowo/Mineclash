@@ -18,13 +18,16 @@
     "requireAnnotations": true
   },
   "client": [
-    "EntityRenderDispatcherMixin",
     "GeoEntityRendererMixin",
     "LivingEntityRendererMixin",
     "VanillaPoseFreezeMixin",
     "AnimationStateMixin",
     "KeyboardInputMixin",
     "MouseHandlerMixin",
-    "MinecraftMixin"
+    "MinecraftMixin",
+    "FontInvoker",
+    "RenderTypeStateAccessor",
+    "CompositeStateAccessor",
+    "TextureStateAccessor"
   ]
 }
