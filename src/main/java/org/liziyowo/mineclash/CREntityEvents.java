@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash;
 
+import org.liziyowo.mineclash.util.StatusEffectUtils;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.monster.Vex;
@@ -41,8 +42,8 @@ public class CREntityEvents {
         }
         if (entity instanceof LivingEntity livingEntity
                 && event.getSource().is(DamageTypeTags.IS_FIRE)
-                && CRUtils.isFrozen(livingEntity)) {
-            CRUtils.meltFreeze(livingEntity);
+                && StatusEffectUtils.isFrozen(livingEntity)) {
+            StatusEffectUtils.meltFreeze(livingEntity);
         }
         if ((entity.getType().is(CREntityTypesProvider.CONDUCTIVE) || entity.isInWaterRainOrBubble()) && event.getSource().is(CRDamageTypeTagsProvider.IS_ELECTRIC)){
             fixedDamage *= 2.0f;

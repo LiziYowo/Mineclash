@@ -1,6 +1,6 @@
 package org.liziyowo.mineclash.entity.building;
 
-import org.liziyowo.mineclash.CRUtils;
+import org.liziyowo.mineclash.util.BlockUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -103,7 +103,7 @@ public abstract class Building extends PathfinderMob implements GeoEntity {
     public void tick() {
         this.setDeltaMovement(Vec3.ZERO);
         if (!level().isClientSide()){
-            CRUtils.breakBlocksInBoundingBox(this);
+            BlockUtils.breakBlocksInBoundingBox(this);
             if (getBlockStateOn().isAir()){
                 for (int i = 1; i <= 32; i++){
                     BlockPos abovePos = getOnPos().above(i);

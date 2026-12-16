@@ -1,6 +1,6 @@
 package org.liziyowo.mineclash.entity.projectile;
 
-import org.liziyowo.mineclash.CRUtils;
+import org.liziyowo.mineclash.util.TeamUtils;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.projectile.Arrow;
@@ -15,7 +15,7 @@ public class CustomArrow extends Arrow {
     // 穿透同队伍
     @Override
     protected boolean canHitEntity(Entity target) {
-        if (this.getTeam()!= null && CRUtils.isInSameTeam(this,target)){
+        if (this.getTeam()!= null && TeamUtils.isInSameTeam(this,target)){
             return false;
         }
         return super.canHitEntity(target);

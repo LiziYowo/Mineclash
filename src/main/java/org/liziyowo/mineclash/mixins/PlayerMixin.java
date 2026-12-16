@@ -1,8 +1,8 @@
 package org.liziyowo.mineclash.mixins;
 
+import org.liziyowo.mineclash.util.StatusEffectUtils;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import org.liziyowo.mineclash.CRUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -21,7 +21,7 @@ public class PlayerMixin {
     @Inject(method = "attack(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true)
     private void mineclash$blockAttack(Entity target, CallbackInfo ci) {
         Player self = (Player) (Object) this;
-        if (CRUtils.isStunned(self) || CRUtils.isFrozen(self)) {
+        if (StatusEffectUtils.isStunned(self) || StatusEffectUtils.isFrozen(self)) {
             ci.cancel();
         }
     }

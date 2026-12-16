@@ -1,10 +1,10 @@
 package org.liziyowo.mineclash.mixins;
 
+import org.liziyowo.mineclash.util.StatusEffectUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
-import org.liziyowo.mineclash.CRUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -40,6 +40,6 @@ public class MinecraftMixin {
     @Unique
     private static boolean mineclash$isPlayerLocked() {
         LocalPlayer player = Minecraft.getInstance().player;
-        return player != null && (CRUtils.isStunned(player) || CRUtils.isFrozen(player));
+        return player != null && (StatusEffectUtils.isStunned(player) || StatusEffectUtils.isFrozen(player));
     }
 }

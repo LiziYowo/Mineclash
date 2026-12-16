@@ -1,12 +1,13 @@
 package org.liziyowo.mineclash.entity.ai;
 
+import org.liziyowo.mineclash.util.TargetUtils;
+import org.liziyowo.mineclash.util.TeamUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import org.jetbrains.annotations.Nullable;
-import org.liziyowo.mineclash.CRUtils;
 import org.liziyowo.mineclash.entity.mob.SkeletonServant;
 
 import java.util.Map;
@@ -126,10 +127,10 @@ public final class SummonOrders {
         if (candidate == null || candidate == self || !candidate.isAlive() || !candidate.isAttackable()) {
             return false;
         }
-        if (CRUtils.isPlayerInCreativeOrSpectator(candidate)) {
+        if (TargetUtils.isPlayerInCreativeOrSpectator(candidate)) {
             return false;
         }
-        if (candidate.isAlliedTo(self) || CRUtils.isInSameTeam(self, candidate)) {
+        if (candidate.isAlliedTo(self) || TeamUtils.isInSameTeam(self, candidate)) {
             return false; // 友军 / 同主人 / 队友 / 同队伍
         }
         if (candidate instanceof SkeletonServant servant && servant.isShadow()) {

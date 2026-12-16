@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.util.TeamUtils;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -12,7 +13,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.liziyowo.mineclash.CREntities;
-import org.liziyowo.mineclash.CRUtils;
 import org.liziyowo.mineclash.entity.building.CrownTower;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -83,7 +83,7 @@ public abstract class TowerTroop extends PathfinderMob implements GeoEntity {
                     discard();
                 }
                 this.setTarget(getTower().getTarget());
-                CRUtils.addEntityToTeam(this,getTower());
+                TeamUtils.addEntityToTeam(this,getTower());
                 setPos(getTower().getX(),getTower().getY(1.0),getTower().getZ());
                 setDeltaMovement(Vec3.ZERO);
             }else if (tickCount < 10){
@@ -92,7 +92,7 @@ public abstract class TowerTroop extends PathfinderMob implements GeoEntity {
                     crownTower.setYRot(this.getYRot());
                     crownTower.getAttribute(Attributes.MAX_HEALTH).setBaseValue(getTowerHealth());
                     crownTower.setAttackRadius(attackRadius);
-                    CRUtils.addEntityToTeam(crownTower,this);
+                    TeamUtils.addEntityToTeam(crownTower,this);
                     level().addFreshEntity(crownTower);
                     setTower(crownTower);
                     setPos(getTower().getX(), getTower().getY(1.0), getTower().getZ());

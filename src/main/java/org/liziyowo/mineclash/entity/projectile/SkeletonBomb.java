@@ -1,5 +1,7 @@
 package org.liziyowo.mineclash.entity.projectile;
 
+import org.liziyowo.mineclash.util.TargetUtils;
+import org.liziyowo.mineclash.util.TeamUtils;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -17,7 +19,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRSoundEvents;
-import org.liziyowo.mineclash.CRUtils;
 import org.liziyowo.mineclash.entity.mob.ClashMob;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -345,10 +346,10 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
         }
         Entity owner = this.getOwner();
         DamageSource source = damageSources().explosion(this, owner);
-        List<LivingEntity> entities = CRUtils.getNearbyEntities(this, false, this.splashRadius);
+        List<LivingEntity> entities = TargetUtils.getNearbyEntities(this, false, this.splashRadius);
         for (LivingEntity entity : entities) {
             // 不误伤投掷者本人和它的队友
-            if (entity == owner || (owner != null && CRUtils.isInSameTeam(owner, entity))) {
+            if (entity == owner || (owner != null && TeamUtils.isInSameTeam(owner, entity))) {
                 continue;
             }
             entity.hurt(source, (float) this.damage);

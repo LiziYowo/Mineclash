@@ -1,5 +1,7 @@
 package org.liziyowo.mineclash.mixins;
 
+import org.liziyowo.mineclash.util.MobUtils;
+import org.liziyowo.mineclash.util.StatusEffectUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -9,7 +11,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.liziyowo.mineclash.CRUtils;
 import org.liziyowo.mineclash.CRVisualState;
 import org.liziyowo.mineclash.effect.CREffects;
 import org.spongepowered.asm.mixin.Mixin;
@@ -82,8 +83,8 @@ public abstract class LivingEntityMixin extends Entity implements CRVisualState 
     @Inject(method="tick",at=@At("TAIL"))
     private void syncVisualData(CallbackInfo ci){
         LivingEntity self=(LivingEntity)(Object)this;if(self.level().isClientSide)return;
-        self.getEntityData().set(FROZEN_FLAG,CRUtils.isFrozen(self));
-        self.getEntityData().set(STUNNED_FLAG,CRUtils.isStunned(self));
+        self.getEntityData().set(FROZEN_FLAG,StatusEffectUtils.isFrozen(self));
+        self.getEntityData().set(STUNNED_FLAG,StatusEffectUtils.isStunned(self));
         self.getEntityData().set(RAGE_FLAG,self.hasEffect(CREffects.RAGE));
         if(CRVisualState.isFrozen(self)){
             self.setTicksFrozen(self.getTicksRequiredToFreeze());
@@ -93,20 +94,20 @@ public abstract class LivingEntityMixin extends Entity implements CRVisualState 
     @Inject(method = "aiStep()V", at = @At("HEAD"))
     private void mineclash$beforeAiStep(CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
-        boolean frozen = CRUtils.isFrozen(self);
-        boolean stunned = CRUtils.isStunned(self);
+        boolean frozen = StatusEffectUtils.isFrozen(self);
+        boolean stunned = StatusEffectUtils.isStunned(self);
 
         if (stunned != this.mineclash$stunned) {
             this.mineclash$stunned = stunned;
             if (stunned) {
-                if (self instanceof Mob mob) CRUtils.stopRunningGoals(mob.targetSelector);
+                if (self instanceof Mob mob) MobUtils.stopRunningGoals(mob.targetSelector);
             }
         }
 
         if (frozen) {
             if (!this.mineclash$frozen) {
                 this.mineclash$frozen = true;
-                CRUtils.interruptActions(self);
+                MobUtils.interruptActions(self);
                 if (!self.level().isClientSide && self.isOnFire()) {
                     self.clearFire();
                 }
@@ -118,8 +119,8 @@ public abstract class LivingEntityMixin extends Entity implements CRVisualState 
             }
         }
 
-        if (frozen && CRUtils.isNearHeat(self)) {
-            CRUtils.meltFreeze(self);
+        if (frozen && StatusEffectUtils.isNearHeat(self)) {
+            StatusEffectUtils.meltFreeze(self);
         }
 
         if (frozen || stunned) {
@@ -138,7 +139,7 @@ public abstract class LivingEntityMixin extends Entity implements CRVisualState 
             return;
         }
         LivingEntity self = (LivingEntity) (Object) this;
-        if (!CRUtils.isFrozen(self) && !CRUtils.isStunned(self)) {
+        if (!StatusEffectUtils.isFrozen(self) && !StatusEffectUtils.isStunned(self)) {
             this.mineclash$releaseLock(self);
             return;
         }

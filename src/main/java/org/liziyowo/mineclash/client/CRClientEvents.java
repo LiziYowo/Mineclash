@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.client;
 
+import org.liziyowo.mineclash.util.StatusEffectUtils;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -20,7 +21,6 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
-import org.liziyowo.mineclash.CRUtils;
 import org.liziyowo.mineclash.MineClash;
 import org.liziyowo.mineclash.client.renderer.HealthBarRenderer;
 import org.liziyowo.mineclash.client.renderer.ShockwaveRenderer;
@@ -71,7 +71,7 @@ public class CRClientEvents {
      */
     @SubscribeEvent
     public static void onComputeFovModifier(ComputeFovModifierEvent event) {
-        if (CRUtils.isStunned(event.getPlayer())) {
+        if (StatusEffectUtils.isStunned(event.getPlayer())) {
             event.setNewFovModifier(event.getNewFovModifier() * STUN_FOV_SCALE);
         }
     }
@@ -83,7 +83,7 @@ public class CRClientEvents {
             return;
         }
         for (Entity entity : ((ClientLevel) level).entitiesForRendering()) {
-            if (!(entity instanceof LivingEntity living) || !CRUtils.isFrozen(living)) {
+            if (!(entity instanceof LivingEntity living) || !StatusEffectUtils.isFrozen(living)) {
                 continue;
             }
             if (entity.distanceToSqr(mc.player) > 1024.0D) {

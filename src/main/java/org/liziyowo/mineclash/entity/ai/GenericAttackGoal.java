@@ -9,7 +9,9 @@ import net.minecraft.world.level.pathfinder.Path;
 
 import java.util.EnumSet;
 
-import static org.liziyowo.mineclash.CRUtils.*;
+import static org.liziyowo.mineclash.util.TargetUtils.isInRange;
+import static org.liziyowo.mineclash.util.TargetUtils.isPlayerInCreativeOrSpectator;
+import static org.liziyowo.mineclash.util.TeamUtils.isInSameTeam;
 
 public class GenericAttackGoal<T extends Mob> extends Goal {
     protected boolean isRunning = false;

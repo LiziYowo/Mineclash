@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.util.MobUtils;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -17,7 +18,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
-import org.liziyowo.mineclash.CRUtils;
 import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import software.bernie.geckolib.animatable.GeoAnimatable;
@@ -184,7 +184,7 @@ public class RoyalRecruits extends ClashMeleeMob implements ShieldedMob {
     @Override
     public void tick() {
         if (isShieldBroken() && evolved()){
-            if (getTarget() != null && CRUtils.isMoving(this) && !this.isCharging()){
+            if (getTarget() != null && MobUtils.isMoving(this) && !this.isCharging()){
                 if (preChargeTicks++ >= CHARGE_PREPARE_TICKS){
                     this.entityData.set(CHARGING, true);
                     this.preChargeTicks = 0;

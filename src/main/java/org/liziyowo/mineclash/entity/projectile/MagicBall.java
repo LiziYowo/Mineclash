@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.projectile;
 
+import org.liziyowo.mineclash.util.TargetUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -18,7 +19,6 @@ import net.minecraft.world.scores.PlayerTeam;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRSoundEvents;
-import org.liziyowo.mineclash.CRUtils;
 import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.liziyowo.mineclash.entity.mob.ClashWitch;
 import software.bernie.geckolib.animatable.GeoEntity;
@@ -60,7 +60,7 @@ public class MagicBall extends AbstractHurtingProjectile implements GeoEntity {
     }
 
     private void explode(){
-        List<LivingEntity> entities = CRUtils.getNearbyEntities(this,false,getSplashRadius());
+        List<LivingEntity> entities = TargetUtils.getNearbyEntities(this,false,getSplashRadius());
         for (LivingEntity entity : entities){
             entity.hurt(damageSources().indirectMagic(this,this.getOwner()),damage);
         }

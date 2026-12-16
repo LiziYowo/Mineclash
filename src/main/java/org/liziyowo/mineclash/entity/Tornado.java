@@ -1,8 +1,8 @@
 package org.liziyowo.mineclash.entity;
 
+import org.liziyowo.mineclash.util.TargetUtils;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CREntities;
-import org.liziyowo.mineclash.CRUtils;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -33,7 +33,7 @@ public class Tornado extends Entity {
     @Override
     public void tick() {
         super.tick();
-        List<LivingEntity> entities = CRUtils.getNearbyEntities(owner!=null?owner:this,false,5.0D);
+        List<LivingEntity> entities = TargetUtils.getNearbyEntities(owner!=null?owner:this,false,5.0D);
         if (level().isClientSide){
             for (int i = 0; i < 12; i++) {
                 double angle =

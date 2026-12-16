@@ -1,11 +1,11 @@
 package org.liziyowo.mineclash.mixins;
 
+import org.liziyowo.mineclash.util.StatusEffectUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.KeyboardInput;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
-import org.liziyowo.mineclash.CRUtils;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,7 +18,7 @@ public class KeyboardInputMixin {
     @Inject(method = "tick(ZF)V", at = @At("TAIL"))
     private void mineclash$blockMovement(boolean isMovingSlowly, float f, CallbackInfo ci) {
         Player player = Minecraft.getInstance().player;
-        if (player == null || !CRUtils.isStunned(player)) {
+        if (player == null || !StatusEffectUtils.isStunned(player)) {
             return;
         }
         KeyboardInput self = (KeyboardInput) (Object) this;

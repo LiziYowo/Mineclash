@@ -1,5 +1,7 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.util.TargetUtils;
+import org.liziyowo.mineclash.util.TeamUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -25,7 +27,6 @@ import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRSoundEvents;
-import org.liziyowo.mineclash.CRUtils;
 import org.liziyowo.mineclash.entity.building.Building;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import software.bernie.geckolib.animatable.GeoAnimatable;
@@ -133,7 +134,7 @@ public class Golem extends PathfinderMob implements GeoEntity {
         this.playSound(CRSoundEvents.GOLEM_DEATH.get(),getSoundsVolume(),getSoundsPitch());
         if (!damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             if (!this.level().isClientSide) {
-                for (LivingEntity entity: CRUtils.getNearbyEntities(this,false,2.0D*this.getSize())){
+                for (LivingEntity entity: TargetUtils.getNearbyEntities(this,false,2.0D*this.getSize())){
                     entity.hurt(damageSources().mobAttack(this),5 * this.getSize() - 1);
                 }
                 if (this.getSize() > 1){
@@ -156,7 +157,7 @@ public class Golem extends PathfinderMob implements GeoEntity {
                             golem.setNoAi(this.isNoAi());
                             golem.setInvulnerable(this.isInvulnerable());
                             golem.setTarget(this.getTarget());
-                            CRUtils.addEntityToTeam(golem,this);
+                            TeamUtils.addEntityToTeam(golem,this);
                             golem.setSize(getSize()/2, true);
                             golem.moveTo(this.getX() + (double)f2, this.getY() + 0.5, this.getZ() + (double)f3, this.random.nextFloat() * 360.0F, 0.0F);
                             children.add(golem);

@@ -1,5 +1,7 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.util.TargetUtils;
+import org.liziyowo.mineclash.util.TeamUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -11,7 +13,6 @@ import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.liziyowo.mineclash.CREntities;
-import org.liziyowo.mineclash.CRUtils;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
 
@@ -82,7 +83,7 @@ public class ClashSkeleton extends AbstractClashSkeleton{
 
     private void trySpawnChild() {
         int count = 0;
-        List<LivingEntity> nearbyEntities = CRUtils.getNearbyEntities(this,this.getTeam() != null,16.0D);
+        List<LivingEntity> nearbyEntities = TargetUtils.getNearbyEntities(this,this.getTeam() != null,16.0D);
         for(LivingEntity entity : nearbyEntities){
             if(entity instanceof ClashSkeleton skeleton){
                 if (skeleton.isAlive() && skeleton.evolved()) {
@@ -112,7 +113,7 @@ public class ClashSkeleton extends AbstractClashSkeleton{
                         child.setTarget(target);
                     }
                     if (this.getTeam() != null){
-                        CRUtils.addEntityToTeam(child,this);
+                        TeamUtils.addEntityToTeam(child,this);
                     }
                     level().addFreshEntity(child);
                     child.setEvolved(true);

@@ -1,7 +1,7 @@
 package org.liziyowo.mineclash.entity.projectile;
 
+import org.liziyowo.mineclash.util.TargetUtils;
 import org.liziyowo.mineclash.CREntities;
-import org.liziyowo.mineclash.CRUtils;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -32,7 +32,7 @@ public class WizardFireball extends ThrowableProjectile implements GeoEntity {
     protected void onHit(HitResult result) {
         super.onHit(result);
         List<LivingEntity> entities =
-        CRUtils.getNearbyEntities(this,false, 1.5D);
+        TargetUtils.getNearbyEntities(this,false, 1.5D);
         for (LivingEntity entity : entities){
             entity.hurt(damageSources().indirectMagic(this,getOwner()),8.0f);
         }

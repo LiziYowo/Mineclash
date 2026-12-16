@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.util.MobUtils;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -26,7 +27,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRSoundEvents;
-import org.liziyowo.mineclash.CRUtils;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 
 public class KnightZombie extends Zombie {
@@ -86,7 +86,7 @@ public class KnightZombie extends Zombie {
     }
 
     public float getHurtModifier() {
-        if (entityData.get(EVOLVED) && CRUtils.isMoving(this)){
+        if (entityData.get(EVOLVED) && MobUtils.isMoving(this)){
             playSound(CRSoundEvents.KNIGHT_SHIELD.get());
             return 0.4f;
         }
