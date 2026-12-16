@@ -78,14 +78,6 @@ public class CREntityEvents {
         event.setNewDamage((float) (event.getNewDamage() / CRLeveled.multiplier(entity)));
     }
 
-    @SubscribeEvent
-    public static void onLivingDamage(LivingDamageEvent.Post event){
-        Entity attacker = event.getSource().getEntity();
-        Entity beAttacker = event.getEntity();
-        DamageSource source = event.getSource();
-        Float damage = event.getNewDamage();
-    }
-
     /**
      * 召唤物继承召唤者的等级：唤魔者召唤恼鬼时原版会先 {@code setOwner} 再加入世界，
      * 因此入世界时直接把 owner 的等级复制过来，让恼鬼与唤魔者处于同一等级压制档位。

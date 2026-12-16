@@ -10,12 +10,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.liziyowo.mineclash.CRLeveled;
 import org.liziyowo.mineclash.entity.mob.ClashMob;
-import org.liziyowo.mineclash.network.CRPayloads;
+import org.liziyowo.mineclash.network.EditClashMobPayload;
 
 /**
  * 生物可视化编辑器（客户端界面）：
  * 可切换 Evolved / Heroic（ClashMob 专属，二者互斥）并调整生物等级，
- * 每次操作立即通过 {@link CRPayloads.EditClashMobPayload} 同步回服务端。
+ * 每次操作立即通过 {@link EditClashMobPayload} 同步回服务端。
  *
  * 等级区域布局：左侧 [-]（减）、中间等级显示（点击后可直接键入数字）、右侧 [+]（加）。
  */
@@ -176,7 +176,7 @@ public class ClashMobEditorScreen extends Screen {
     }
 
     private void sendUpdate() {
-        PacketDistributor.sendToServer(new CRPayloads.EditClashMobPayload(
+        PacketDistributor.sendToServer(new EditClashMobPayload(
                 mob.getId(), this.canEvolve && this.evolved, this.canBeHeroic && this.heroic, this.level));
     }
 

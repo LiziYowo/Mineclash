@@ -24,9 +24,9 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
-import org.liziyowo.mineclash.client.CameraShakePacket;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
-import org.liziyowo.mineclash.network.CRPayloads;
+import org.liziyowo.mineclash.network.CameraShakePayload;
+import org.liziyowo.mineclash.network.ShockwavePayload;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.AnimationState;
@@ -210,7 +210,7 @@ public class MegaKnight extends ClashMob{
                                 float amount = (float) (megaKnight.getAttributeValue(Attributes.ATTACK_DAMAGE)*2.0f);
                                 if (entity instanceof ServerPlayer player) {
                                     player.disableShield();
-                                    CameraShakePacket.sendToPlayer(player, 10.0F, 20);
+                                    CameraShakePayload.sendToPlayer(player, 10.0F, 20);
                                 }
                                 entity.hurt(CRDamageSources.heavyAttack(megaKnight),amount);
                             }
@@ -243,7 +243,7 @@ public class MegaKnight extends ClashMob{
                                 );
                             }
                             PacketDistributor.sendToPlayersTrackingEntityAndSelf(megaKnight,
-                                    new CRPayloads.ShockwavePayload(
+                                    new ShockwavePayload(
                                             (float) megaKnight.getX(),
                                             (float) megaKnight.getY(),
                                             (float) megaKnight.getZ(),

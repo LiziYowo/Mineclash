@@ -2,7 +2,6 @@ package org.liziyowo.mineclash;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -12,13 +11,12 @@ import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.liziyowo.mineclash.datagen.CRDamageTypeTagsProvider;
 import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.item.CRItems;
 import org.liziyowo.mineclash.network.CRPayloads;
+import org.liziyowo.mineclash.network.OpenMobEditorPayload;
 
 import java.util.Locale;
 
@@ -76,7 +74,7 @@ public class MineClash
         }
         event.setCanceled(true);
         if (!event.getEntity().level().isClientSide() && event.getEntity() instanceof ServerPlayer serverPlayer) {
-            PacketDistributor.sendToPlayer(serverPlayer, new CRPayloads.OpenMobEditorPayload(mob.getId()));
+            PacketDistributor.sendToPlayer(serverPlayer, new OpenMobEditorPayload(mob.getId()));
         }
     }
 }

@@ -13,7 +13,8 @@ import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
-import org.liziyowo.mineclash.network.CRPayloads;
+import org.liziyowo.mineclash.network.ZapBoltPayload;
+import org.liziyowo.mineclash.network.ZapImpactPayload;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
@@ -76,9 +77,9 @@ public class Zappies extends ClashMob {
         }
         this.playSound(CRSoundEvents.ZAP_ATTACK.get());
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(this,
-                new CRPayloads.ZapBoltPayload(this.getId(), target.getId(), 10, 0.075F));
+                new ZapBoltPayload(this.getId(), target.getId(), 10, 0.075F));
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(this,
-                new CRPayloads.ZapImpactPayload(this.getId(), target.getId(), 0.15F, 6));
+                new ZapImpactPayload(this.getId(), target.getId(), 0.15F, 6));
     }
 
     @Override
