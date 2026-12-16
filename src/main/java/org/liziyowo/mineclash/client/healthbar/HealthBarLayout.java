@@ -34,10 +34,14 @@ public final class HealthBarLayout {
     private final float shieldTop;
     private final float componentHeight;
     private final float healthRatio;
+    private final float healthTrail;
     private final float shieldRatio;
+    private final float shieldTrail;
     private final boolean hasShield;
     private final boolean showBars;
     private final boolean evolved;
+    private final float hitFlash;
+    private final float shieldBreak;
     private final int level;
     private final int hpColor;
     private final int shieldColor;
@@ -51,10 +55,14 @@ public final class HealthBarLayout {
             float shieldTop,
             float componentHeight,
             float healthRatio,
+            float healthTrail,
             float shieldRatio,
+            float shieldTrail,
             boolean hasShield,
             boolean showBars,
             boolean evolved,
+            float hitFlash,
+            float shieldBreak,
             int level,
             int hpColor,
             int shieldColor,
@@ -67,10 +75,14 @@ public final class HealthBarLayout {
         this.shieldTop = shieldTop;
         this.componentHeight = componentHeight;
         this.healthRatio = healthRatio;
+        this.healthTrail = healthTrail;
         this.shieldRatio = shieldRatio;
+        this.shieldTrail = shieldTrail;
         this.hasShield = hasShield;
         this.showBars = showBars;
         this.evolved = evolved;
+        this.hitFlash = hitFlash;
+        this.shieldBreak = shieldBreak;
         this.level = level;
         this.hpColor = hpColor;
         this.shieldColor = shieldColor;
@@ -79,12 +91,18 @@ public final class HealthBarLayout {
 
     public static HealthBarLayout create(LivingEntity entity, HealthBarStyle barStyle, ShieldBarStyle shieldStyle) {
         float maxHealth = entity.getMaxHealth();
-        float healthRatio = Mth.clamp(entity.getHealth() / maxHealth, 0.0F, 1.0F);
-        float shieldRatio = shieldRatioOf(entity, maxHealth);
-        boolean hasShield = shieldRatio > 0.0F;
+        float actualHealthRatio = Mth.clamp(entity.getHealth() / maxHealth, 0.0F, 1.0F);
+        float actualShieldRatio = shieldRatioOf(entity, maxHealth);
+        boolean actualHasShield = actualShieldRatio > 0.0F;
+        HealthBarAnimation.Snapshot animation = HealthBarAnimation.update(
+                entity, actualHealthRatio, actualShieldRatio, actualHasShield);
+        float healthRatio = animation.healthRatio();
+        float shieldRatio = animation.shieldRatio();
+        boolean hasShield = animation.shieldVisible();
 
         boolean showBars = CRConfig.ENABLE_HEALTH_BAR.get()
                 && (healthRatio < 1.0F
+                || animation.healthTrail() < 1.0F
                 || hasShield
                 || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get()
                 || barStyle.showWhenFull());
@@ -101,7 +119,7 @@ public final class HealthBarLayout {
         float scale = BASE_SCALE * rageScale;
 
         Integer teamColor = CRConfig.USE_TEAM_COLOR_FOR_BAR.get() ? getTeamColor(entity) : null;
-        int hpColor = teamColor != null ? teamColor : healthGradientColor(healthRatio);
+        int hpColor = teamColor != null ? teamColor : healthGradientColor(actualHealthRatio);
         int shieldColor = teamColor != null ? teamColor : SHIELD_COLOR;
         int badgeColor = barStyle.badge().colorMode() == HealthBarStyle.BadgeColorMode.FIXED
                 ? barStyle.badge().color()
@@ -115,10 +133,14 @@ public final class HealthBarLayout {
                 shieldTop,
                 componentHeight,
                 healthRatio,
+                animation.healthTrail(),
                 shieldRatio,
+                animation.shieldTrail(),
                 hasShield,
                 showBars,
                 HealthBarStyleSelector.isEvolved(entity),
+                animation.hitFlash(),
+                animation.shieldBreak(),
                 CRLeveled.of(entity),
                 hpColor,
                 shieldColor,
@@ -164,8 +186,16 @@ public final class HealthBarLayout {
         return healthRatio;
     }
 
+    public float healthTrail() {
+        return healthTrail;
+    }
+
     public float shieldRatio() {
         return shieldRatio;
+    }
+
+    public float shieldTrail() {
+        return shieldTrail;
     }
 
     public boolean hasShield() {
@@ -178,6 +208,14 @@ public final class HealthBarLayout {
 
     public boolean evolved() {
         return evolved;
+    }
+
+    public float hitFlash() {
+        return hitFlash;
+    }
+
+    public float shieldBreak() {
+        return shieldBreak;
     }
 
     public int level() {

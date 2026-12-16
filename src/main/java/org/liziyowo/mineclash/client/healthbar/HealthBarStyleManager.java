@@ -8,6 +8,7 @@ import net.minecraft.util.GsonHelper;
 import org.slf4j.Logger;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -20,6 +21,8 @@ public final class HealthBarStyleManager {
 
     private static volatile List<HealthBarStyle> barStyles = List.of(HealthBarStyle.DEFAULT);
     private static volatile List<ShieldBarStyle> shieldStyles = List.of(ShieldBarStyle.DEFAULT);
+    private static volatile Map<ResourceLocation, HealthBarStyle> barStylesById = Map.of();
+    private static volatile Map<ResourceLocation, ShieldBarStyle> shieldStylesById = Map.of();
 
     private HealthBarStyleManager() {
     }
@@ -32,9 +35,19 @@ public final class HealthBarStyleManager {
         return shieldStyles;
     }
 
+    public static HealthBarStyle barStyle(ResourceLocation id) {
+        return barStylesById.get(id);
+    }
+
+    public static ShieldBarStyle shieldStyle(ResourceLocation id) {
+        return shieldStylesById.get(id);
+    }
+
     public static void replace(Map<ResourceLocation, JsonElement> data) {
         List<HealthBarStyle> bars = new ArrayList<>();
         List<ShieldBarStyle> shields = new ArrayList<>();
+        Map<ResourceLocation, HealthBarStyle> barsById = new HashMap<>();
+        Map<ResourceLocation, ShieldBarStyle> shieldsById = new HashMap<>();
 
         for (Map.Entry<ResourceLocation, JsonElement> entry : data.entrySet()) {
             if (!(entry.getValue() instanceof JsonObject json)) {
@@ -44,8 +57,16 @@ public final class HealthBarStyleManager {
             try {
                 String type = GsonHelper.getAsString(json, "type", "bar");
                 switch (type.toLowerCase(Locale.ROOT)) {
-                    case "bar" -> bars.add(parseBarStyle(json));
-                    case "shield" -> shields.add(parseShieldStyle(json));
+                    case "bar" -> {
+                        HealthBarStyle style = parseBarStyle(json);
+                        bars.add(style);
+                        barsById.put(entry.getKey(), style);
+                    }
+                    case "shield" -> {
+                        ShieldBarStyle style = parseShieldStyle(json);
+                        shields.add(style);
+                        shieldsById.put(entry.getKey(), style);
+                    }
                     default -> LOGGER.error("Health bar style {} has unknown type '{}'", entry.getKey(), type);
                 }
             } catch (RuntimeException exception) {
@@ -64,6 +85,8 @@ public final class HealthBarStyleManager {
 
         barStyles = bars.isEmpty() ? List.of(HealthBarStyle.DEFAULT) : List.copyOf(bars);
         shieldStyles = shields.isEmpty() ? List.of(ShieldBarStyle.DEFAULT) : List.copyOf(shields);
+        barStylesById = barsById.isEmpty() ? Map.of() : Map.copyOf(barsById);
+        shieldStylesById = shieldsById.isEmpty() ? Map.of() : Map.copyOf(shieldsById);
         LOGGER.info("Loaded {} health bar styles and {} shield styles", barStyles.size(), shieldStyles.size());
     }
 

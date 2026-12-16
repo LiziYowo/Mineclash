@@ -10,19 +10,11 @@ import net.minecraft.world.entity.player.Player;
 import org.liziyowo.mineclash.CRConfig;
 import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
+import org.liziyowo.mineclash.client.healthbar.HealthBarLayerRegistry;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyle;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyleSelector;
 import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
-import org.liziyowo.mineclash.client.healthbar.layer.BarFillLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.BarTrackLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.EvolutionMarkerLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.HealthNumberLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.LevelBadgeLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.SegmentDividerLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ShieldBarLayer;
-
-import java.util.List;
 
 /**
  * 生物头顶 HUD 渲染入口。
@@ -35,17 +27,6 @@ import java.util.List;
 public class HealthBarRenderer {
 
     private static final double RENDER_DISTANCE = 32.0D;
-    private static final List<HealthBarLayer> BAR_LAYERS = List.of(
-            new BarTrackLayer(),
-            new BarFillLayer(),
-            new SegmentDividerLayer(),
-            new ShieldBarLayer()
-    );
-    private static final List<HealthBarLayer> BADGE_LAYERS = List.of(
-            new LevelBadgeLayer(),
-            new EvolutionMarkerLayer(),
-            new HealthNumberLayer()
-    );
 
     /** AFTER_TRANSLUCENT_BLOCKS 阶段绘制血条与护盾条（x、y、z 为实体相对相机位置）。 */
     public static void hookRender(
@@ -93,7 +74,7 @@ public class HealthBarRenderer {
                 minecraft.getEntityRenderDispatcher().cameraOrientation());
         HealthBarContext context = new HealthBarContext(
                 livingEntity, layout, style, shieldStyle, poseStack, buffer, partialTick);
-        for (HealthBarLayer layer : BAR_LAYERS) {
+        for (HealthBarLayer layer : HealthBarLayerRegistry.barLayers()) {
             layer.render(context);
         }
         poseStack.popPose();
@@ -146,7 +127,7 @@ public class HealthBarRenderer {
                 minecraft.getEntityRenderDispatcher().cameraOrientation());
         HealthBarContext context = new HealthBarContext(
                 livingEntity, layout, style, shieldStyle, poseStack, buffer, partialTick);
-        for (HealthBarLayer layer : BADGE_LAYERS) {
+        for (HealthBarLayer layer : HealthBarLayerRegistry.badgeLayers()) {
             layer.render(context);
         }
         poseStack.popPose();

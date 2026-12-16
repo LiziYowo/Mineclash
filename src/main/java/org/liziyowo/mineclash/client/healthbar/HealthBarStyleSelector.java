@@ -2,6 +2,7 @@ package org.liziyowo.mineclash.client.healthbar;
 
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.resources.ResourceLocation;
 import org.liziyowo.mineclash.entity.building.CrownTower;
 import org.liziyowo.mineclash.entity.building.KingTower;
 import org.liziyowo.mineclash.entity.mob.ClashMob;
@@ -17,6 +18,13 @@ public final class HealthBarStyleSelector {
     }
 
     public static HealthBarStyle barStyle(LivingEntity entity) {
+        ResourceLocation overrideId = HealthBarOverrides.getBarStyleOverride(entity);
+        if (overrideId != null) {
+            HealthBarStyle override = HealthBarStyleManager.barStyle(overrideId);
+            if (override != null) {
+                return override;
+            }
+        }
         List<HealthBarStyle> styles = HealthBarStyleManager.barStyles();
         if (isTower(entity)) {
             for (HealthBarStyle style : styles) {
@@ -49,6 +57,13 @@ public final class HealthBarStyleSelector {
     }
 
     public static ShieldBarStyle shieldStyle(LivingEntity entity) {
+        ResourceLocation overrideId = HealthBarOverrides.getShieldStyleOverride(entity);
+        if (overrideId != null) {
+            ShieldBarStyle override = HealthBarStyleManager.shieldStyle(overrideId);
+            if (override != null) {
+                return override;
+            }
+        }
         List<ShieldBarStyle> styles = HealthBarStyleManager.shieldStyles();
         if (isEvolved(entity)) {
             for (ShieldBarStyle style : styles) {

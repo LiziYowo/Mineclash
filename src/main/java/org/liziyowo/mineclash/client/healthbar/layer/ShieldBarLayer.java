@@ -15,7 +15,7 @@ public final class ShieldBarLayer implements HealthBarLayer {
     @Override
     public void render(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
-        if (!layout.showBars() || !layout.hasShield() || layout.shieldRatio() <= 0.0F) {
+        if (!layout.showBars() || !layout.hasShield()) {
             return;
         }
         ShieldBarStyle style = context.shieldStyle();
@@ -24,6 +24,9 @@ public final class ShieldBarLayer implements HealthBarLayer {
                 layout.barLeft(), layout.shieldTop(), layout.barWidth(), style.height(),
                 style.slice(), 0xFFFFFFFF);
 
+        if (layout.shieldRatio() <= 0.0F) {
+            return;
+        }
         float innerX = layout.barLeft() + style.fillInset();
         float innerY = layout.shieldTop() + style.fillInset();
         float innerWidth = layout.barWidth() - style.fillInset() * 2.0F;
