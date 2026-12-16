@@ -5,37 +5,38 @@ import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarDraw;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
-import org.liziyowo.mineclash.client.healthbar.HealthBarSprites;
 import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
 /**
- * 护盾破裂闪光：短暂放大并淡出的护盾条高亮。
+ * 护盾条掉盾拖尾。
  */
-public final class ShieldBreakLayer implements HealthBarLayer {
+public final class ShieldDamageTrailLayer implements HealthBarLayer {
+    private static final float MIN_TRAIL = 0.002F;
+    private static final int TRAIL_COLOR = 0xC8D8ECFF;
+
     @Override
     public void render(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
-        if (!layout.showBars() || !layout.hasShield() || layout.shieldBreak() <= 0.0F) {
+        if (!layout.showBars() || !layout.hasShield()) {
+            return;
+        }
+        float shieldTrail = layout.shieldTrail();
+        float shieldRatio = layout.shieldRatio();
+        if (shieldTrail <= shieldRatio + MIN_TRAIL) {
             return;
         }
         ShieldBarStyle style = context.shieldStyle();
-        float flash = Math.min(1.0F, layout.shieldBreak());
-        float expand = 2.0F * flash;
         float inset = style.fillInset();
         float innerX = layout.barLeft() + inset;
-        float innerY = layout.shieldTop() + inset - expand;
+        float innerY = layout.shieldTop() + inset;
         float innerWidth = layout.barWidth() - inset * 2.0F;
-        float innerHeight = style.height() - inset * 2.0F + expand * 2.0F;
-        int alpha = (int) (flash * 220.0F);
-        if (alpha <= 0) {
-            return;
-        }
-        int color = (alpha << 24) | 0xFFFFFF;
+        float innerHeight = style.height() - inset * 2.0F;
         VertexConsumer consumer = context.buffer().getBuffer(
-                MineClashRenderTypes.healthBar(HealthBarSprites.ATLAS));
-        HealthBarDraw.quadSprite(consumer, context.matrix(),
-                innerX, innerY, innerWidth, innerHeight,
-                style.fill(), color);
+                MineClashRenderTypes.healthBar(style.fillTexture()));
+        HealthBarDraw.quad(consumer, context.matrix(),
+                innerX + innerWidth * shieldRatio, innerY,
+                innerWidth * (shieldTrail - shieldRatio), innerHeight,
+                0.0F, 0.0F, 1.0F, 1.0F, TRAIL_COLOR);
     }
 }

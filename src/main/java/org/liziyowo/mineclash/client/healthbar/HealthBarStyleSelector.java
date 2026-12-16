@@ -1,16 +1,17 @@
 package org.liziyowo.mineclash.client.healthbar;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.resources.ResourceLocation;
 import org.liziyowo.mineclash.entity.building.CrownTower;
 import org.liziyowo.mineclash.entity.building.KingTower;
 import org.liziyowo.mineclash.entity.mob.ClashMob;
+import org.liziyowo.mineclash.entity.mob.ShieldedMob;
 
 import java.util.List;
 
 /**
- * 按实体上下文选择样式。当前规则：塔专用样式 > 生命值档位样式；护盾样式先取优先级最高项。
+ * 按实体上下文选择血条、护盾条和等级牌样式。
  */
 public final class HealthBarStyleSelector {
 
@@ -35,19 +36,6 @@ public final class HealthBarStyleSelector {
         }
 
         float maxHealth = entity.getMaxHealth();
-        boolean evolved = isEvolved(entity);
-        if (evolved) {
-            for (HealthBarStyle style : styles) {
-                if (!style.tower() && style.evolved() && style.minMaxHealth() <= maxHealth) {
-                    return style;
-                }
-            }
-        }
-        for (HealthBarStyle style : styles) {
-            if (!style.tower() && !style.evolved() && style.minMaxHealth() <= maxHealth) {
-                return style;
-            }
-        }
         for (HealthBarStyle style : styles) {
             if (!style.tower() && style.minMaxHealth() <= maxHealth) {
                 return style;
@@ -65,19 +53,81 @@ public final class HealthBarStyleSelector {
             }
         }
         List<ShieldBarStyle> styles = HealthBarStyleManager.shieldStyles();
-        if (isEvolved(entity)) {
-            for (ShieldBarStyle style : styles) {
-                if (style.evolved()) {
-                    return style;
-                }
+        return styles.isEmpty() ? ShieldBarStyle.DEFAULT : styles.get(0);
+    }
+
+    public static HealthBarBadgeStyle badgeStyle(LivingEntity entity) {
+        ResourceLocation overrideId = HealthBarOverrides.getBadgeStyleOverride(entity);
+        if (overrideId != null) {
+            HealthBarBadgeStyle override = HealthBarStyleManager.badgeStyle(overrideId);
+            if (override != null) {
+                return override;
             }
         }
-        for (ShieldBarStyle style : styles) {
-            if (!style.evolved()) {
+        boolean tower = isTower(entity);
+        boolean hero = entity instanceof ClashMob clashMob && clashMob.heroic();
+        boolean evolved = isEvolved(entity);
+        boolean shield = entity instanceof ShieldedMob;
+        boolean boosted = HealthBarOverrides.isBoosted(entity)
+                || (entity instanceof ClashMob clashMob && clashMob.boosted());
+        List<HealthBarBadgeStyle> styles = HealthBarStyleManager.badgeStyles();
+
+        // 被技能升级的非护盾单位优先使用强化等级牌（覆盖勇者/觉醒外观）。
+        if (boosted && !tower && !shield) {
+            HealthBarBadgeStyle boostedStyle = find(styles, false, false, false, false, true);
+            if (boostedStyle != null) {
+                return boostedStyle;
+            }
+        }
+        HealthBarBadgeStyle style = find(styles, tower, hero, evolved, shield, boosted);
+        if (style != null) {
+            return style;
+        }
+        if (boosted) {
+            style = find(styles, tower, hero, evolved, shield, false);
+            if (style != null) {
                 return style;
             }
         }
-        return styles.isEmpty() ? ShieldBarStyle.DEFAULT : styles.get(0);
+        if (hero && shield) {
+            style = find(styles, tower, true, false, false, false);
+            if (style != null) {
+                return style;
+            }
+            style = find(styles, tower, false, false, true, false);
+            if (style != null) {
+                return style;
+            }
+        }
+        if (evolved && shield) {
+            style = find(styles, tower, false, true, false, false);
+            if (style != null) {
+                return style;
+            }
+            style = find(styles, tower, false, false, true, false);
+            if (style != null) {
+                return style;
+            }
+        }
+        style = find(styles, tower, false, false, false, false);
+        if (style != null) {
+            return style;
+        }
+        style = find(styles, false, false, false, false, false);
+        if (style != null) {
+            return style;
+        }
+        return styles.isEmpty() ? HealthBarBadgeStyle.DEFAULT : styles.get(0);
+    }
+
+    private static HealthBarBadgeStyle find(List<HealthBarBadgeStyle> styles, boolean tower, boolean hero,
+                                            boolean evolved, boolean shield, boolean boosted) {
+        for (HealthBarBadgeStyle style : styles) {
+            if (style.matches(tower, hero, evolved, shield, boosted)) {
+                return style;
+            }
+        }
+        return null;
     }
 
     public static boolean isEvolved(Entity entity) {

@@ -1,15 +1,14 @@
 package org.liziyowo.mineclash.client;
 
 import org.liziyowo.mineclash.util.StatusEffectUtils;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
@@ -34,6 +33,9 @@ import org.liziyowo.mineclash.client.renderer.ZapImpactRenderer;
 public class CRClientEvents {
     private static float shakeMagnitude = 0.0F;
     private static int shakeDuration = 0;
+    /** 头顶 HUD 专用缓冲：按图层 flush，避免污染/依赖主缓冲中其它阶段的顶点顺序。 */
+    private static final MultiBufferSource.BufferSource HUD_BUFFER =
+            MultiBufferSource.immediate(new ByteBufferBuilder(131072));
 
     /** 晕眩期间视野缩放系数（小于 1，视野变窄 = 镜头拉近）。 */
     private static final float STUN_FOV_SCALE = 0.85F;
@@ -130,9 +132,10 @@ public class CRClientEvents {
     }
 
     /**
-     * 头顶 HUD（血条、护盾、等级牌、数字）统一在 {@link RenderLevelStageEvent.Stage#AFTER_LEVEL}
-     * 阶段绘制，此时世界渲染（含水、云、天气）已全部完成；全部元素使用同一图集与 RenderType，
-     * 顺序由顶点提交顺序保证。
+     * 头顶 HUD 默认在 {@link RenderLevelStageEvent.Stage#AFTER_LEVEL} 阶段绘制，此时世界渲染
+     * （含水、云、天气）已全部完成；检测到 Iris/Oculus 时，等级牌与 MC 字体文字会退回实体
+     * 渲染阶段，避免光影模组下原版文字不可见。各元素使用独立贴图，渲染器按图层顺序逐层绘制
+     * 并 flush，保证图层叠放顺序。
      */
     @SubscribeEvent
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
@@ -178,9 +181,6 @@ public class CRClientEvents {
         Camera camera = event.getCamera();
         Vec3 camPos = camera.getPosition();
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        PoseStack poseStack = new PoseStack();
-        MultiBufferSource bufferSource = mc.renderBuffers().bufferSource();
-        Frustum frustum = event.getFrustum();
 
         // AFTER_LEVEL 阶段的 RenderSystem modelview 已不再是世界视图矩阵；
         // 血条顶点使用相机相对坐标，因此临时把 modelview 设为事件给出的世界视图矩阵。
@@ -190,18 +190,8 @@ public class CRClientEvents {
         modelViewStack.mul(event.getModelViewMatrix());
         RenderSystem.applyModelViewMatrix();
         try {
-            for (Entity entity : mc.level.entitiesForRendering()) {
-                if (frustum != null && !frustum.isVisible(entity.getBoundingBox().inflate(1.0D))) {
-                    continue;
-                }
-                double dx = Mth.lerp(partialTick, entity.xOld, entity.getX()) - camPos.x;
-                double dy = Mth.lerp(partialTick, entity.yOld, entity.getY()) - camPos.y;
-                double dz = Mth.lerp(partialTick, entity.zOld, entity.getZ()) - camPos.z;
-                HealthBarRenderer.renderEntity(entity, poseStack, bufferSource, partialTick, dx, dy, dz);
-            }
-            if (bufferSource instanceof MultiBufferSource.BufferSource immediate) {
-                immediate.endBatch();
-            }
+            HealthBarRenderer.renderAll(mc.level, event.getFrustum(), camPos, partialTick, HUD_BUFFER);
+            HUD_BUFFER.endBatch();
         } finally {
             modelViewStack.popMatrix();
             RenderSystem.applyModelViewMatrix();

@@ -12,11 +12,7 @@ import org.liziyowo.mineclash.client.renderer.RageScale;
 import org.liziyowo.mineclash.entity.mob.ShieldedMob;
 
 /**
- * 同一实体在后两阶段渲染共用的布局结果。
- *
- * <p>血条几何（AFTER_TRANSLUCENT_BLOCKS）与等级牌（实体渲染主循环）分别调用
- * {@link #create(LivingEntity, HealthBarStyle, ShieldBarStyle)}，因此锚点高度、狂暴缩放、
- * 等级与颜色必须完全由这里统一计算，避免两条渲染路径各自推进或漏掉缩放。</p>
+ * 血条、护盾条与等级牌共用的布局结果。
  */
 public final class HealthBarLayout {
     private static final double ANCHOR_OFFSET = 0.4D;
@@ -39,9 +35,7 @@ public final class HealthBarLayout {
     private final float shieldTrail;
     private final boolean hasShield;
     private final boolean showBars;
-    private final boolean evolved;
     private final float hitFlash;
-    private final float shieldBreak;
     private final int level;
     private final int hpColor;
     private final int shieldColor;
@@ -60,9 +54,7 @@ public final class HealthBarLayout {
             float shieldTrail,
             boolean hasShield,
             boolean showBars,
-            boolean evolved,
             float hitFlash,
-            float shieldBreak,
             int level,
             int hpColor,
             int shieldColor,
@@ -80,16 +72,15 @@ public final class HealthBarLayout {
         this.shieldTrail = shieldTrail;
         this.hasShield = hasShield;
         this.showBars = showBars;
-        this.evolved = evolved;
         this.hitFlash = hitFlash;
-        this.shieldBreak = shieldBreak;
         this.level = level;
         this.hpColor = hpColor;
         this.shieldColor = shieldColor;
         this.badgeColor = badgeColor;
     }
 
-    public static HealthBarLayout create(LivingEntity entity, HealthBarStyle barStyle, ShieldBarStyle shieldStyle) {
+    public static HealthBarLayout create(LivingEntity entity, HealthBarStyle barStyle, ShieldBarStyle shieldStyle,
+                                         HealthBarBadgeStyle badgeStyle) {
         float maxHealth = entity.getMaxHealth();
         float actualHealthRatio = Mth.clamp(entity.getHealth() / maxHealth, 0.0F, 1.0F);
         float actualShieldRatio = shieldRatioOf(entity, maxHealth);
@@ -121,8 +112,8 @@ public final class HealthBarLayout {
         Integer teamColor = CRConfig.USE_TEAM_COLOR_FOR_BAR.get() ? getTeamColor(entity) : null;
         int hpColor = teamColor != null ? teamColor : healthGradientColor(actualHealthRatio);
         int shieldColor = teamColor != null ? teamColor : SHIELD_COLOR;
-        int badgeColor = barStyle.badge().colorMode() == HealthBarStyle.BadgeColorMode.FIXED
-                ? barStyle.badge().color()
+        int badgeColor = badgeStyle.colorMode() == HealthBarBadgeStyle.BadgeColorMode.FIXED
+                ? badgeStyle.color()
                 : (teamColor != null ? teamColor : BADGE_BG_COLOR);
 
         return new HealthBarLayout(
@@ -138,9 +129,7 @@ public final class HealthBarLayout {
                 animation.shieldTrail(),
                 hasShield,
                 showBars,
-                HealthBarStyleSelector.isEvolved(entity),
                 animation.hitFlash(),
-                animation.shieldBreak(),
                 CRLeveled.of(entity),
                 hpColor,
                 shieldColor,
@@ -155,7 +144,7 @@ public final class HealthBarLayout {
         poseStack.scale(scale, -scale, scale);
     }
 
-    /** 等级牌/文字阶段 PoseStack 已经位于实体原点，只叠加锚点高度与朝向、缩放。 */
+    /** 实体渲染阶段使用：poseStack 已定位到实体，只需再叠加血条锚点、相机朝向和缩放。 */
     public void applyEntityTransform(PoseStack poseStack, Quaternionf cameraOrientation) {
         poseStack.translate(0.0D, anchorY, 0.0D);
         poseStack.mulPose(cameraOrientation);
@@ -206,16 +195,8 @@ public final class HealthBarLayout {
         return showBars;
     }
 
-    public boolean evolved() {
-        return evolved;
-    }
-
     public float hitFlash() {
         return hitFlash;
-    }
-
-    public float shieldBreak() {
-        return shieldBreak;
     }
 
     public int level() {

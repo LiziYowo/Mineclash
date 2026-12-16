@@ -18,6 +18,7 @@
     "requireAnnotations": true
   },
   "client": [
+    "EntityRenderDispatcherMixin",
     "GeoEntityRendererMixin",
     "LivingEntityRendererMixin",
     "VanillaPoseFreezeMixin",

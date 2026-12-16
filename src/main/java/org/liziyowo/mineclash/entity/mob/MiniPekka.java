@@ -215,7 +215,10 @@ public class MiniPekka extends ClashMeleeMob {
             }
             if (castingTicks == 18){
                 int level = Math.min(pekka.pancakeProgress / 100,5);
-                pekka.setLevel(pekka.getLevel()+level);
+                if (level > 0) {
+                    pekka.setLevel(pekka.getLevel()+level);
+                    pekka.setBoosted(true);
+                }
                 pekka.heal(pekka.getMaxHealth() * 0.3f);
                 pekka.playSound(CRSoundEvents.HERO_MINI_PEKKA_BOOST.get(),1.0f,1.0f);
             }

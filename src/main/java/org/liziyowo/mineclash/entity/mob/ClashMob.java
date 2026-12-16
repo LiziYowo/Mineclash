@@ -32,6 +32,7 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity {
 
     private static final EntityDataAccessor<Boolean> EVOLVED = SynchedEntityData.defineId(ClashMob.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> HEROIC = SynchedEntityData.defineId(ClashMob.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> BOOSTED = SynchedEntityData.defineId(ClashMob.class, EntityDataSerializers.BOOLEAN);
 
     private static final String TAG_SKILL_USED = "usedHeroSkill";
 
@@ -72,6 +73,7 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity {
         super.defineSynchedData(builder);
         builder.define(EVOLVED, false);
         builder.define(HEROIC,false);
+        builder.define(BOOSTED,false);
     }
 
     @Override
@@ -79,6 +81,7 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity {
         super.addAdditionalSaveData(compound);
         compound.putBoolean("Evolved",this.evolved());
         compound.putBoolean("Heroic",this.heroic());
+        compound.putBoolean("Boosted",this.boosted());
     }
 
     @Override
@@ -86,6 +89,7 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity {
         super.readAdditionalSaveData(compound);
         if (compound.contains("Evolved")) this.setEvolved(compound.getBoolean("Evolved"));
         if (compound.contains("Heroic")) this.setHeroic(compound.getBoolean("Heroic"));
+        if (compound.contains("Boosted")) this.setBoosted(compound.getBoolean("Boosted"));
     }
 
     private int getMinLevel(){
@@ -120,6 +124,15 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity {
 
     public boolean evolved(){
         return evolvable() && entityData.get(EVOLVED);
+    }
+
+    /** 被技能（例如勇者小皮卡的煎饼强化）升级过的单位使用强化等级牌。 */
+    public void setBoosted(boolean boosted){
+        entityData.set(BOOSTED,boosted);
+    }
+
+    public boolean boosted(){
+        return entityData.get(BOOSTED);
     }
 
     public boolean evolvable(){

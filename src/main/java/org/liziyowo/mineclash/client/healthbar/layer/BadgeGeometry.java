@@ -1,36 +1,56 @@
 package org.liziyowo.mineclash.client.healthbar.layer;
 
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
+import org.liziyowo.mineclash.client.healthbar.HealthBarBadgeStyle;
 import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
-import org.liziyowo.mineclash.client.healthbar.HealthBarDigits;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
-import org.liziyowo.mineclash.client.healthbar.HealthBarStyle;
 
 /**
- * 等级牌的布局计算，供等级牌层与进化标记层共享，避免两处位置漂移。
+ * 等级牌布局计算，供底图、装饰层与文字层共用。
  */
 final class BadgeGeometry {
+    /** 原版 MC 字体的行高。 */
+    static final float FONT_LINE_HEIGHT = 9.0F;
+
     private BadgeGeometry() {
     }
 
-    record Box(float left, float top, float width, float height, float textX, float textY) {
+    /**
+     * @param top          整体顶部（含上方皇冠）
+     * @param height       整体高度（含上方皇冠）
+     * @param bodyTop      底图主体顶部
+     * @param bodyHeight   底图主体高度
+     * @param topHeight    上方皇冠等装饰的高度
+     */
+    record Box(float left, float top, float width, float height,
+               float bodyTop, float bodyHeight, float textX, float textY, float topHeight) {
     }
 
     static Box compute(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
-        HealthBarStyle.BadgeStyle badge = context.style().badge();
-        float textWidth = HealthBarDigits.widthOf(layout.level());
-        float padding = badge.padding();
-        float badgeWidth = Math.max(badge.minWidth(), textWidth + padding * 2.0F);
-        float badgeHeight = HealthBarDigits.HEIGHT + padding * 2.0F;
+        HealthBarBadgeStyle badge = context.badgeStyle();
+        Component text = Component.literal(Integer.toString(layout.level())).withStyle(ChatFormatting.BOLD);
+        float textWidth = Minecraft.getInstance().font.width(text);
+        float paddingX = badge.paddingX();
+        float paddingY = badge.paddingY();
+        float badgeWidth = Math.max(badge.minWidth(), textWidth + paddingX * 2.0F);
+        float bodyHeight = FONT_LINE_HEIGHT + paddingY * 2.0F;
+        float topHeight = badge.topTexture() != null ? badge.topHeight() : 0.0F;
+        float totalHeight = bodyHeight + topHeight;
         float badgeRight = layout.showBars()
                 ? layout.barLeft() - badge.gap()
                 : badgeWidth / 2.0F;
-        float badgeTop = layout.showBars()
-                ? -layout.componentHeight() / 2.0F - badgeHeight / 2.0F
-                : -badgeHeight / 2.0F;
+        // 主体（底图与等级数字）与血条/护盾条竖直居中，皇冠再叠在主体上方。
+        float bodyTop = layout.showBars()
+                ? -layout.componentHeight() / 2.0F - bodyHeight / 2.0F
+                : -bodyHeight / 2.0F;
+        float top = bodyTop - topHeight;
         float badgeLeft = badgeRight - badgeWidth;
         float textX = badgeLeft + (badgeWidth - textWidth) / 2.0F;
-        float textY = badgeTop + padding;
-        return new Box(badgeLeft, badgeTop, badgeWidth, badgeHeight, textX, textY);
+        float textY = bodyTop + paddingY;
+        return new Box(badgeLeft, top, badgeWidth, totalHeight,
+                bodyTop, bodyHeight, textX, textY, topHeight);
     }
 }

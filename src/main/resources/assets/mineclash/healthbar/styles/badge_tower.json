@@ -1,0 +1,26 @@
+{
+  "type": "badge",
+  "priority": 100,
+  "tower": true,
+  "hero": false,
+  "evolved": false,
+  "shield": false,
+  "boosted": false,
+  "texture": "mineclash:textures/gui/healthbar/tower_badge.png",
+  "slice": {
+    "textureWidth": 24,
+    "textureHeight": 21,
+    "left": 7,
+    "right": 7,
+    "top": 7,
+    "bottom": 7
+  },
+  "paddingX": 6,
+  "paddingY": 6,
+  "gap": 0,
+  "minWidth": 24,
+  "colorMode": "fixed",
+  "color": "#FFFFFF",
+  "textColor": "#3A260E",
+  "textShadow": false
+}

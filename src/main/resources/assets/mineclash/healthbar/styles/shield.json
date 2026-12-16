@@ -2,7 +2,7 @@
   "type": "shield",
   "priority": 0,
   "height": 5,
-  "gap": 1,
+  "gap": 0,
   "fillInset": 1,
   "slice": {
     "textureWidth": 16,
@@ -12,6 +12,6 @@
     "top": 2,
     "bottom": 2
   },
-  "trackSprite": "track",
-  "fillSprite": "fill"
+  "trackTexture": "mineclash:textures/gui/healthbar/track.png",
+  "fillTexture": "mineclash:textures/gui/healthbar/fill.png"
 }

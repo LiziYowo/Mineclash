@@ -21,7 +21,6 @@ public final class HealthBarAnimation {
     private static final float SHIELD_HEAL_RATE = 12.0F;
     private static final float SHIELD_TRAIL_RATE = 4.0F;
     private static final float HIT_FLASH_DECAY = 5.0F;
-    private static final float SHIELD_BREAK_DECAY = 2.5F;
     private static final float EPSILON = 1.0E-4F;
 
     private HealthBarAnimation() {
@@ -49,9 +48,6 @@ public final class HealthBarAnimation {
 
         if (health < state.lastHealthInput - EPSILON || shield < state.lastShieldInput - EPSILON) {
             state.hitFlash = 1.0F;
-        }
-        if (state.lastShieldInput > EPSILON && shield <= EPSILON) {
-            state.shieldBreak = 1.0F;
         }
         state.lastHealthInput = health;
         state.lastShieldInput = shield;
@@ -83,12 +79,10 @@ public final class HealthBarAnimation {
         }
 
         state.hitFlash = Math.max(0.0F, state.hitFlash - dt * HIT_FLASH_DECAY);
-        state.shieldBreak = Math.max(0.0F, state.shieldBreak - dt * SHIELD_BREAK_DECAY);
 
         boolean shieldVisible = actualHasShield
                 || shield > EPSILON
-                || state.displayShield > EPSILON
-                || state.shieldBreak > EPSILON;
+                || state.displayShield > EPSILON;
 
         return new Snapshot(
                 clamp01(state.displayHealth),
@@ -96,8 +90,7 @@ public final class HealthBarAnimation {
                 clamp01(state.displayShield),
                 clamp01(state.shieldTrail),
                 shieldVisible,
-                state.hitFlash,
-                state.shieldBreak
+                state.hitFlash
         );
     }
 
@@ -124,8 +117,7 @@ public final class HealthBarAnimation {
             float shieldRatio,
             float shieldTrail,
             boolean shieldVisible,
-            float hitFlash,
-            float shieldBreak
+            float hitFlash
     ) {
     }
 
@@ -137,7 +129,6 @@ public final class HealthBarAnimation {
         float lastHealthInput;
         float lastShieldInput;
         float hitFlash;
-        float shieldBreak;
         long lastUpdateNanos;
 
         State(float health, float shield, long now) {

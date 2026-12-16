@@ -13,6 +13,7 @@ public record HealthBarContext(
         HealthBarLayout layout,
         HealthBarStyle style,
         ShieldBarStyle shieldStyle,
+        HealthBarBadgeStyle badgeStyle,
         PoseStack poseStack,
         MultiBufferSource buffer,
         float partialTick

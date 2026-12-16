@@ -14,15 +14,17 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * 血条样式注册表：加载 {@code healthbar/styles} 下的 JSON，并按优先级/生命值档位提供查询。
+ * 血条/护盾/等级牌样式注册表，支持 JSON 重载和按样式 ID 查询。
  */
 public final class HealthBarStyleManager {
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private static volatile List<HealthBarStyle> barStyles = List.of(HealthBarStyle.DEFAULT);
     private static volatile List<ShieldBarStyle> shieldStyles = List.of(ShieldBarStyle.DEFAULT);
+    private static volatile List<HealthBarBadgeStyle> badgeStyles = List.of(HealthBarBadgeStyle.DEFAULT);
     private static volatile Map<ResourceLocation, HealthBarStyle> barStylesById = Map.of();
     private static volatile Map<ResourceLocation, ShieldBarStyle> shieldStylesById = Map.of();
+    private static volatile Map<ResourceLocation, HealthBarBadgeStyle> badgeStylesById = Map.of();
 
     private HealthBarStyleManager() {
     }
@@ -35,6 +37,10 @@ public final class HealthBarStyleManager {
         return shieldStyles;
     }
 
+    public static List<HealthBarBadgeStyle> badgeStyles() {
+        return badgeStyles;
+    }
+
     public static HealthBarStyle barStyle(ResourceLocation id) {
         return barStylesById.get(id);
     }
@@ -43,11 +49,17 @@ public final class HealthBarStyleManager {
         return shieldStylesById.get(id);
     }
 
+    public static HealthBarBadgeStyle badgeStyle(ResourceLocation id) {
+        return badgeStylesById.get(id);
+    }
+
     public static void replace(Map<ResourceLocation, JsonElement> data) {
         List<HealthBarStyle> bars = new ArrayList<>();
         List<ShieldBarStyle> shields = new ArrayList<>();
+        List<HealthBarBadgeStyle> badges = new ArrayList<>();
         Map<ResourceLocation, HealthBarStyle> barsById = new HashMap<>();
         Map<ResourceLocation, ShieldBarStyle> shieldsById = new HashMap<>();
+        Map<ResourceLocation, HealthBarBadgeStyle> badgesById = new HashMap<>();
 
         for (Map.Entry<ResourceLocation, JsonElement> entry : data.entrySet()) {
             if (!(entry.getValue() instanceof JsonObject json)) {
@@ -67,6 +79,11 @@ public final class HealthBarStyleManager {
                         shields.add(style);
                         shieldsById.put(entry.getKey(), style);
                     }
+                    case "badge" -> {
+                        HealthBarBadgeStyle style = parseBadgeStyle(json);
+                        badges.add(style);
+                        badgesById.put(entry.getKey(), style);
+                    }
                     default -> LOGGER.error("Health bar style {} has unknown type '{}'", entry.getKey(), type);
                 }
             } catch (RuntimeException exception) {
@@ -82,76 +99,125 @@ public final class HealthBarStyleManager {
             return Float.compare(b.minMaxHealth(), a.minMaxHealth());
         });
         shields.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
+        badges.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
 
         barStyles = bars.isEmpty() ? List.of(HealthBarStyle.DEFAULT) : List.copyOf(bars);
         shieldStyles = shields.isEmpty() ? List.of(ShieldBarStyle.DEFAULT) : List.copyOf(shields);
+        badgeStyles = badges.isEmpty() ? List.of(HealthBarBadgeStyle.DEFAULT) : List.copyOf(badges);
         barStylesById = barsById.isEmpty() ? Map.of() : Map.copyOf(barsById);
         shieldStylesById = shieldsById.isEmpty() ? Map.of() : Map.copyOf(shieldsById);
-        LOGGER.info("Loaded {} health bar styles and {} shield styles", barStyles.size(), shieldStyles.size());
+        badgeStylesById = badgesById.isEmpty() ? Map.of() : Map.copyOf(badgesById);
+        LOGGER.info("Loaded {} health bar styles, {} shield styles and {} badge styles",
+                barStyles.size(), shieldStyles.size(), badgeStyles.size());
     }
 
     private static HealthBarStyle parseBarStyle(JsonObject json) {
         int priority = GsonHelper.getAsInt(json, "priority", 0);
         boolean tower = GsonHelper.getAsBoolean(json, "tower", false);
-        boolean evolved = GsonHelper.getAsBoolean(json, "evolved", false);
         float minMaxHealth = GsonHelper.getAsFloat(json, "minMaxHealth", 0.0F);
         float width = GsonHelper.getAsFloat(json, "width");
         float barHeight = GsonHelper.getAsFloat(json, "barHeight", 6.0F);
         float fillInset = GsonHelper.getAsFloat(json, "fillInset", 1.0F);
         boolean showAsShield = GsonHelper.getAsBoolean(json, "showAsShield", false);
         int segments = GsonHelper.getAsInt(json, "segments", 1);
-        HealthBarSprites.Sprite track = parseSprite(json, "trackSprite", "trackTexture", HealthBarSprites.TRACK);
-        HealthBarSprites.Sprite fill = parseSprite(json, "fillSprite", "fillTexture", HealthBarSprites.FILL);
-        HealthBarSprites.Sprite divider = parseSprite(json, "dividerSprite", "dividerTexture",
-                HealthBarSprites.DIVIDER);
+        ResourceLocation trackTexture = ResourceLocation.parse(GsonHelper.getAsString(json, "trackTexture"));
+        ResourceLocation fillTexture = ResourceLocation.parse(GsonHelper.getAsString(json, "fillTexture"));
+        ResourceLocation dividerTexture = ResourceLocation.parse(GsonHelper.getAsString(
+                json, "dividerTexture", HealthBarStyle.DEFAULT.dividerTexture().toString()));
         HealthBarStyle.Slice barSlice = parseSlice(GsonHelper.getAsJsonObject(json, "barSlice"));
-        HealthBarStyle.BadgeStyle badge = parseBadge(GsonHelper.getAsJsonObject(json, "badge"));
         JsonObject healthNumberJson = json.has("healthNumber")
                 ? GsonHelper.getAsJsonObject(json, "healthNumber")
                 : new JsonObject();
         HealthBarStyle.HealthNumberStyle healthNumber = parseHealthNumber(healthNumberJson);
-        HealthBarStyle.EvolutionMarkerStyle evolutionMarker = json.has("evolutionMarker")
-                ? parseEvolutionMarker(GsonHelper.getAsJsonObject(json, "evolutionMarker"))
-                : HealthBarStyle.DEFAULT_MARKER;
         boolean showWhenFull = GsonHelper.getAsBoolean(json, "showWhenFull", false);
         return new HealthBarStyle(
                 priority,
                 tower,
-                evolved,
                 minMaxHealth,
                 width,
                 barHeight,
                 fillInset,
                 showAsShield,
                 segments,
-                track,
-                fill,
-                divider,
+                trackTexture,
+                fillTexture,
+                dividerTexture,
                 barSlice,
-                badge,
                 healthNumber,
-                evolutionMarker,
                 showWhenFull
         );
     }
 
-    private static HealthBarStyle.BadgeStyle parseBadge(JsonObject json) {
-        HealthBarSprites.Sprite sprite = parseSprite(json, "sprite", "texture", HealthBarSprites.BADGE);
+    private static ShieldBarStyle parseShieldStyle(JsonObject json) {
+        int priority = GsonHelper.getAsInt(json, "priority", 0);
+        float height = GsonHelper.getAsFloat(json, "height", 5.0F);
+        float gap = GsonHelper.getAsFloat(json, "gap", 0.0F);
+        float fillInset = GsonHelper.getAsFloat(json, "fillInset", 1.0F);
+        ResourceLocation trackTexture = ResourceLocation.parse(GsonHelper.getAsString(json, "trackTexture"));
+        ResourceLocation fillTexture = ResourceLocation.parse(GsonHelper.getAsString(json, "fillTexture"));
         HealthBarStyle.Slice slice = parseSlice(GsonHelper.getAsJsonObject(json, "slice"));
-        float padding = GsonHelper.getAsFloat(json, "padding", 3.0F);
-        float gap = GsonHelper.getAsFloat(json, "gap", 1.0F);
+        return new ShieldBarStyle(priority, height, gap, fillInset, trackTexture, fillTexture, slice);
+    }
+
+    private static HealthBarBadgeStyle parseBadgeStyle(JsonObject json) {
+        int priority = GsonHelper.getAsInt(json, "priority", 0);
+        boolean tower = GsonHelper.getAsBoolean(json, "tower", false);
+        boolean hero = GsonHelper.getAsBoolean(json, "hero", false);
+        boolean evolved = GsonHelper.getAsBoolean(json, "evolved", false);
+        boolean shield = GsonHelper.getAsBoolean(json, "shield", false);
+        boolean boosted = GsonHelper.getAsBoolean(json, "boosted", false);
+        ResourceLocation texture = ResourceLocation.parse(GsonHelper.getAsString(json, "texture"));
+        ResourceLocation trimTexture = null;
+        if (json.has("trimTexture")) {
+            String raw = GsonHelper.getAsString(json, "trimTexture");
+            if (!raw.isBlank()) {
+                trimTexture = ResourceLocation.parse(raw);
+            }
+        }
+        ResourceLocation topTexture = null;
+        if (json.has("topTexture")) {
+            String raw = GsonHelper.getAsString(json, "topTexture");
+            if (!raw.isBlank()) {
+                topTexture = ResourceLocation.parse(raw);
+            }
+        }
+        float topHeight = GsonHelper.getAsFloat(json, "topHeight", 0.0F);
+        HealthBarStyle.Slice slice = parseSlice(GsonHelper.getAsJsonObject(json, "slice"));
+        float paddingX = GsonHelper.getAsFloat(json, "paddingX",
+                GsonHelper.getAsFloat(json, "padding", 3.0F));
+        float paddingY = GsonHelper.getAsFloat(json, "paddingY",
+                GsonHelper.getAsFloat(json, "padding", 3.0F));
+        float gap = GsonHelper.getAsFloat(json, "gap", 0.0F);
         float minWidth = GsonHelper.getAsFloat(json, "minWidth", 0.0F);
         String mode = GsonHelper.getAsString(json, "colorMode", "team").toLowerCase(Locale.ROOT);
-        HealthBarStyle.BadgeColorMode colorMode = switch (mode) {
-            case "team" -> HealthBarStyle.BadgeColorMode.TEAM;
-            case "fixed" -> HealthBarStyle.BadgeColorMode.FIXED;
+        HealthBarBadgeStyle.BadgeColorMode colorMode = switch (mode) {
+            case "team" -> HealthBarBadgeStyle.BadgeColorMode.TEAM;
+            case "fixed" -> HealthBarBadgeStyle.BadgeColorMode.FIXED;
             default -> throw new IllegalArgumentException("unknown badge colorMode '" + mode + "'");
         };
         int color = parseColor(GsonHelper.getAsString(json, "color", "#FFFFFF"), 0xFFFFFFFF);
         int textColor = parseColor(GsonHelper.getAsString(json, "textColor", "#FFFFFF"), 0xFFFFFFFF);
         boolean textShadow = GsonHelper.getAsBoolean(json, "textShadow", true);
-        return new HealthBarStyle.BadgeStyle(
-                sprite, slice, padding, gap, minWidth, colorMode, color, textColor, textShadow
+        return new HealthBarBadgeStyle(
+                priority,
+                tower,
+                hero,
+                evolved,
+                shield,
+                boosted,
+                texture,
+                trimTexture,
+                topTexture,
+                topHeight,
+                slice,
+                paddingX,
+                paddingY,
+                gap,
+                minWidth,
+                colorMode,
+                color,
+                textColor,
+                textShadow
         );
     }
 
@@ -164,28 +230,6 @@ public final class HealthBarStyleManager {
         return new HealthBarStyle.HealthNumberStyle(show, color, shadow, offsetX, offsetY);
     }
 
-    private static HealthBarStyle.EvolutionMarkerStyle parseEvolutionMarker(JsonObject json) {
-        HealthBarSprites.Sprite sprite = parseSprite(json, "sprite", "texture",
-                HealthBarSprites.EVOLUTION_MARKER);
-        float width = GsonHelper.getAsFloat(json, "width");
-        float height = GsonHelper.getAsFloat(json, "height");
-        float offsetX = GsonHelper.getAsFloat(json, "offsetX", 0.0F);
-        float offsetY = GsonHelper.getAsFloat(json, "offsetY", 0.0F);
-        return new HealthBarStyle.EvolutionMarkerStyle(sprite, width, height, offsetX, offsetY);
-    }
-
-    private static ShieldBarStyle parseShieldStyle(JsonObject json) {
-        int priority = GsonHelper.getAsInt(json, "priority", 0);
-        boolean evolved = GsonHelper.getAsBoolean(json, "evolved", false);
-        float height = GsonHelper.getAsFloat(json, "height", 5.0F);
-        float gap = GsonHelper.getAsFloat(json, "gap", 1.0F);
-        float fillInset = GsonHelper.getAsFloat(json, "fillInset", 1.0F);
-        HealthBarSprites.Sprite track = parseSprite(json, "trackSprite", "trackTexture", HealthBarSprites.TRACK);
-        HealthBarSprites.Sprite fill = parseSprite(json, "fillSprite", "fillTexture", HealthBarSprites.FILL);
-        HealthBarStyle.Slice slice = parseSlice(GsonHelper.getAsJsonObject(json, "slice"));
-        return new ShieldBarStyle(priority, evolved, height, gap, fillInset, track, fill, slice);
-    }
-
     private static HealthBarStyle.Slice parseSlice(JsonObject json) {
         int textureWidth = GsonHelper.getAsInt(json, "textureWidth");
         int textureHeight = GsonHelper.getAsInt(json, "textureHeight");
@@ -194,44 +238,6 @@ public final class HealthBarStyleManager {
         float top = GsonHelper.getAsFloat(json, "top", 0.0F);
         float bottom = GsonHelper.getAsFloat(json, "bottom", 0.0F);
         return new HealthBarStyle.Slice(textureWidth, textureHeight, left, right, top, bottom);
-    }
-
-    private static HealthBarSprites.Sprite parseSprite(JsonObject json, String spriteKey, String legacyKey,
-                                                       HealthBarSprites.Sprite fallback) {
-        String raw = null;
-        if (json.has(spriteKey)) {
-            raw = GsonHelper.getAsString(json, spriteKey);
-        } else if (json.has(legacyKey)) {
-            raw = GsonHelper.getAsString(json, legacyKey);
-        }
-        if (raw == null) {
-            if (fallback != null) {
-                return fallback;
-            }
-            throw new IllegalArgumentException("missing health bar sprite '" + spriteKey + "'");
-        }
-        String name = normalizeSpriteName(raw);
-        HealthBarSprites.Sprite sprite = HealthBarSprites.byName(name);
-        if (sprite == null) {
-            throw new IllegalArgumentException("unknown health bar sprite '" + raw + "'");
-        }
-        return sprite;
-    }
-
-    private static String normalizeSpriteName(String raw) {
-        String name = raw.trim().toLowerCase(Locale.ROOT);
-        int colon = name.lastIndexOf(':');
-        if (colon >= 0) {
-            name = name.substring(colon + 1);
-        }
-        int slash = name.lastIndexOf('/');
-        if (slash >= 0) {
-            name = name.substring(slash + 1);
-        }
-        if (name.endsWith(".png")) {
-            name = name.substring(0, name.length() - 4);
-        }
-        return name;
     }
 
     private static int parseColor(String value, int fallback) {
@@ -247,7 +253,7 @@ public final class HealthBarStyleManager {
                 return (int) Long.parseLong(hex, 16);
             }
         } catch (NumberFormatException ignored) {
-            // 落到下面的警告并保留 fallback
+            // 落到下面并保留 fallback
         }
         LOGGER.warn("Invalid health bar color '{}', using fallback", value);
         return fallback;
