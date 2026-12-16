@@ -59,8 +59,8 @@ public class Pekka extends ClashMeleeMob implements ShieldedMob {
 
     public static AttributeSupplier.Builder createAttributes() {
         return ClashMob.createAttributes()
-                .add(Attributes.MAX_HEALTH, 150.0D)
-                .add(Attributes.ATTACK_DAMAGE, 33.5D)
+                .add(Attributes.MAX_HEALTH, 156.0D)
+                .add(Attributes.ATTACK_DAMAGE, 34.5D)
                 .add(Attributes.MOVEMENT_SPEED, 0.17D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
                 .add(Attributes.STEP_HEIGHT, 1.0D);
