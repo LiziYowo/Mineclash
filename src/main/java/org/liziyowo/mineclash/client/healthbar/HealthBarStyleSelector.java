@@ -67,7 +67,9 @@ public final class HealthBarStyleSelector {
         boolean tower = isTower(entity);
         boolean hero = entity instanceof ClashMob clashMob && clashMob.heroic();
         boolean evolved = isEvolved(entity);
-        boolean shield = entity instanceof ShieldedMob;
+        // 护盾风格只在该实体当前仍有护盾时生效；护盾破碎后自动回落到
+        // 勇者/觉醒/强化/普通中与该实体身份对应的等级牌。
+        boolean shield = entity instanceof ShieldedMob shieldedMob && !shieldedMob.isShieldBroken();
         boolean boosted = HealthBarOverrides.isBoosted(entity)
                 || (entity instanceof ClashMob clashMob && clashMob.boosted());
         List<HealthBarBadgeStyle> styles = HealthBarStyleManager.badgeStyles();
