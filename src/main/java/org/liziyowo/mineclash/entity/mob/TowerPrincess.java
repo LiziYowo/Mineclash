@@ -8,8 +8,18 @@ import net.minecraft.world.entity.ai.goal.RangedAttackGoal;
 import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.level.Level;
+import org.liziyowo.mineclash.combat.AimMode;
+import org.liziyowo.mineclash.combat.RangedAttackProfile;
+import org.liziyowo.mineclash.combat.RangedAttackService;
+import org.liziyowo.mineclash.combat.TrajectoryMode;
 
 public class TowerPrincess extends TowerTroop implements RangedAttackMob {
+    private static final RangedAttackProfile RANGED_PROFILE = RangedAttackProfile.builder(TrajectoryMode.STRAIGHT)
+            .launchPoint(RangedAttackProfile.LaunchPoint.eye(0.0D, 0.0D))
+            .aim(AimMode.LEAD_ONE_TICK, 1.0D, 1.0D / 250.0D)
+            .speed(2.0D)
+            .build();
+
     public TowerPrincess(EntityType<? extends TowerPrincess> entityType, Level level) {
         super(entityType, level);
     }
@@ -23,26 +33,22 @@ public class TowerPrincess extends TowerTroop implements RangedAttackMob {
 
     @Override
     public void performRangedAttack(LivingEntity target, float velocity) {
-        double spawnx = this.getX();
-        double spawny = this.getEyeY();
-        double spawnz = this.getZ();
-        double dx = target.getX() + target.getDeltaMovement().x - spawnx;
-        double dy = target.getY(1.0D) + distanceToSqr(target)/250 + target.getDeltaMovement().y - spawny;
-        double dz = target.getZ() + target.getDeltaMovement().z - spawnz;
-        Arrow arrow = new Arrow(EntityType.ARROW,level()){
-            @Override
-            protected void doKnockback(LivingEntity entity, DamageSource damageSource) {
+        TowerPrincess self = this;
+        RangedAttackService.fireProjectile(level(), this, target, RANGED_PROFILE,
+                (level, shooter, launch) -> {
+                    Arrow arrow = new Arrow(EntityType.ARROW, level) {
+                        @Override
+                        protected void doKnockback(LivingEntity entity, DamageSource damageSource) {
+                        }
 
-            }
-            @Override
-            protected boolean canHitEntity(Entity target) {
-                return super.canHitEntity(target) && target!=getTower();
-            }
-        };
-        arrow.setBaseDamage(4.5f);
-        arrow.setOwner(this);
-        arrow.setPos(spawnx,spawny,spawnz);
-        arrow.shoot(dx,dy,dz,2.0f,0.0f);
-        level().addFreshEntity(arrow);
+                        @Override
+                        protected boolean canHitEntity(Entity target) {
+                            return super.canHitEntity(target) && target != self.getTower();
+                        }
+                    };
+                    arrow.setBaseDamage(4.5f);
+                    RangedAttackService.applyShootVelocity(arrow, launch);
+                    return arrow;
+                });
     }
 }

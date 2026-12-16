@@ -19,13 +19,12 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRSoundEvents;
+import org.liziyowo.mineclash.combat.BallisticsUtils;
 import org.liziyowo.mineclash.entity.mob.ClashMob;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.util.GeckoLibUtil;
-
-import java.util.List;
 
 /**
  * 炸弹人抛出的炸弹。
@@ -41,11 +40,11 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     /** 爆炸溅射半径（格）。 */
     public static final double SPLASH_RADIUS = 1.5D;
 
-    /** 炸弹受到的重力（格 / tick²）。 */
-    private static final double GRAVITY = 0.08D;
+    /** 炸弹第一段弹道受到的重力（格 / tick²）。 */
+    public static final double THROW_GRAVITY = 0.08D;
     /** 最长存活时间（tick），超时强制引爆，避免炸弹飞出地图后永不消失。 */
     private static final int MAX_LIFE = 120;
-    /** 抛出后第一段（尚未弹跳）最多飞行的格数；{@link #throwAt} 会按实际弧长放宽。 */
+    /** 抛出后第一段（尚未弹跳）最多飞行的格数；{@link #launch} 会按实际弧长放宽。 */
     private static final double FIRST_LEG_BLOCKS = 20.0D;
     /** 每次弹跳后固定再向前推进的格数。 */
     private static final double BOUNCE_LEG_BLOCKS = 2.5D;
@@ -60,30 +59,12 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     private static final double BOUNCE_GRAVITY = 8.0D * BOUNCE_APEX_HEIGHT / (BOUNCE_TICKS * BOUNCE_TICKS);
     /** 弹跳段行程上限在解算弧长之上额外留出的余量（格），只在没砸到地面时兜底。 */
     private static final double BOUNCE_LEG_MARGIN = 0.5D;
-    /** 抛物线飞行：期望水平速度上限（格 / tick，指实际平均值）与飞行 tick 数上下限。 */
-    private static final double THROW_HORIZONTAL_SPEED = 0.62D;
-    private static final double MIN_THROW_TICKS = 10.0D;
-    private static final double MAX_THROW_TICKS = 30.0D;
-    /**
-     * 期望弹道拱高：最高点至少比起点与落点的连线高 {@link #ARC_MIN_HEIGHT} 格，
-     * 且不低于水平距离的 {@link #ARC_HEIGHT_RATIO} 倍。拱高定下来，飞行时间也就定下来了。
-     */
-    private static final double ARC_HEIGHT_RATIO = 0.22D;
-    private static final double ARC_MIN_HEIGHT = 0.9D;
     /** 第一段行程上限在解算出的弹道长度之上额外留出的余量（格）。 */
     private static final double LEG_MARGIN = 2.0D;
     /** 原版抛射物在空气中每 tick 保留的速度比例（见 {@code ThrowableProjectile#tick}）。 */
-    private static final double AIR_RESISTANCE = 0.99D;
+    public static final double AIR_RESISTANCE = 0.99D;
     /** 每 tick 损失的动能比例，即 1 - {@link #AIR_RESISTANCE}。 */
     private static final double DRAG = 1.0D - AIR_RESISTANCE;
-    /** 预判时允许的目标每 tick 位移上限（格），避免传送、鞘翼等异常速度导致瞄得过远。 */
-    private static final double MAX_LEAD_SPEED = 0.5D;
-    /** 预判迭代次数：飞行时间取决于预判点，预判点又取决于飞行时间。 */
-    private static final int PREDICTION_ITERATIONS = 4;
-    /** 瞄准高度在目标身上的比例：0 = 脚底，1 = 头顶。炸弹落地才炸，所以瞄地面。 */
-    private static final double AIM_HEIGHT_SCALE = 0.0D;
-    /** 瞄准点再往下压一点点，保证炸弹真的砸到地面，而不是贴着地面飞过去。 */
-    private static final double AIM_GROUND_DEPTH = 0.1D;
     /**
      * 飞行中绕自身竖直轴的自转角速度（度 / 格）。
      *
@@ -122,7 +103,7 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     @Override
     protected double getDefaultGravity() {
         // 弹跳段用更低的重力：飞行时间拉长到 0.5 秒，弹起的高度还能比原来更低
-        return this.bouncing ? BOUNCE_GRAVITY : GRAVITY;
+        return this.bouncing ? BOUNCE_GRAVITY : THROW_GRAVITY;
     }
 
     @Override
@@ -162,35 +143,21 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     }
 
     /**
-     * 按抛物线把炸弹抛向目标。
+     * 应用由统一发射服务计算好的第一段弹道。
      *
-     * <p>炸弹落地才引爆，所以瞄准点取目标脚下的地面：抛物线在预判时刻正好降到地面，
-     * 落点就是目标届时所在的位置。</p>
-     *
-     * <p>水平上按目标每 tick 的真实位移 {@code targetMotion} 提前量推算落点，
-     * 再由落点距离定出飞行 tick 数，最后反解初速度，解算全程计入每 tick 的空气阻力。</p>
-     *
-     * @param targetMotion 目标每 tick 的水平位移（格）
+     * @param velocity    初始速度（由 {@link BallisticsUtils} 反解）
+     * @param aimPoint    最终瞄准点（含目标预判与地面偏移）
+     * @param flightTicks 解算出的飞行 tick 数
      */
-    public void throwAt(LivingEntity target, Vec3 targetMotion) {
-        Vec3 lead = this.limitLead(targetMotion);
-        double ticks = this.estimateFlightTicks(target, lead);
-        double dx = target.getX() + lead.x * ticks - this.getX();
-        double dz = target.getZ() + lead.z * ticks - this.getZ();
-        double dy = target.getY(AIM_HEIGHT_SCALE) - AIM_GROUND_DEPTH - this.getY();
-        double sum = this.dragSum(ticks);
-        // 水平：dx = vx * sum                        -> vx = dx / sum
-        // 垂直：dy = vy * sum - (g / DRAG) * (ticks - sum) -> 反解出 vy
-        double vy = (dy + (GRAVITY / DRAG) * (ticks - sum)) / sum;
-        Vec3 velocity = new Vec3(dx / sum, vy, dz / sum);
+    public void launch(Vec3 velocity, Vec3 aimPoint, double flightTicks) {
         this.setDeltaMovement(velocity);
-        this.forward = this.throwForwardDirection(dx, dz);
+        this.forward = this.throwForwardDirection(aimPoint.x - this.getX(), aimPoint.z - this.getZ());
         // 出手时先对着投掷方向，之后每 tick 再叠加上自转
         this.setYRot((float) (Mth.atan2(this.forward.x, this.forward.z) * RAD_TO_DEG));
         // 第一段行程按解算出的实际弧长放宽：弧形弹道比直线长得多，
         // 沿用固定的格数上限会让炸弹在半空中就被强制引爆，落点看着又"偏后"。
         this.legDistance = 0.0D;
-        this.legLimit = this.estimatePathLength(velocity, ticks, GRAVITY) + LEG_MARGIN;
+        this.legLimit = BallisticsUtils.estimatePathLength(velocity, flightTicks, THROW_GRAVITY, AIR_RESISTANCE) + LEG_MARGIN;
     }
 
     /**
@@ -211,64 +178,6 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
         }
         double horizontal = Math.sqrt(dx * dx + dz * dz);
         return horizontal > 1.0E-6D ? new Vec3(dx / horizontal, 0.0D, dz / horizontal) : Vec3.ZERO;
-    }
-
-    /** 迭代求出飞行 tick 数：飞行时间决定预判点，预判点又决定飞行时间。 */
-    private double estimateFlightTicks(LivingEntity target, Vec3 lead) {
-        double ticks = MIN_THROW_TICKS;
-        for (int i = 0; i < PREDICTION_ITERATIONS; i++) {
-            double dx = target.getX() + lead.x * ticks - this.getX();
-            double dz = target.getZ() + lead.z * ticks - this.getZ();
-            double horizontal = Math.sqrt(dx * dx + dz * dz);
-            // 取"按期望速度"与"按期望拱高"里更久的那个：远距离受速度约束，
-            // 近距离受拱高约束，于是近距离也不会因为飞得太快而被拉成一条直线。
-            double bySpeed = horizontal / THROW_HORIZONTAL_SPEED;
-            double byArc = this.arcFlightTicks(horizontal);
-            ticks = Mth.clamp(Math.max(bySpeed, byArc), MIN_THROW_TICKS, MAX_THROW_TICKS);
-        }
-        return ticks;
-    }
-
-    /**
-     * 由期望拱高反推飞行 tick 数。
-     *
-     * <p>抛体飞行 T 个 tick 后，最高点比"起点—落点"连线高约 g·T²/8，
-     * 于是 T = sqrt(8h / g)。飞得越久弧越弯，所以把拱高定下来，
-     * 弹道形状也就定下来了，剩下的交给 {@link #throwAt} 去反解初速度。</p>
-     */
-    private static double arcFlightTicks(double horizontal) {
-        double height = ARC_MIN_HEIGHT + horizontal * ARC_HEIGHT_RATIO;
-        return Math.sqrt(8.0D * height / GRAVITY);
-    }
-
-    /** 按解算出的初速度模拟一遍弹道，得出路径长度（格），用来放宽这一段行程的上限。 */
-    private static double estimatePathLength(Vec3 velocity, double ticks, double gravity) {
-        double x = velocity.x;
-        double y = velocity.y;
-        double z = velocity.z;
-        double length = 0.0D;
-        for (int i = 0; i < Mth.ceil(ticks); i++) {
-            length += Math.sqrt(x * x + y * y + z * z);
-            x *= AIR_RESISTANCE;
-            y = y * AIR_RESISTANCE - gravity;
-            z *= AIR_RESISTANCE;
-        }
-        return length;
-    }
-
-    /** 前 n 个 tick 的速度衰减系数之和，即 sum(AIR_RESISTANCE^k)，k = 0..n-1。 */
-    private static double dragSum(double ticks) {
-        return (1.0D - Math.pow(AIR_RESISTANCE, ticks)) / DRAG;
-    }
-
-    /** 把目标每 tick 的位移限制在 {@link #MAX_LEAD_SPEED} 以内。 */
-    private static Vec3 limitLead(Vec3 motion) {
-        double horizontal = Math.sqrt(motion.x * motion.x + motion.z * motion.z);
-        if (horizontal < 1.0E-6D) {
-            return Vec3.ZERO;
-        }
-        double scale = Math.min(1.0D, MAX_LEAD_SPEED / horizontal);
-        return new Vec3(motion.x * scale, 0.0D, motion.z * scale);
     }
 
     @Override
@@ -316,14 +225,14 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
      */
     private void bounce() {
         Vec3 direction = this.bounceDirection();
-        double sum = this.dragSum(BOUNCE_TICKS);
+        double sum = BallisticsUtils.dragSum(BOUNCE_TICKS, AIR_RESISTANCE);
         double speed = BOUNCE_LEG_BLOCKS / sum;
         double vy = (BOUNCE_GRAVITY / DRAG) * (BOUNCE_TICKS - sum) / sum;
         Vec3 velocity = new Vec3(direction.x * speed, vy, direction.z * speed);
         this.setDeltaMovement(velocity);
         this.bouncing = true;
         this.legDistance = 0.0D;
-        this.legLimit = this.estimatePathLength(velocity, BOUNCE_TICKS, BOUNCE_GRAVITY) + BOUNCE_LEG_MARGIN;
+        this.legLimit = BallisticsUtils.estimatePathLength(velocity, BOUNCE_TICKS, BOUNCE_GRAVITY, AIR_RESISTANCE) + BOUNCE_LEG_MARGIN;
     }
 
     /**

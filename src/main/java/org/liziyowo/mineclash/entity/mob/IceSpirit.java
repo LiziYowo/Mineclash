@@ -23,6 +23,10 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
+import org.liziyowo.mineclash.combat.AimMode;
+import org.liziyowo.mineclash.combat.RangedAttackProfile;
+import org.liziyowo.mineclash.combat.RangedAttackService;
+import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.IceBlast;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
@@ -41,6 +45,11 @@ public class IceSpirit extends ClashMob {
     */
 
     private boolean launched = false;
+    private static final RangedAttackProfile RANGED_PROFILE = RangedAttackProfile.builder(TrajectoryMode.HOMING)
+            .launchPoint(RangedAttackProfile.LaunchPoint.feet(0.0D, 0.0D))
+            .aim(AimMode.CURRENT, 0.0D)
+            .homing(0.8D, 0.6D)
+            .build();
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
@@ -180,11 +189,12 @@ public class IceSpirit extends ClashMob {
 
         @Override
         protected void performAttack(LivingEntity target) {
-            Vec3 dir = target.position().subtract(this.mob.position()).normalize();
-            this.mob.push(dir.x * 0.8, 0.6, dir.z * 0.8);
-            this.mob.launched = true;
-            this.mob.playSound(CRSoundEvents.SPIRITS_ATTACK.get());
-            this.mob.triggerAnim("main","launch");
+            RangedAttackService.launch(this.mob, target, RANGED_PROFILE, launch -> {
+                this.mob.push(launch.velocity().x, launch.velocity().y, launch.velocity().z);
+                this.mob.launched = true;
+                this.mob.playSound(CRSoundEvents.SPIRITS_ATTACK.get());
+                this.mob.triggerAnim("main","launch");
+            });
         }
 
         @Override

@@ -20,6 +20,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRSoundEvents;
+import org.liziyowo.mineclash.combat.AimMode;
+import org.liziyowo.mineclash.combat.RangedAttackProfile;
+import org.liziyowo.mineclash.combat.RangedAttackService;
+import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.projectile.MusketBullet;
 import software.bernie.geckolib.animatable.GeoAnimatable;
@@ -35,6 +39,11 @@ public class EliteMusketeer extends ClashMob {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private static final EntityDataAccessor<Integer> MUSKETEER_TYPE = SynchedEntityData.defineId(EliteMusketeer.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> PREPARED = SynchedEntityData.defineId(EliteMusketeer.class, EntityDataSerializers.BOOLEAN);
+    private static final RangedAttackProfile RANGED_PROFILE = RangedAttackProfile.builder(TrajectoryMode.STRAIGHT)
+            .launchPoint(RangedAttackProfile.LaunchPoint.feet(1.0D, 0.5D))
+            .aim(AimMode.CURRENT, 0.5D)
+            .speedRange(1.5D, 2.5D)
+            .build();
 
     public EliteMusketeer(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -140,17 +149,13 @@ public class EliteMusketeer extends ClashMob {
     }
 
     public void performRangedAttack(LivingEntity target, float velocity) {
-        double spawnx = this.getX() + 1.0F * this.getLookAngle().x;
-        double spawny = this.getY(0.5F);
-        double spawnz = this.getZ() + 1.0F * this.getLookAngle().z;
-        double dx = target.getX() - spawnx;
-        double dy = target.getY(0.5D) - spawny;
-        double dz = target.getZ() - spawnz;
-        MusketBullet arrow = new MusketBullet(spawnx,spawny,spawnz,level());
-        arrow.setBaseDamage((float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.64F);
-        arrow.setOwner(this);
-        arrow.shoot(dx,dy,dz,1.5f + random.nextFloat(),0.0F);
-        level().addFreshEntity(arrow);
+        RangedAttackService.fireProjectile(this.level(), this, target, RANGED_PROFILE,
+                (level, shooter, launch) -> {
+                    MusketBullet bullet = new MusketBullet(shooter, level);
+                    bullet.setBaseDamage((float) shooter.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.64F);
+                    RangedAttackService.applyShootVelocity(bullet, launch);
+                    return bullet;
+                });
         this.playSound(CRSoundEvents.THREE_MUSKETEERS_FIRE.get(), 1.0F, 1.0F / (this.getRandom().nextFloat() * 0.4F + 0.8F));
     }
 
@@ -235,4 +240,3 @@ public class EliteMusketeer extends ClashMob {
         return PlayState.STOP;
     }
 }
-

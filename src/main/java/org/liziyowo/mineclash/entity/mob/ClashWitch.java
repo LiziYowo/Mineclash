@@ -16,6 +16,10 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.util.Mth;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
+import org.liziyowo.mineclash.combat.AimMode;
+import org.liziyowo.mineclash.combat.RangedAttackProfile;
+import org.liziyowo.mineclash.combat.RangedAttackService;
+import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.projectile.MagicBall;
 import software.bernie.geckolib.animatable.GeoAnimatable;
@@ -55,6 +59,11 @@ public class ClashWitch extends ClashMob implements ShieldedMob {
     private static final int PRE_SPAWN_TICK = 20;
 
     private static final double SPAWN_RING_RADIUS = 2.0D;
+    private static final RangedAttackProfile RANGED_PROFILE = RangedAttackProfile.builder(TrajectoryMode.STRAIGHT)
+            .launchPoint(RangedAttackProfile.LaunchPoint.feet(0.5D, 0.5D))
+            .aim(AimMode.CURRENT, 0.5D)
+            .speed(3.0D)
+            .build();
 
     public ClashWitch(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -96,17 +105,13 @@ public class ClashWitch extends ClashMob implements ShieldedMob {
 
             @Override
             protected void performAttack(LivingEntity target) {
-                double spawnx = mob.getX() + 0.5F * mob.getLookAngle().x;
-                double spawny = mob.getY(0.5F);
-                double spawnz = mob.getZ() + 0.5F * mob.getLookAngle().z;
-                double dx = target.getX() - spawnx;
-                double dy = target.getY(0.5D) - spawny;
-                double dz = target.getZ() - spawnz;
-                MagicBall arrow = new MagicBall(mob,new Vec3(dx,dy,dz).normalize().scale(3.0f),mob.level());
-                arrow.setDamage((float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE));
-                arrow.setSplashRadius(1.2f);
-                arrow.setPos(spawnx,spawny,spawnz);
-                level().addFreshEntity(arrow);
+                RangedAttackService.fireProjectile(mob.level(), mob, target, RANGED_PROFILE,
+                        (level, shooter, launch) -> {
+                            MagicBall ball = new MagicBall(shooter, launch.velocity(), level);
+                            ball.setDamage((float) shooter.getAttributeValue(Attributes.ATTACK_DAMAGE));
+                            ball.setSplashRadius(1.2f);
+                            return ball;
+                        });
                 mob.playSound(mob.evolved() ? CRSoundEvents.EVOLVED_WITCH_ATTACK.get() : CRSoundEvents.WITCH_ATTACK.get());
                 mob.stopCharge();
             }

@@ -11,6 +11,10 @@ import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
+import org.liziyowo.mineclash.combat.AimMode;
+import org.liziyowo.mineclash.combat.RangedAttackProfile;
+import org.liziyowo.mineclash.combat.RangedAttackService;
+import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.network.ZapBoltPayload;
@@ -26,6 +30,10 @@ public class Zappies extends ClashMob {
     * <a href="https://clashroyale.fandom.com/wiki/Zappies">...</a>
     */
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+    private static final RangedAttackProfile RANGED_PROFILE = RangedAttackProfile.builder(TrajectoryMode.HITSCAN)
+            .launchPoint(RangedAttackProfile.LaunchPoint.feet(0.0D, 0.0D))
+            .aim(AimMode.CURRENT, 0.0D)
+            .build();
 
     public Zappies(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -72,14 +80,16 @@ public class Zappies extends ClashMob {
     }
 
     public void performRangedAttack(LivingEntity target) {
-        if (target.hurt(CRDamageSources.mobElectric(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE))) {
-            target.addEffect(new MobEffectInstance(CREffects.STUN,10));
-        }
-        this.playSound(CRSoundEvents.ZAP_ATTACK.get());
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(this,
-                new ZapBoltPayload(this.getId(), target.getId(), 10, 0.075F));
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(this,
-                new ZapImpactPayload(this.getId(), target.getId(), 0.15F, 6));
+        RangedAttackService.launch(this, target, RANGED_PROFILE, launch -> {
+            if (target.hurt(CRDamageSources.mobElectric(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE))) {
+                target.addEffect(new MobEffectInstance(CREffects.STUN,10));
+            }
+            this.playSound(CRSoundEvents.ZAP_ATTACK.get());
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(this,
+                    new ZapBoltPayload(this.getId(), target.getId(), 10, 0.075F));
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(this,
+                    new ZapImpactPayload(this.getId(), target.getId(), 0.15F, 6));
+        });
     }
 
     @Override
