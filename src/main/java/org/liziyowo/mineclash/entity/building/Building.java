@@ -1,6 +1,7 @@
 package org.liziyowo.mineclash.entity.building;
 
 import org.liziyowo.mineclash.util.BlockUtils;
+import org.liziyowo.mineclash.util.TargetUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -132,7 +133,7 @@ public abstract class Building extends PathfinderMob implements GeoEntity {
             }
             if(getTarget() != null){
                 double range = getAttackRadius() + this.getBbWidth() * 0.5;
-                if (distanceToSqr(getTarget()) > range * range){
+                if (!TargetUtils.isWithinDistance(this, getTarget(), range)){
                     setTarget(null);
                 }
             }

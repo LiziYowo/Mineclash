@@ -26,6 +26,7 @@ import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.IceBlast;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
+import org.liziyowo.mineclash.util.SplashUtils;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
@@ -146,16 +147,14 @@ public class IceSpirit extends ClashMob {
             ServerLevel level = (ServerLevel) this.level();
             this.playSound(CRSoundEvents.ICE_SPIRIT_EXPLODE.get(), 1.0F, 1.0F);
             level.sendParticles(ParticleTypes.SNOWFLAKE,this.getX(),this.getY(),this.getZ(),50,0.5d,0.5d,0.5d,0.2f);
-            List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class,target.getBoundingBox().inflate(2.0D));
             float attackDamage = (float) this.getAttribute(Attributes.ATTACK_DAMAGE).getValue();
-            for (LivingEntity entity : targets) {
-                if (entity.isAlliedTo(this)){
-                    continue;
-                }
-                if (entity.hurt(CRDamageSources.mobFreeze(this), attackDamage)){
-                    entity.addEffect(new MobEffectInstance(CREffects.FREEZE, IceBlast.FREEZE_TICKS));
-                }
-            }
+            SplashUtils.forEachInSphere(level, target.getBoundingBox().getCenter(), 2.0D,
+                    entity -> !entity.isAlliedTo(this),
+                    entity -> {
+                        if (entity.hurt(CRDamageSources.mobFreeze(this), attackDamage)) {
+                            entity.addEffect(new MobEffectInstance(CREffects.FREEZE, IceBlast.FREEZE_TICKS));
+                        }
+                    });
             if (this.evolved()){
                 level.addFreshEntity(new IceBlast(level, this, target, attackDamage, IceBlast.DEFAULT_DELAY));
             }

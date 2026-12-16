@@ -1,6 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
-import org.liziyowo.mineclash.util.TargetUtils;
+import org.liziyowo.mineclash.util.SplashUtils;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -112,7 +112,8 @@ public class Valkyrie extends ClashMob {
 
         @Override
         protected boolean canPerformAttack(LivingEntity entity) {
-            return !TargetUtils.getNearbyEntities(this.mob,false, this.attackRange,0,this.attackRange).isEmpty();
+            return !SplashUtils.findEnemiesInCylinder(this.mob, this.mob.getBoundingBox().getCenter(),
+                    this.attackRange, this.attackRange).isEmpty();
         }
 
         @Override
@@ -122,7 +123,8 @@ public class Valkyrie extends ClashMob {
 
         @Override
         protected void performAttack(LivingEntity target) {
-            List<LivingEntity> targets = TargetUtils.getNearbyEntities(this.mob,false, this.attackRange,0,this.attackRange);
+            List<LivingEntity> targets = SplashUtils.findEnemiesInCylinder(this.mob,
+                    this.mob.getBoundingBox().getCenter(), this.attackRange, this.attackRange);
             for (LivingEntity entity : targets) {
                 entity.hurt(mob.damageSources().mobAttack(mob), (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE));
             }

@@ -27,6 +27,7 @@ import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.network.CameraShakePayload;
 import org.liziyowo.mineclash.network.ShockwavePayload;
+import org.liziyowo.mineclash.util.SplashUtils;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.AnimationState;
@@ -79,17 +80,16 @@ public class MegaKnight extends ClashMob{
             @Override
             protected void performAttack(LivingEntity target) {
                 float splashRadius = 1.3F;
-                List<LivingEntity> targets = mob.level().getEntitiesOfClass(LivingEntity.class,target.getBoundingBox().inflate(splashRadius));
-                for(LivingEntity entity : targets){
-                    if (!entity.isAlliedTo(mob) && !entity.is(mob)){
-                        if (mob.doHurtTarget(entity) && entity==target){
-                            if (mob.evolved() && attackCounts%2==0){
-                                Vec3 vec = entity.position().subtract(mob.position()).normalize().scale(1.2d);
-                                entity.setDeltaMovement(vec.x, 0.8d, vec.z);
+                SplashUtils.forEachInSphere(mob.level(), target.getBoundingBox().getCenter(), splashRadius,
+                        entity -> !entity.isAlliedTo(mob) && !entity.is(mob),
+                        entity -> {
+                            if (mob.doHurtTarget(entity) && entity == target) {
+                                if (mob.evolved() && mob.attackCounts % 2 == 0) {
+                                    Vec3 vec = entity.position().subtract(mob.position()).normalize().scale(1.2d);
+                                    entity.setDeltaMovement(vec.x, 0.8d, vec.z);
+                                }
                             }
-                        }
-                    }
-                }
+                        });
                 mob.attackCounts++;
             }
         };
@@ -204,17 +204,17 @@ public class MegaKnight extends ClashMob{
                     megaKnight.push(vec.scale(0.1f));
                     if ((megaKnight.onGround() && currentTarget.onGround()) || (megaKnight.getBoundingBox().intersects(currentTarget.getBoundingBox()) && !target.onGround())) {
                         ServerLevel level = (ServerLevel) megaKnight.level();
-                        List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class,megaKnight.getBoundingBox().inflate(splashRadius));
-                        for (LivingEntity entity : entities) {
-                            if (!entity.isAlliedTo(megaKnight) && !entity.is(megaKnight)) {
-                                float amount = (float) (megaKnight.getAttributeValue(Attributes.ATTACK_DAMAGE)*2.0f);
-                                if (entity instanceof ServerPlayer player) {
-                                    player.disableShield();
-                                    CameraShakePayload.sendToPlayer(player, 10.0F, 20);
-                                }
-                                entity.hurt(CRDamageSources.heavyAttack(megaKnight),amount);
-                            }
-                        }
+                        SplashUtils.forEachInCylinder(level, megaKnight.getBoundingBox().getCenter(),
+                                splashRadius, splashRadius,
+                                entity -> !entity.isAlliedTo(megaKnight) && !entity.is(megaKnight),
+                                entity -> {
+                                    float amount = (float) (megaKnight.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2.0f);
+                                    if (entity instanceof ServerPlayer player) {
+                                        player.disableShield();
+                                        CameraShakePayload.sendToPlayer(player, 10.0F, 20);
+                                    }
+                                    entity.hurt(CRDamageSources.heavyAttack(megaKnight), amount);
+                                });
                         state = AttackState.POST_ATTACK;
                         postAttackTicks = 20;
                         megaKnight.entityData.set(JUMPING,false);
@@ -247,7 +247,7 @@ public class MegaKnight extends ClashMob{
                                             (float) megaKnight.getX(),
                                             (float) megaKnight.getY(),
                                             (float) megaKnight.getZ(),
-                                            splashRadius * 2.0f,
+                                            splashRadius,
                                             24));
                         }
                         if (megaKnight.evolved()) {

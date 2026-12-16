@@ -11,6 +11,7 @@ import java.util.EnumSet;
 
 import static org.liziyowo.mineclash.util.TargetUtils.isInRange;
 import static org.liziyowo.mineclash.util.TargetUtils.isPlayerInCreativeOrSpectator;
+import static org.liziyowo.mineclash.util.TargetUtils.isWithinDistance;
 import static org.liziyowo.mineclash.util.TeamUtils.isInSameTeam;
 
 public class GenericAttackGoal<T extends Mob> extends Goal {
@@ -67,7 +68,7 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
         LivingEntity target = mob.getTarget();
         // 授权战斗的最大距离：超出则不主动开战 / 继续追猎，避免无限追一个逃跑的敌人
         return target != null && target.isAlive()
-                && mob.distanceToSqr(target) <= MAX_CHASE_RANGE * MAX_CHASE_RANGE;
+                && isWithinDistance(mob, target, MAX_CHASE_RANGE);
     }
 
     @Override
@@ -260,4 +261,3 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
         return true;
     }
 }
-

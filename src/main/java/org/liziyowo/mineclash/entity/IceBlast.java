@@ -13,6 +13,7 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.*;
 import org.liziyowo.mineclash.effect.CREffects;
+import org.liziyowo.mineclash.util.SplashUtils;
 
 import java.util.List;
 
@@ -87,15 +88,14 @@ public class IceBlast extends Entity implements CRLeveled {
         ServerLevel level = (ServerLevel) this.level();
         this.playSound(CRSoundEvents.ICE_SPIRIT_EXPLODE.get(), 1.0F, 1.0F);
         level.sendParticles(ParticleTypes.SNOWFLAKE,this.getX(),this.getY(),this.getZ(),50,0.5d,0.5d,0.5d,0.2f);
-        List<LivingEntity> targets = level.getEntitiesOfClass(LivingEntity.class,this.target.getBoundingBox().inflate(2.0D));
-        for (LivingEntity entity : targets) {
-            if (entity.isAlliedTo(this)){
-                continue;
-            }
-            if (entity.hurt(CRDamageSources.mobFreeze(this), this.damage)){
-                entity.addEffect(new MobEffectInstance(CREffects.FREEZE, IceBlast.FREEZE_TICKS));
-            }
-        }
+        LivingEntity target = this.target;
+        SplashUtils.forEachInSphere(level, target.getBoundingBox().getCenter(), 2.0D,
+                entity -> !entity.isAlliedTo(this),
+                entity -> {
+                    if (entity.hurt(CRDamageSources.mobFreeze(this), this.damage)) {
+                        entity.addEffect(new MobEffectInstance(CREffects.FREEZE, IceBlast.FREEZE_TICKS));
+                    }
+                });
         this.discard();
     }
 

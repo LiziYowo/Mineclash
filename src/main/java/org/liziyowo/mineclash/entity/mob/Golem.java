@@ -1,6 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
-import org.liziyowo.mineclash.util.TargetUtils;
+import org.liziyowo.mineclash.util.SplashUtils;
 import org.liziyowo.mineclash.util.TeamUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -134,9 +134,9 @@ public class Golem extends PathfinderMob implements GeoEntity {
         this.playSound(CRSoundEvents.GOLEM_DEATH.get(),getSoundsVolume(),getSoundsPitch());
         if (!damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             if (!this.level().isClientSide) {
-                for (LivingEntity entity: TargetUtils.getNearbyEntities(this,false,2.0D*this.getSize())){
-                    entity.hurt(damageSources().mobAttack(this),5 * this.getSize() - 1);
-                }
+                SplashUtils.forEachEnemyInCylinder(this, this.getBoundingBox().getCenter(),
+                        2.0D * this.getSize(), 2.0D * this.getSize(),
+                        entity -> entity.hurt(damageSources().mobAttack(this), 5 * this.getSize() - 1));
                 if (this.getSize() > 1){
                     Component component = this.getCustomName();
                     float f = this.getDimensions(this.getPose()).width();

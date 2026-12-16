@@ -1,6 +1,6 @@
 package org.liziyowo.mineclash.entity.projectile;
 
-import org.liziyowo.mineclash.util.TargetUtils;
+import org.liziyowo.mineclash.util.SplashUtils;
 import org.liziyowo.mineclash.util.TeamUtils;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -346,14 +346,13 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
         }
         Entity owner = this.getOwner();
         DamageSource source = damageSources().explosion(this, owner);
-        List<LivingEntity> entities = TargetUtils.getNearbyEntities(this, false, this.splashRadius);
-        for (LivingEntity entity : entities) {
+        SplashUtils.forEachEnemyInSphere(this, this.getBoundingBox().getCenter(), this.splashRadius, entity -> {
             // 不误伤投掷者本人和它的队友
             if (entity == owner || (owner != null && TeamUtils.isInSameTeam(owner, entity))) {
-                continue;
+                return;
             }
             entity.hurt(source, (float) this.damage);
-        }
+        });
         if (this.level() instanceof ServerLevel serverLevel) {
             double y = this.getY() + 0.25D;
             // 一个火球本体 + 少量飞散火星：觉醒炸弹会连炸三次，粒子不宜太密
