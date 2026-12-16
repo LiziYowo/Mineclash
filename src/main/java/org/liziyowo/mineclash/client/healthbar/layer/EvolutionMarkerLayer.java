@@ -6,6 +6,7 @@ import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarDraw;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
+import org.liziyowo.mineclash.client.healthbar.HealthBarSprites;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
@@ -30,9 +31,9 @@ public final class EvolutionMarkerLayer implements HealthBarLayer {
         float markerX = badge.left() + marker.offsetX();
         float markerY = badge.top() + (badge.height() - marker.height()) / 2.0F + marker.offsetY();
         VertexConsumer consumer = context.buffer().getBuffer(
-                MineClashRenderTypes.healthBar(marker.texture()));
-        HealthBarDraw.quad(consumer, context.matrix(),
+                MineClashRenderTypes.healthBar(HealthBarSprites.ATLAS));
+        HealthBarDraw.quadSprite(consumer, context.matrix(),
                 markerX, markerY, marker.width(), marker.height(),
-                0.0F, 0.0F, 1.0F, 1.0F, 0xFFFFFFFF);
+                marker.sprite(), 0xFFFFFFFF);
     }
 }

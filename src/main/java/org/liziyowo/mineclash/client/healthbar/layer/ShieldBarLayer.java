@@ -5,6 +5,7 @@ import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarDraw;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
+import org.liziyowo.mineclash.client.healthbar.HealthBarSprites;
 import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
@@ -19,23 +20,23 @@ public final class ShieldBarLayer implements HealthBarLayer {
             return;
         }
         ShieldBarStyle style = context.shieldStyle();
-        VertexConsumer track = context.buffer().getBuffer(MineClashRenderTypes.healthBar(style.trackTexture()));
-        HealthBarDraw.nineSlice(track, context.matrix(),
+        VertexConsumer consumer = context.buffer().getBuffer(
+                MineClashRenderTypes.healthBar(HealthBarSprites.ATLAS));
+        HealthBarDraw.nineSlice(consumer, context.matrix(),
                 layout.barLeft(), layout.shieldTop(), layout.barWidth(), style.height(),
-                style.slice(), 0xFFFFFFFF);
+                style.track(), style.slice(), 0xFFFFFFFF);
 
         if (layout.shieldRatio() <= 0.0F) {
             return;
         }
-        float innerX = layout.barLeft() + style.fillInset();
-        float innerY = layout.shieldTop() + style.fillInset();
-        float innerWidth = layout.barWidth() - style.fillInset() * 2.0F;
-        float innerHeight = style.height() - style.fillInset() * 2.0F;
+        float inset = style.fillInset();
+        float innerX = layout.barLeft() + inset;
+        float innerY = layout.shieldTop() + inset;
+        float innerWidth = layout.barWidth() - inset * 2.0F;
+        float innerHeight = style.height() - inset * 2.0F;
         float fillWidth = innerWidth * layout.shieldRatio();
-        VertexConsumer fill = context.buffer().getBuffer(MineClashRenderTypes.healthBar(style.fillTexture()));
-        HealthBarDraw.quad(fill, context.matrix(),
+        HealthBarDraw.quadSprite(consumer, context.matrix(),
                 innerX, innerY, fillWidth, innerHeight,
-                0.0F, 0.0F, 1.0F, 1.0F,
-                layout.shieldColor());
+                style.fill(), layout.shieldColor());
     }
 }

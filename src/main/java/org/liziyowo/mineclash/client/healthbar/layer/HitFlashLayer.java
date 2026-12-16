@@ -1,11 +1,11 @@
 package org.liziyowo.mineclash.client.healthbar.layer;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.resources.ResourceLocation;
 import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarDraw;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
+import org.liziyowo.mineclash.client.healthbar.HealthBarSprites;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyle;
 import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
@@ -29,6 +29,8 @@ public final class HitFlashLayer implements HealthBarLayer {
         int color = (alpha << 24) | 0xFFFFFF;
         HealthBarStyle style = context.style();
         ShieldBarStyle shieldStyle = context.shieldStyle();
+        VertexConsumer consumer = context.buffer().getBuffer(
+                MineClashRenderTypes.healthBar(HealthBarSprites.ATLAS));
 
         boolean asShield = style.showAsShield();
         float inset = asShield ? shieldStyle.fillInset() : style.fillInset();
@@ -37,11 +39,10 @@ public final class HitFlashLayer implements HealthBarLayer {
         float innerY = layout.hpTop() + inset;
         float innerWidth = layout.barWidth() - inset * 2.0F;
         float innerHeight = barHeight - inset * 2.0F;
-        ResourceLocation hpTexture = asShield ? shieldStyle.fillTexture() : style.fillTexture();
-        VertexConsumer hpConsumer = context.buffer().getBuffer(MineClashRenderTypes.healthBar(hpTexture));
-        HealthBarDraw.quad(hpConsumer, context.matrix(),
+        HealthBarSprites.Sprite hpFill = asShield ? shieldStyle.fill() : style.fill();
+        HealthBarDraw.quadSprite(consumer, context.matrix(),
                 innerX, innerY, innerWidth * layout.healthRatio(), innerHeight,
-                0.0F, 0.0F, 1.0F, 1.0F, color);
+                hpFill, color);
 
         if (layout.hasShield() && layout.shieldRatio() > 0.0F) {
             float shieldInset = shieldStyle.fillInset();
@@ -49,11 +50,9 @@ public final class HitFlashLayer implements HealthBarLayer {
             float shieldY = layout.shieldTop() + shieldInset;
             float shieldWidth = layout.barWidth() - shieldInset * 2.0F;
             float shieldHeight = shieldStyle.height() - shieldInset * 2.0F;
-            VertexConsumer shieldConsumer = context.buffer().getBuffer(
-                    MineClashRenderTypes.healthBar(shieldStyle.fillTexture()));
-            HealthBarDraw.quad(shieldConsumer, context.matrix(),
+            HealthBarDraw.quadSprite(consumer, context.matrix(),
                     shieldX, shieldY, shieldWidth * layout.shieldRatio(), shieldHeight,
-                    0.0F, 0.0F, 1.0F, 1.0F, color);
+                    shieldStyle.fill(), color);
         }
     }
 }

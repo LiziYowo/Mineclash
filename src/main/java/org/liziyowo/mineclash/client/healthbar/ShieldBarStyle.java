@@ -1,8 +1,5 @@
 package org.liziyowo.mineclash.client.healthbar;
 
-import net.minecraft.resources.ResourceLocation;
-import org.liziyowo.mineclash.MineClash;
-
 import java.util.Objects;
 
 /**
@@ -14,13 +11,13 @@ public record ShieldBarStyle(
         float height,
         float gap,
         float fillInset,
-        ResourceLocation trackTexture,
-        ResourceLocation fillTexture,
+        HealthBarSprites.Sprite track,
+        HealthBarSprites.Sprite fill,
         HealthBarStyle.Slice slice
 ) {
     public ShieldBarStyle {
-        Objects.requireNonNull(trackTexture, "trackTexture");
-        Objects.requireNonNull(fillTexture, "fillTexture");
+        Objects.requireNonNull(track, "track");
+        Objects.requireNonNull(fill, "fill");
         Objects.requireNonNull(slice, "slice");
         if (height <= 0.0F) {
             throw new IllegalArgumentException("height must be positive");
@@ -36,8 +33,8 @@ public record ShieldBarStyle(
             5.0F,
             1.0F,
             1.0F,
-            MineClash.prefix("textures/gui/healthbar/track.png"),
-            MineClash.prefix("textures/gui/healthbar/fill.png"),
+            HealthBarSprites.TRACK,
+            HealthBarSprites.FILL,
             new HealthBarStyle.Slice(16, 6, 4.0F, 4.0F, 2.0F, 2.0F)
     );
 }

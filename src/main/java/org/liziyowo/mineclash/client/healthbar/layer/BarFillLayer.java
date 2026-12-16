@@ -5,7 +5,9 @@ import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarDraw;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
+import org.liziyowo.mineclash.client.healthbar.HealthBarSprites;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyle;
+import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
 /**
@@ -19,19 +21,20 @@ public final class BarFillLayer implements HealthBarLayer {
             return;
         }
         HealthBarStyle style = context.style();
+        ShieldBarStyle shieldStyle = context.shieldStyle();
         boolean asShield = style.showAsShield();
-        float fillInset = asShield ? context.shieldStyle().fillInset() : style.fillInset();
-        float barHeight = asShield ? context.shieldStyle().height() : style.barHeight();
+        float fillInset = asShield ? shieldStyle.fillInset() : style.fillInset();
+        float barHeight = asShield ? shieldStyle.height() : style.barHeight();
         float innerX = layout.barLeft() + fillInset;
         float innerY = layout.hpTop() + fillInset;
         float innerWidth = layout.barWidth() - fillInset * 2.0F;
         float innerHeight = barHeight - fillInset * 2.0F;
         float fillWidth = innerWidth * layout.healthRatio();
-        var fillTexture = asShield ? context.shieldStyle().fillTexture() : style.fillTexture();
-        VertexConsumer consumer = context.buffer().getBuffer(MineClashRenderTypes.healthBar(fillTexture));
-        HealthBarDraw.quad(consumer, context.matrix(),
+        HealthBarSprites.Sprite fill = asShield ? shieldStyle.fill() : style.fill();
+        VertexConsumer consumer = context.buffer().getBuffer(
+                MineClashRenderTypes.healthBar(HealthBarSprites.ATLAS));
+        HealthBarDraw.quadSprite(consumer, context.matrix(),
                 innerX, innerY, fillWidth, innerHeight,
-                0.0F, 0.0F, 1.0F, 1.0F,
-                layout.hpColor());
+                fill, layout.hpColor());
     }
 }

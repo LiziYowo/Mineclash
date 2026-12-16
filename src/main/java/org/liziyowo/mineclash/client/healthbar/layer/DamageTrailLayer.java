@@ -1,11 +1,11 @@
 package org.liziyowo.mineclash.client.healthbar.layer;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.resources.ResourceLocation;
 import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarDraw;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
+import org.liziyowo.mineclash.client.healthbar.HealthBarSprites;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyle;
 import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
@@ -26,6 +26,8 @@ public final class DamageTrailLayer implements HealthBarLayer {
         }
         HealthBarStyle style = context.style();
         ShieldBarStyle shieldStyle = context.shieldStyle();
+        VertexConsumer consumer = context.buffer().getBuffer(
+                MineClashRenderTypes.healthBar(HealthBarSprites.ATLAS));
 
         float healthTrail = layout.healthTrail();
         float healthRatio = layout.healthRatio();
@@ -37,15 +39,11 @@ public final class DamageTrailLayer implements HealthBarLayer {
             float innerY = layout.hpTop() + inset;
             float innerWidth = layout.barWidth() - inset * 2.0F;
             float innerHeight = barHeight - inset * 2.0F;
-            ResourceLocation texture = asShield ? shieldStyle.fillTexture() : style.fillTexture();
-            VertexConsumer consumer = context.buffer().getBuffer(MineClashRenderTypes.healthBar(texture));
-            HealthBarDraw.quad(consumer, context.matrix(),
-                    innerX + innerWidth * healthRatio,
-                    innerY,
-                    innerWidth * (healthTrail - healthRatio),
-                    innerHeight,
-                    0.0F, 0.0F, 1.0F, 1.0F,
-                    HP_TRAIL_COLOR);
+            HealthBarSprites.Sprite fill = asShield ? shieldStyle.fill() : style.fill();
+            HealthBarDraw.quadSprite(consumer, context.matrix(),
+                    innerX + innerWidth * healthRatio, innerY,
+                    innerWidth * (healthTrail - healthRatio), innerHeight,
+                    fill, HP_TRAIL_COLOR);
         }
 
         if (layout.hasShield()) {
@@ -57,15 +55,10 @@ public final class DamageTrailLayer implements HealthBarLayer {
                 float innerY = layout.shieldTop() + inset;
                 float innerWidth = layout.barWidth() - inset * 2.0F;
                 float innerHeight = shieldStyle.height() - inset * 2.0F;
-                VertexConsumer consumer = context.buffer().getBuffer(
-                        MineClashRenderTypes.healthBar(shieldStyle.fillTexture()));
-                HealthBarDraw.quad(consumer, context.matrix(),
-                        innerX + innerWidth * shieldRatio,
-                        innerY,
-                        innerWidth * (shieldTrail - shieldRatio),
-                        innerHeight,
-                        0.0F, 0.0F, 1.0F, 1.0F,
-                        SHIELD_TRAIL_COLOR);
+                HealthBarDraw.quadSprite(consumer, context.matrix(),
+                        innerX + innerWidth * shieldRatio, innerY,
+                        innerWidth * (shieldTrail - shieldRatio), innerHeight,
+                        shieldStyle.fill(), SHIELD_TRAIL_COLOR);
             }
         }
     }

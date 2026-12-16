@@ -6,8 +6,6 @@
   "width": 72,
   "barHeight": 7,
   "fillInset": 1,
-  "trackTexture": "mineclash:textures/gui/healthbar/track.png",
-  "fillTexture": "mineclash:textures/gui/healthbar/fill.png",
   "barSlice": {
     "textureWidth": 16,
     "textureHeight": 6,
@@ -17,7 +15,6 @@
     "bottom": 2
   },
   "badge": {
-    "texture": "mineclash:textures/gui/healthbar/tower_badge.png",
     "slice": {
       "textureWidth": 24,
       "textureHeight": 21,
@@ -32,7 +29,8 @@
     "colorMode": "fixed",
     "color": "#FFFFFF",
     "textColor": "#3A260E",
-    "textShadow": false
+    "textShadow": false,
+    "sprite": "tower_badge"
   },
   "healthNumber": {
     "show": true,
@@ -41,5 +39,7 @@
     "offsetX": 0,
     "offsetY": -10
   },
-  "showWhenFull": true
+  "showWhenFull": true,
+  "trackSprite": "track",
+  "fillSprite": "fill"
 }

@@ -5,6 +5,7 @@ import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarDraw;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
+import org.liziyowo.mineclash.client.healthbar.HealthBarSprites;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
@@ -32,12 +33,12 @@ public final class SegmentDividerLayer implements HealthBarLayer {
         float innerHeight = barHeight - fillInset * 2.0F;
 
         VertexConsumer consumer = context.buffer().getBuffer(
-                MineClashRenderTypes.healthBar(style.dividerTexture()));
+                MineClashRenderTypes.healthBar(HealthBarSprites.ATLAS));
         for (int i = 1; i < segments; i++) {
             float centerX = innerX + innerWidth * i / segments;
-            HealthBarDraw.quad(consumer, context.matrix(),
+            HealthBarDraw.quadSprite(consumer, context.matrix(),
                     centerX - DIVIDER_WIDTH / 2.0F, innerY, DIVIDER_WIDTH, innerHeight,
-                    0.0F, 0.0F, 1.0F, 1.0F, 0xFFFFFFFF);
+                    style.divider(), 0xFFFFFFFF);
         }
     }
 }

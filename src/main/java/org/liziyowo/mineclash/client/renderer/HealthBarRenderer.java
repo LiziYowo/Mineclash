@@ -19,17 +19,16 @@ import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 /**
  * 生物头顶 HUD 渲染入口。
  *
- * <p>几何部分在 {@code AFTER_TRANSLUCENT_BLOCKS} 阶段绘制，避免被水面等半透明方块染色；
- * 等级牌与生命数字由 {@code EntityRenderDispatcherMixin} 在实体渲染主循环内绘制，因为 Iris
- * 只在该阶段更新原版文字 shader。两条路径共用 {@link HealthBarLayout} 的锚点、缩放与颜色，
- * 修复了此前狂暴时血条缩放而等级牌未缩放造成的错位。</p>
+ * <p>血条、护盾条、等级牌、进化标记和生命数字统一使用图集 {@code atlas.png} 与同一个
+ * RenderType，并在世界渲染完成后的 {@code AFTER_LEVEL} 阶段绘制：这样顶点提交顺序就是
+ * 最终叠放顺序，也不会再被水面或云层覆盖/染色。数字使用图集字形，不依赖原版文字管线，
+ * 因此不再需要把等级牌拆到实体渲染阶段。</p>
  */
 public class HealthBarRenderer {
 
     private static final double RENDER_DISTANCE = 32.0D;
 
-    /** AFTER_TRANSLUCENT_BLOCKS 阶段绘制血条与护盾条（x、y、z 为实体相对相机位置）。 */
-    public static void hookRender(
+    public static void renderEntity(
             Entity entity,
             PoseStack poseStack,
             MultiBufferSource buffer,
@@ -37,59 +36,6 @@ public class HealthBarRenderer {
             double x,
             double y,
             double z
-    ) {
-        if (!CRConfig.ENABLE_HEALTH_DISPLAY.get() || !CRConfig.ENABLE_HEALTH_BAR.get()) {
-            return;
-        }
-        if (!(entity instanceof LivingEntity livingEntity) || !livingEntity.isAlive()) {
-            return;
-        }
-        if (livingEntity instanceof Player player && player.isLocalPlayer()) {
-            return;
-        }
-
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) {
-            return;
-        }
-        if (minecraft.player.distanceToSqr(livingEntity) > RENDER_DISTANCE * RENDER_DISTANCE) {
-            return;
-        }
-        if (livingEntity.isInvisibleTo(minecraft.player)) {
-            return;
-        }
-        if (livingEntity.getMaxHealth() <= 0.0F) {
-            return;
-        }
-
-        HealthBarStyle style = HealthBarStyleSelector.barStyle(livingEntity);
-        ShieldBarStyle shieldStyle = HealthBarStyleSelector.shieldStyle(livingEntity);
-        HealthBarLayout layout = HealthBarLayout.create(livingEntity, style, shieldStyle);
-        if (!layout.showBars()) {
-            return;
-        }
-
-        poseStack.pushPose();
-        layout.applyWorldTransform(poseStack, x, y, z,
-                minecraft.getEntityRenderDispatcher().cameraOrientation());
-        HealthBarContext context = new HealthBarContext(
-                livingEntity, layout, style, shieldStyle, poseStack, buffer, partialTick);
-        for (HealthBarLayer layer : HealthBarLayerRegistry.barLayers()) {
-            layer.render(context);
-        }
-        poseStack.popPose();
-    }
-
-    /**
-     * 实体渲染主循环内绘制等级牌（贴图徽记 + 等级数字）与生命数字，由
-     * {@code EntityRenderDispatcherMixin} 在 {@code renderer.render} 之后调用（poseStack
-     * 已定位到实体位置）。等级数字走原版文字管线，Iris 在该阶段才会正常更新其 uniforms。
-     */
-    public static void hookRenderBadge(
-            Entity entity,
-            PoseStack poseStack,
-            MultiBufferSource buffer,
-            float partialTick
     ) {
         if (!CRConfig.ENABLE_HEALTH_DISPLAY.get()) {
             return;
@@ -100,10 +46,6 @@ public class HealthBarRenderer {
         if (livingEntity instanceof Player player && player.isLocalPlayer()) {
             return;
         }
-        // 盔甲架也是 LivingEntity，但它不是战斗单位，不参与等级系统
-        if (livingEntity instanceof ArmorStand) {
-            return;
-        }
 
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null) {
@@ -122,13 +64,23 @@ public class HealthBarRenderer {
         HealthBarStyle style = HealthBarStyleSelector.barStyle(livingEntity);
         ShieldBarStyle shieldStyle = HealthBarStyleSelector.shieldStyle(livingEntity);
         HealthBarLayout layout = HealthBarLayout.create(livingEntity, style, shieldStyle);
+
         poseStack.pushPose();
-        layout.applyEntityTransform(poseStack,
+        layout.applyWorldTransform(poseStack, x, y, z,
                 minecraft.getEntityRenderDispatcher().cameraOrientation());
         HealthBarContext context = new HealthBarContext(
                 livingEntity, layout, style, shieldStyle, poseStack, buffer, partialTick);
-        for (HealthBarLayer layer : HealthBarLayerRegistry.badgeLayers()) {
-            layer.render(context);
+
+        if (CRConfig.ENABLE_HEALTH_BAR.get() && layout.showBars()) {
+            for (HealthBarLayer layer : HealthBarLayerRegistry.barLayers()) {
+                layer.render(context);
+            }
+        }
+        // 盔甲架不是战斗单位，不参与等级牌与生命数字
+        if (!(livingEntity instanceof ArmorStand)) {
+            for (HealthBarLayer layer : HealthBarLayerRegistry.badgeLayers()) {
+                layer.render(context);
+            }
         }
         poseStack.popPose();
     }

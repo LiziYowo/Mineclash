@@ -100,10 +100,10 @@ public final class HealthBarStyleManager {
         float fillInset = GsonHelper.getAsFloat(json, "fillInset", 1.0F);
         boolean showAsShield = GsonHelper.getAsBoolean(json, "showAsShield", false);
         int segments = GsonHelper.getAsInt(json, "segments", 1);
-        ResourceLocation trackTexture = ResourceLocation.parse(GsonHelper.getAsString(json, "trackTexture"));
-        ResourceLocation fillTexture = ResourceLocation.parse(GsonHelper.getAsString(json, "fillTexture"));
-        ResourceLocation dividerTexture = ResourceLocation.parse(GsonHelper.getAsString(
-                json, "dividerTexture", HealthBarStyle.DEFAULT.dividerTexture().toString()));
+        HealthBarSprites.Sprite track = parseSprite(json, "trackSprite", "trackTexture", HealthBarSprites.TRACK);
+        HealthBarSprites.Sprite fill = parseSprite(json, "fillSprite", "fillTexture", HealthBarSprites.FILL);
+        HealthBarSprites.Sprite divider = parseSprite(json, "dividerSprite", "dividerTexture",
+                HealthBarSprites.DIVIDER);
         HealthBarStyle.Slice barSlice = parseSlice(GsonHelper.getAsJsonObject(json, "barSlice"));
         HealthBarStyle.BadgeStyle badge = parseBadge(GsonHelper.getAsJsonObject(json, "badge"));
         JsonObject healthNumberJson = json.has("healthNumber")
@@ -124,9 +124,9 @@ public final class HealthBarStyleManager {
                 fillInset,
                 showAsShield,
                 segments,
-                trackTexture,
-                fillTexture,
-                dividerTexture,
+                track,
+                fill,
+                divider,
                 barSlice,
                 badge,
                 healthNumber,
@@ -136,7 +136,7 @@ public final class HealthBarStyleManager {
     }
 
     private static HealthBarStyle.BadgeStyle parseBadge(JsonObject json) {
-        ResourceLocation texture = ResourceLocation.parse(GsonHelper.getAsString(json, "texture"));
+        HealthBarSprites.Sprite sprite = parseSprite(json, "sprite", "texture", HealthBarSprites.BADGE);
         HealthBarStyle.Slice slice = parseSlice(GsonHelper.getAsJsonObject(json, "slice"));
         float padding = GsonHelper.getAsFloat(json, "padding", 3.0F);
         float gap = GsonHelper.getAsFloat(json, "gap", 1.0F);
@@ -151,7 +151,7 @@ public final class HealthBarStyleManager {
         int textColor = parseColor(GsonHelper.getAsString(json, "textColor", "#FFFFFF"), 0xFFFFFFFF);
         boolean textShadow = GsonHelper.getAsBoolean(json, "textShadow", true);
         return new HealthBarStyle.BadgeStyle(
-                texture, slice, padding, gap, minWidth, colorMode, color, textColor, textShadow
+                sprite, slice, padding, gap, minWidth, colorMode, color, textColor, textShadow
         );
     }
 
@@ -165,12 +165,13 @@ public final class HealthBarStyleManager {
     }
 
     private static HealthBarStyle.EvolutionMarkerStyle parseEvolutionMarker(JsonObject json) {
-        ResourceLocation texture = ResourceLocation.parse(GsonHelper.getAsString(json, "texture"));
+        HealthBarSprites.Sprite sprite = parseSprite(json, "sprite", "texture",
+                HealthBarSprites.EVOLUTION_MARKER);
         float width = GsonHelper.getAsFloat(json, "width");
         float height = GsonHelper.getAsFloat(json, "height");
         float offsetX = GsonHelper.getAsFloat(json, "offsetX", 0.0F);
         float offsetY = GsonHelper.getAsFloat(json, "offsetY", 0.0F);
-        return new HealthBarStyle.EvolutionMarkerStyle(texture, width, height, offsetX, offsetY);
+        return new HealthBarStyle.EvolutionMarkerStyle(sprite, width, height, offsetX, offsetY);
     }
 
     private static ShieldBarStyle parseShieldStyle(JsonObject json) {
@@ -179,10 +180,10 @@ public final class HealthBarStyleManager {
         float height = GsonHelper.getAsFloat(json, "height", 5.0F);
         float gap = GsonHelper.getAsFloat(json, "gap", 1.0F);
         float fillInset = GsonHelper.getAsFloat(json, "fillInset", 1.0F);
-        ResourceLocation trackTexture = ResourceLocation.parse(GsonHelper.getAsString(json, "trackTexture"));
-        ResourceLocation fillTexture = ResourceLocation.parse(GsonHelper.getAsString(json, "fillTexture"));
+        HealthBarSprites.Sprite track = parseSprite(json, "trackSprite", "trackTexture", HealthBarSprites.TRACK);
+        HealthBarSprites.Sprite fill = parseSprite(json, "fillSprite", "fillTexture", HealthBarSprites.FILL);
         HealthBarStyle.Slice slice = parseSlice(GsonHelper.getAsJsonObject(json, "slice"));
-        return new ShieldBarStyle(priority, evolved, height, gap, fillInset, trackTexture, fillTexture, slice);
+        return new ShieldBarStyle(priority, evolved, height, gap, fillInset, track, fill, slice);
     }
 
     private static HealthBarStyle.Slice parseSlice(JsonObject json) {
@@ -193,6 +194,44 @@ public final class HealthBarStyleManager {
         float top = GsonHelper.getAsFloat(json, "top", 0.0F);
         float bottom = GsonHelper.getAsFloat(json, "bottom", 0.0F);
         return new HealthBarStyle.Slice(textureWidth, textureHeight, left, right, top, bottom);
+    }
+
+    private static HealthBarSprites.Sprite parseSprite(JsonObject json, String spriteKey, String legacyKey,
+                                                       HealthBarSprites.Sprite fallback) {
+        String raw = null;
+        if (json.has(spriteKey)) {
+            raw = GsonHelper.getAsString(json, spriteKey);
+        } else if (json.has(legacyKey)) {
+            raw = GsonHelper.getAsString(json, legacyKey);
+        }
+        if (raw == null) {
+            if (fallback != null) {
+                return fallback;
+            }
+            throw new IllegalArgumentException("missing health bar sprite '" + spriteKey + "'");
+        }
+        String name = normalizeSpriteName(raw);
+        HealthBarSprites.Sprite sprite = HealthBarSprites.byName(name);
+        if (sprite == null) {
+            throw new IllegalArgumentException("unknown health bar sprite '" + raw + "'");
+        }
+        return sprite;
+    }
+
+    private static String normalizeSpriteName(String raw) {
+        String name = raw.trim().toLowerCase(Locale.ROOT);
+        int colon = name.lastIndexOf(':');
+        if (colon >= 0) {
+            name = name.substring(colon + 1);
+        }
+        int slash = name.lastIndexOf('/');
+        if (slash >= 0) {
+            name = name.substring(slash + 1);
+        }
+        if (name.endsWith(".png")) {
+            name = name.substring(0, name.length() - 4);
+        }
+        return name;
     }
 
     private static int parseColor(String value, int fallback) {

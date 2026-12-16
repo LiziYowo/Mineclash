@@ -52,6 +52,7 @@ public final class HealthBarDraw {
             float y,
             float width,
             float height,
+            HealthBarSprites.Sprite sprite,
             HealthBarStyle.Slice slice,
             int color
     ) {
@@ -60,15 +61,17 @@ public final class HealthBarDraw {
         float top = Math.min(slice.top(), height * 0.5F);
         float bottom = Math.min(slice.bottom(), height * 0.5F);
 
-        float uLeft = slice.left() / slice.textureWidth();
-        float uRight = slice.right() / slice.textureWidth();
-        float vTop = slice.top() / slice.textureHeight();
-        float vBottom = slice.bottom() / slice.textureHeight();
+        float uSpan = sprite.u1() - sprite.u0();
+        float vSpan = sprite.v1() - sprite.v0();
+        float uLeft = sprite.u0() + uSpan * (slice.left() / slice.textureWidth());
+        float uRight = sprite.u1() - uSpan * (slice.right() / slice.textureWidth());
+        float vTop = sprite.v0() + vSpan * (slice.top() / slice.textureHeight());
+        float vBottom = sprite.v1() - vSpan * (slice.bottom() / slice.textureHeight());
 
         float[] xs = {x, x + left, x + width - right, x + width};
-        float[] us = {0.0F, uLeft, 1.0F - uRight, 1.0F};
+        float[] us = {sprite.u0(), uLeft, uRight, sprite.u1()};
         float[] ys = {y, y + top, y + height - bottom, y + height};
-        float[] vs = {0.0F, vTop, 1.0F - vBottom, 1.0F};
+        float[] vs = {sprite.v0(), vTop, vBottom, sprite.v1()};
 
         for (int row = 0; row < 3; row++) {
             for (int col = 0; col < 3; col++) {
@@ -81,5 +84,19 @@ public final class HealthBarDraw {
                         us[col], vs[row], us[col + 1], vs[row + 1], color);
             }
         }
+    }
+
+    public static void quadSprite(
+            VertexConsumer consumer,
+            Matrix4f matrix,
+            float x,
+            float y,
+            float width,
+            float height,
+            HealthBarSprites.Sprite sprite,
+            int color
+    ) {
+        quad(consumer, matrix, x, y, width, height,
+                sprite.u0(), sprite.v0(), sprite.u1(), sprite.v1(), color);
     }
 }

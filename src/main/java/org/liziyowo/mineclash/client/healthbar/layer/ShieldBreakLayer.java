@@ -5,6 +5,7 @@ import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarDraw;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
+import org.liziyowo.mineclash.client.healthbar.HealthBarSprites;
 import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
@@ -32,9 +33,9 @@ public final class ShieldBreakLayer implements HealthBarLayer {
         }
         int color = (alpha << 24) | 0xFFFFFF;
         VertexConsumer consumer = context.buffer().getBuffer(
-                MineClashRenderTypes.healthBar(style.fillTexture()));
-        HealthBarDraw.quad(consumer, context.matrix(),
+                MineClashRenderTypes.healthBar(HealthBarSprites.ATLAS));
+        HealthBarDraw.quadSprite(consumer, context.matrix(),
                 innerX, innerY, innerWidth, innerHeight,
-                0.0F, 0.0F, 1.0F, 1.0F, color);
+                style.fill(), color);
     }
 }

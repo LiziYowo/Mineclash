@@ -6,8 +6,6 @@
   "width": 48,
   "barHeight": 6,
   "fillInset": 1,
-  "trackTexture": "mineclash:textures/gui/healthbar/track_evolved.png",
-  "fillTexture": "mineclash:textures/gui/healthbar/fill.png",
   "barSlice": {
     "textureWidth": 16,
     "textureHeight": 6,
@@ -17,7 +15,6 @@
     "bottom": 2
   },
   "badge": {
-    "texture": "mineclash:textures/gui/healthbar/badge_evolved.png",
     "slice": {
       "textureWidth": 16,
       "textureHeight": 16,
@@ -32,7 +29,8 @@
     "colorMode": "team",
     "color": "#FFFFFF",
     "textColor": "#FFFFFF",
-    "textShadow": true
+    "textShadow": true,
+    "sprite": "badge_evolved"
   },
   "healthNumber": {
     "show": false,
@@ -42,5 +40,7 @@
     "offsetY": -10
   },
   "showWhenFull": false,
-  "evolved": true
+  "evolved": true,
+  "trackSprite": "track_evolved",
+  "fillSprite": "fill"
 }

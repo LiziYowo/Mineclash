@@ -6,8 +6,6 @@
   "width": 64,
   "barHeight": 6,
   "fillInset": 1,
-  "trackTexture": "mineclash:textures/gui/healthbar/track.png",
-  "fillTexture": "mineclash:textures/gui/healthbar/fill.png",
   "barSlice": {
     "textureWidth": 16,
     "textureHeight": 6,
@@ -17,7 +15,6 @@
     "bottom": 2
   },
   "badge": {
-    "texture": "mineclash:textures/gui/healthbar/badge.png",
     "slice": {
       "textureWidth": 16,
       "textureHeight": 16,
@@ -32,7 +29,8 @@
     "colorMode": "team",
     "color": "#FFFFFF",
     "textColor": "#FFFFFF",
-    "textShadow": true
+    "textShadow": true,
+    "sprite": "badge"
   },
   "healthNumber": {
     "show": false,
@@ -43,5 +41,7 @@
   },
   "showWhenFull": false,
   "segments": 2,
-  "dividerTexture": "mineclash:textures/gui/healthbar/divider.png"
+  "trackSprite": "track",
+  "fillSprite": "fill",
+  "dividerSprite": "divider"
 }
