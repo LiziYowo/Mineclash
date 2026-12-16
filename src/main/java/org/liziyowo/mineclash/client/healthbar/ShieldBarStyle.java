@@ -10,6 +10,7 @@ import java.util.Objects;
  */
 public record ShieldBarStyle(
         int priority,
+        boolean evolved,
         float height,
         float gap,
         float fillInset,
@@ -31,6 +32,7 @@ public record ShieldBarStyle(
 
     public static final ShieldBarStyle DEFAULT = new ShieldBarStyle(
             0,
+            false,
             5.0F,
             1.0F,
             1.0F,

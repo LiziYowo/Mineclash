@@ -4,6 +4,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.liziyowo.mineclash.entity.building.CrownTower;
 import org.liziyowo.mineclash.entity.building.KingTower;
+import org.liziyowo.mineclash.entity.mob.ClashMob;
 
 import java.util.List;
 
@@ -26,6 +27,19 @@ public final class HealthBarStyleSelector {
         }
 
         float maxHealth = entity.getMaxHealth();
+        boolean evolved = isEvolved(entity);
+        if (evolved) {
+            for (HealthBarStyle style : styles) {
+                if (!style.tower() && style.evolved() && style.minMaxHealth() <= maxHealth) {
+                    return style;
+                }
+            }
+        }
+        for (HealthBarStyle style : styles) {
+            if (!style.tower() && !style.evolved() && style.minMaxHealth() <= maxHealth) {
+                return style;
+            }
+        }
         for (HealthBarStyle style : styles) {
             if (!style.tower() && style.minMaxHealth() <= maxHealth) {
                 return style;
@@ -36,7 +50,23 @@ public final class HealthBarStyleSelector {
 
     public static ShieldBarStyle shieldStyle(LivingEntity entity) {
         List<ShieldBarStyle> styles = HealthBarStyleManager.shieldStyles();
+        if (isEvolved(entity)) {
+            for (ShieldBarStyle style : styles) {
+                if (style.evolved()) {
+                    return style;
+                }
+            }
+        }
+        for (ShieldBarStyle style : styles) {
+            if (!style.evolved()) {
+                return style;
+            }
+        }
         return styles.isEmpty() ? ShieldBarStyle.DEFAULT : styles.get(0);
+    }
+
+    public static boolean isEvolved(Entity entity) {
+        return entity instanceof ClashMob clashMob && clashMob.evolved();
     }
 
     /** 目前只有真正的防御塔使用塔样式；Wall 等建筑仍走普通血条。 */

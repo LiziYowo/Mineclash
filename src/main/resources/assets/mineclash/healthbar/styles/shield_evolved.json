@@ -1,0 +1,18 @@
+{
+  "type": "shield",
+  "priority": 0,
+  "height": 5,
+  "gap": 1,
+  "fillInset": 1,
+  "trackTexture": "mineclash:textures/gui/healthbar/track_evolved.png",
+  "fillTexture": "mineclash:textures/gui/healthbar/fill.png",
+  "slice": {
+    "textureWidth": 16,
+    "textureHeight": 6,
+    "left": 4,
+    "right": 4,
+    "top": 2,
+    "bottom": 2
+  },
+  "evolved": true
+}

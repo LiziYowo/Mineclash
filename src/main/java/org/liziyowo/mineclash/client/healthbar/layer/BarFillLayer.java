@@ -19,12 +19,16 @@ public final class BarFillLayer implements HealthBarLayer {
             return;
         }
         HealthBarStyle style = context.style();
-        float innerX = layout.barLeft() + style.fillInset();
-        float innerY = layout.hpTop() + style.fillInset();
-        float innerWidth = layout.barWidth() - style.fillInset() * 2.0F;
-        float innerHeight = style.barHeight() - style.fillInset() * 2.0F;
+        boolean asShield = style.showAsShield();
+        float fillInset = asShield ? context.shieldStyle().fillInset() : style.fillInset();
+        float barHeight = asShield ? context.shieldStyle().height() : style.barHeight();
+        float innerX = layout.barLeft() + fillInset;
+        float innerY = layout.hpTop() + fillInset;
+        float innerWidth = layout.barWidth() - fillInset * 2.0F;
+        float innerHeight = barHeight - fillInset * 2.0F;
         float fillWidth = innerWidth * layout.healthRatio();
-        VertexConsumer consumer = context.buffer().getBuffer(MineClashRenderTypes.healthBar(style.fillTexture()));
+        var fillTexture = asShield ? context.shieldStyle().fillTexture() : style.fillTexture();
+        VertexConsumer consumer = context.buffer().getBuffer(MineClashRenderTypes.healthBar(fillTexture));
         HealthBarDraw.quad(consumer, context.matrix(),
                 innerX, innerY, fillWidth, innerHeight,
                 0.0F, 0.0F, 1.0F, 1.0F,

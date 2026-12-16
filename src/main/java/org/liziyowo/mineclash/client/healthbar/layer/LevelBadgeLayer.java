@@ -18,8 +18,6 @@ import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
  * 等级牌：圆角贴图徽记 + 原版加粗数字。与血条共用 {@link HealthBarLayout}。
  */
 public final class LevelBadgeLayer implements HealthBarLayer {
-    private static final float FONT_LINE_HEIGHT = 9.0F;
-
     @Override
     public void render(HealthBarContext context) {
         if (!CRConfig.ENABLE_LEVEL_BADGE.get()) {
@@ -32,30 +30,18 @@ public final class LevelBadgeLayer implements HealthBarLayer {
         }
         HealthBarStyle.BadgeStyle badge = style.badge();
         Font font = Minecraft.getInstance().font;
-
         Component text = Component.literal(String.valueOf(layout.level())).withStyle(ChatFormatting.BOLD);
-        int textWidth = font.width(text);
-        float padding = badge.padding();
-        float badgeWidth = Math.max(badge.minWidth(), textWidth + padding * 2.0F);
-        float badgeHeight = FONT_LINE_HEIGHT + padding * 2.0F;
-
-        float badgeRight = layout.showBars()
-                ? layout.barLeft() - badge.gap()
-                : badgeWidth / 2.0F;
-        float badgeTop = layout.showBars()
-                ? -layout.componentHeight() / 2.0F - badgeHeight / 2.0F
-                : -badgeHeight / 2.0F;
-        float badgeLeft = badgeRight - badgeWidth;
+        BadgeGeometry.Box box = BadgeGeometry.compute(context);
 
         VertexConsumer consumer = context.buffer().getBuffer(MineClashRenderTypes.healthBar(badge.texture()));
         HealthBarDraw.nineSlice(consumer, context.matrix(),
-                badgeLeft, badgeTop, badgeWidth, badgeHeight,
+                box.left(), box.top(), box.width(), box.height(),
                 badge.slice(), layout.badgeColor());
 
         font.drawInBatch(
                 text,
-                badgeLeft + (badgeWidth - textWidth) / 2.0F,
-                badgeTop + padding,
+                box.textX(),
+                box.textY(),
                 badge.textColor(),
                 badge.textShadow(),
                 context.matrix(),

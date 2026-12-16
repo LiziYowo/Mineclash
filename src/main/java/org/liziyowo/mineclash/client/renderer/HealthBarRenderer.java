@@ -16,8 +16,10 @@ import org.liziyowo.mineclash.client.healthbar.HealthBarStyleSelector;
 import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.healthbar.layer.BarFillLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BarTrackLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.EvolutionMarkerLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.HealthNumberLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.LevelBadgeLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.SegmentDividerLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.ShieldBarLayer;
 
 import java.util.List;
@@ -36,10 +38,12 @@ public class HealthBarRenderer {
     private static final List<HealthBarLayer> BAR_LAYERS = List.of(
             new BarTrackLayer(),
             new BarFillLayer(),
+            new SegmentDividerLayer(),
             new ShieldBarLayer()
     );
     private static final List<HealthBarLayer> BADGE_LAYERS = List.of(
             new LevelBadgeLayer(),
+            new EvolutionMarkerLayer(),
             new HealthNumberLayer()
     );
 

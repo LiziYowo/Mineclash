@@ -70,31 +70,44 @@ public final class HealthBarStyleManager {
     private static HealthBarStyle parseBarStyle(JsonObject json) {
         int priority = GsonHelper.getAsInt(json, "priority", 0);
         boolean tower = GsonHelper.getAsBoolean(json, "tower", false);
+        boolean evolved = GsonHelper.getAsBoolean(json, "evolved", false);
         float minMaxHealth = GsonHelper.getAsFloat(json, "minMaxHealth", 0.0F);
         float width = GsonHelper.getAsFloat(json, "width");
         float barHeight = GsonHelper.getAsFloat(json, "barHeight", 6.0F);
         float fillInset = GsonHelper.getAsFloat(json, "fillInset", 1.0F);
+        boolean showAsShield = GsonHelper.getAsBoolean(json, "showAsShield", false);
+        int segments = GsonHelper.getAsInt(json, "segments", 1);
         ResourceLocation trackTexture = ResourceLocation.parse(GsonHelper.getAsString(json, "trackTexture"));
         ResourceLocation fillTexture = ResourceLocation.parse(GsonHelper.getAsString(json, "fillTexture"));
+        ResourceLocation dividerTexture = ResourceLocation.parse(GsonHelper.getAsString(
+                json, "dividerTexture", HealthBarStyle.DEFAULT.dividerTexture().toString()));
         HealthBarStyle.Slice barSlice = parseSlice(GsonHelper.getAsJsonObject(json, "barSlice"));
         HealthBarStyle.BadgeStyle badge = parseBadge(GsonHelper.getAsJsonObject(json, "badge"));
         JsonObject healthNumberJson = json.has("healthNumber")
                 ? GsonHelper.getAsJsonObject(json, "healthNumber")
                 : new JsonObject();
         HealthBarStyle.HealthNumberStyle healthNumber = parseHealthNumber(healthNumberJson);
+        HealthBarStyle.EvolutionMarkerStyle evolutionMarker = json.has("evolutionMarker")
+                ? parseEvolutionMarker(GsonHelper.getAsJsonObject(json, "evolutionMarker"))
+                : HealthBarStyle.DEFAULT_MARKER;
         boolean showWhenFull = GsonHelper.getAsBoolean(json, "showWhenFull", false);
         return new HealthBarStyle(
                 priority,
                 tower,
+                evolved,
                 minMaxHealth,
                 width,
                 barHeight,
                 fillInset,
+                showAsShield,
+                segments,
                 trackTexture,
                 fillTexture,
+                dividerTexture,
                 barSlice,
                 badge,
                 healthNumber,
+                evolutionMarker,
                 showWhenFull
         );
     }
@@ -128,15 +141,25 @@ public final class HealthBarStyleManager {
         return new HealthBarStyle.HealthNumberStyle(show, color, shadow, offsetX, offsetY);
     }
 
+    private static HealthBarStyle.EvolutionMarkerStyle parseEvolutionMarker(JsonObject json) {
+        ResourceLocation texture = ResourceLocation.parse(GsonHelper.getAsString(json, "texture"));
+        float width = GsonHelper.getAsFloat(json, "width");
+        float height = GsonHelper.getAsFloat(json, "height");
+        float offsetX = GsonHelper.getAsFloat(json, "offsetX", 0.0F);
+        float offsetY = GsonHelper.getAsFloat(json, "offsetY", 0.0F);
+        return new HealthBarStyle.EvolutionMarkerStyle(texture, width, height, offsetX, offsetY);
+    }
+
     private static ShieldBarStyle parseShieldStyle(JsonObject json) {
         int priority = GsonHelper.getAsInt(json, "priority", 0);
+        boolean evolved = GsonHelper.getAsBoolean(json, "evolved", false);
         float height = GsonHelper.getAsFloat(json, "height", 5.0F);
         float gap = GsonHelper.getAsFloat(json, "gap", 1.0F);
         float fillInset = GsonHelper.getAsFloat(json, "fillInset", 1.0F);
         ResourceLocation trackTexture = ResourceLocation.parse(GsonHelper.getAsString(json, "trackTexture"));
         ResourceLocation fillTexture = ResourceLocation.parse(GsonHelper.getAsString(json, "fillTexture"));
         HealthBarStyle.Slice slice = parseSlice(GsonHelper.getAsJsonObject(json, "slice"));
-        return new ShieldBarStyle(priority, height, gap, fillInset, trackTexture, fillTexture, slice);
+        return new ShieldBarStyle(priority, evolved, height, gap, fillInset, trackTexture, fillTexture, slice);
     }
 
     private static HealthBarStyle.Slice parseSlice(JsonObject json) {

@@ -37,6 +37,7 @@ public final class HealthBarLayout {
     private final float shieldRatio;
     private final boolean hasShield;
     private final boolean showBars;
+    private final boolean evolved;
     private final int level;
     private final int hpColor;
     private final int shieldColor;
@@ -53,6 +54,7 @@ public final class HealthBarLayout {
             float shieldRatio,
             boolean hasShield,
             boolean showBars,
+            boolean evolved,
             int level,
             int hpColor,
             int shieldColor,
@@ -68,6 +70,7 @@ public final class HealthBarLayout {
         this.shieldRatio = shieldRatio;
         this.hasShield = hasShield;
         this.showBars = showBars;
+        this.evolved = evolved;
         this.level = level;
         this.hpColor = hpColor;
         this.shieldColor = shieldColor;
@@ -87,7 +90,8 @@ public final class HealthBarLayout {
                 || barStyle.showWhenFull());
 
         float barWidth = barStyle.width();
-        float hpTop = -barStyle.barHeight();
+        float hpHeight = barStyle.showAsShield() ? shieldStyle.height() : barStyle.barHeight();
+        float hpTop = -hpHeight;
         float shieldTop = hasShield ? hpTop - shieldStyle.gap() - shieldStyle.height() : 0.0F;
         float componentTop = hasShield ? shieldTop : hpTop;
         float componentHeight = -componentTop;
@@ -114,6 +118,7 @@ public final class HealthBarLayout {
                 shieldRatio,
                 hasShield,
                 showBars,
+                HealthBarStyleSelector.isEvolved(entity),
                 CRLeveled.of(entity),
                 hpColor,
                 shieldColor,
@@ -169,6 +174,10 @@ public final class HealthBarLayout {
 
     public boolean showBars() {
         return showBars;
+    }
+
+    public boolean evolved() {
+        return evolved;
     }
 
     public int level() {

@@ -14,23 +14,30 @@ import java.util.Objects;
 public record HealthBarStyle(
         int priority,
         boolean tower,
+        boolean evolved,
         float minMaxHealth,
         float width,
         float barHeight,
         float fillInset,
+        boolean showAsShield,
+        int segments,
         ResourceLocation trackTexture,
         ResourceLocation fillTexture,
+        ResourceLocation dividerTexture,
         Slice barSlice,
         BadgeStyle badge,
         HealthNumberStyle healthNumber,
+        EvolutionMarkerStyle evolutionMarker,
         boolean showWhenFull
 ) {
     public HealthBarStyle {
         Objects.requireNonNull(trackTexture, "trackTexture");
         Objects.requireNonNull(fillTexture, "fillTexture");
+        Objects.requireNonNull(dividerTexture, "dividerTexture");
         Objects.requireNonNull(barSlice, "barSlice");
         Objects.requireNonNull(badge, "badge");
         Objects.requireNonNull(healthNumber, "healthNumber");
+        Objects.requireNonNull(evolutionMarker, "evolutionMarker");
         if (width <= 0.0F || barHeight <= 0.0F) {
             throw new IllegalArgumentException("width and barHeight must be positive");
         }
@@ -39,6 +46,9 @@ public record HealthBarStyle(
         }
         if (minMaxHealth < 0.0F) {
             throw new IllegalArgumentException("minMaxHealth must be non-negative");
+        }
+        if (segments < 1) {
+            throw new IllegalArgumentException("segments must be at least 1");
         }
     }
 
@@ -94,15 +104,45 @@ public record HealthBarStyle(
     ) {
     }
 
+    /**
+     * 进化紫色标记：相对等级牌左上角定位；offsetY 以等级牌竖直中心为基准。
+     */
+    public record EvolutionMarkerStyle(
+            ResourceLocation texture,
+            float width,
+            float height,
+            float offsetX,
+            float offsetY
+    ) {
+        public EvolutionMarkerStyle {
+            Objects.requireNonNull(texture, "evolution marker texture");
+            if (width <= 0.0F || height <= 0.0F) {
+                throw new IllegalArgumentException("evolution marker size must be positive");
+            }
+        }
+    }
+
+    public static final EvolutionMarkerStyle DEFAULT_MARKER = new EvolutionMarkerStyle(
+            MineClash.prefix("textures/gui/healthbar/evolution_marker.png"),
+            10.0F,
+            10.0F,
+            -10.0F,
+            0.0F
+    );
+
     public static final HealthBarStyle DEFAULT = new HealthBarStyle(
             0,
+            false,
             false,
             0.0F,
             40.0F,
             6.0F,
             1.0F,
+            false,
+            1,
             MineClash.prefix("textures/gui/healthbar/track.png"),
             MineClash.prefix("textures/gui/healthbar/fill.png"),
+            MineClash.prefix("textures/gui/healthbar/divider.png"),
             new Slice(16, 6, 4.0F, 4.0F, 2.0F, 2.0F),
             new BadgeStyle(
                     MineClash.prefix("textures/gui/healthbar/badge.png"),
@@ -116,6 +156,7 @@ public record HealthBarStyle(
                     true
             ),
             new HealthNumberStyle(false, 0xFFFFFFFF, true, 0.0F, -10.0F),
+            DEFAULT_MARKER,
             false
     );
 }

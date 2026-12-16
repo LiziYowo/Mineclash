@@ -6,6 +6,7 @@ import org.liziyowo.mineclash.client.healthbar.HealthBarDraw;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyle;
+import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
 /**
@@ -19,6 +20,15 @@ public final class BarTrackLayer implements HealthBarLayer {
             return;
         }
         HealthBarStyle style = context.style();
+        if (style.showAsShield()) {
+            ShieldBarStyle shieldStyle = context.shieldStyle();
+            VertexConsumer consumer = context.buffer().getBuffer(
+                    MineClashRenderTypes.healthBar(shieldStyle.trackTexture()));
+            HealthBarDraw.nineSlice(consumer, context.matrix(),
+                    layout.barLeft(), layout.hpTop(), layout.barWidth(), shieldStyle.height(),
+                    shieldStyle.slice(), 0xFFFFFFFF);
+            return;
+        }
         VertexConsumer consumer = context.buffer().getBuffer(MineClashRenderTypes.healthBar(style.trackTexture()));
         HealthBarDraw.nineSlice(consumer, context.matrix(),
                 layout.barLeft(), layout.hpTop(), layout.barWidth(), style.barHeight(),
