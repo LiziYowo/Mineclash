@@ -3,6 +3,7 @@ package org.liziyowo.mineclash.client.renderer;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.Util;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderStateShard;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
@@ -11,18 +12,29 @@ import java.util.function.Function;
 
 public final class MineClashRenderTypes extends RenderStateShard {
 
-    public static final RenderType HEALTH_BAR = RenderType.create(
-            "mineclash_health_bar",
-            DefaultVertexFormat.POSITION_COLOR,
-            VertexFormat.Mode.QUADS,
-            786432,
-            RenderType.CompositeState.builder()
-                    .setShaderState(POSITION_COLOR_SHADER)
-                    .setCullState(NO_CULL)
-                    .setDepthTestState(NO_DEPTH_TEST)
-                    .setWriteMaskState(COLOR_WRITE)
-                    .createCompositeState(false)
-    );
+    private static final ShaderStateShard HEALTH_BAR_SHADER =
+            new ShaderStateShard(GameRenderer::getPositionTexColorShader);
+
+    /** 血条使用的带贴图渲染类型；每种贴图各缓存一个 RenderType。 */
+    private static final Function<ResourceLocation, RenderType> HEALTH_BAR = Util.memoize(texture ->
+            RenderType.create(
+                    "mineclash_health_bar_" + texture.getNamespace() + "_" + texture.getPath(),
+                    DefaultVertexFormat.POSITION_TEX_COLOR,
+                    VertexFormat.Mode.QUADS,
+                    786432,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(HEALTH_BAR_SHADER)
+                            .setTextureState(new TextureStateShard(texture, false, false))
+                            .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                            .setCullState(NO_CULL)
+                            .setDepthTestState(NO_DEPTH_TEST)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .createCompositeState(false)
+            ));
+
+    public static RenderType healthBar(ResourceLocation texture) {
+        return HEALTH_BAR.apply(texture);
+    }
 
     /**
      * 状态罩色（狂暴紫 / 冰冻蓝）共用的半透明渲染类型：沿用原版实体半透明着色器，但只写颜色、

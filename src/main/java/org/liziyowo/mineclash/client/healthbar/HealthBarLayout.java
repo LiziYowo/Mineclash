@@ -1,0 +1,261 @@
+package org.liziyowo.mineclash.client.healthbar;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.ChatFormatting;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.scores.PlayerTeam;
+import org.joml.Quaternionf;
+import org.liziyowo.mineclash.CRConfig;
+import org.liziyowo.mineclash.CRLeveled;
+import org.liziyowo.mineclash.client.renderer.RageScale;
+import org.liziyowo.mineclash.entity.mob.ShieldedMob;
+
+/**
+ * 同一实体在后两阶段渲染共用的布局结果。
+ *
+ * <p>血条几何（AFTER_TRANSLUCENT_BLOCKS）与等级牌（实体渲染主循环）分别调用
+ * {@link #create(LivingEntity, HealthBarStyle)}，因此锚点高度、狂暴缩放、等级与颜色必须完全由
+ * 这里统一计算，避免两条渲染路径各自推进或漏掉缩放。</p>
+ */
+public final class HealthBarLayout {
+    private static final float BAR_WIDTH_SHORT = 24.0F;
+    private static final float BAR_WIDTH_MEDIUM = 40.0F;
+    private static final float BAR_WIDTH_LONG = 56.0F;
+    private static final float BAR_WIDTH_LONGEST = 72.0F;
+    private static final double ANCHOR_OFFSET = 0.4D;
+    private static final float BASE_SCALE = 0.025F;
+
+    private static final int SHIELD_COLOR = 0xFFCCCCCC;
+    private static final int BADGE_BG_COLOR = 0xFF66AAFF;
+    private static final float GRADIENT_SATURATION = 0.8F;
+    private static final float GRADIENT_VALUE = 0.9F;
+
+    private final float anchorY;
+    private final float scale;
+    private final float barWidth;
+    private final float hpTop;
+    private final float shieldTop;
+    private final float componentHeight;
+    private final float healthRatio;
+    private final float shieldRatio;
+    private final boolean hasShield;
+    private final boolean showBars;
+    private final int level;
+    private final int hpColor;
+    private final int shieldColor;
+    private final int badgeColor;
+
+    private HealthBarLayout(
+            float anchorY,
+            float scale,
+            float barWidth,
+            float hpTop,
+            float shieldTop,
+            float componentHeight,
+            float healthRatio,
+            float shieldRatio,
+            boolean hasShield,
+            boolean showBars,
+            int level,
+            int hpColor,
+            int shieldColor,
+            int badgeColor
+    ) {
+        this.anchorY = anchorY;
+        this.scale = scale;
+        this.barWidth = barWidth;
+        this.hpTop = hpTop;
+        this.shieldTop = shieldTop;
+        this.componentHeight = componentHeight;
+        this.healthRatio = healthRatio;
+        this.shieldRatio = shieldRatio;
+        this.hasShield = hasShield;
+        this.showBars = showBars;
+        this.level = level;
+        this.hpColor = hpColor;
+        this.shieldColor = shieldColor;
+        this.badgeColor = badgeColor;
+    }
+
+    public static HealthBarLayout create(LivingEntity entity, HealthBarStyle style) {
+        float maxHealth = entity.getMaxHealth();
+        float healthRatio = Mth.clamp(entity.getHealth() / maxHealth, 0.0F, 1.0F);
+        float shieldRatio = shieldRatioOf(entity, maxHealth);
+        boolean hasShield = shieldRatio > 0.0F;
+
+        boolean showBars = CRConfig.ENABLE_HEALTH_BAR.get()
+                && (healthRatio < 1.0F || hasShield || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get());
+
+        float barWidth = barWidthForHealth(maxHealth);
+        float hpTop = -style.barHeight();
+        float shieldTop = hasShield ? hpTop - style.gap() - style.shieldHeight() : 0.0F;
+        float componentTop = hasShield ? shieldTop : hpTop;
+        float componentHeight = -componentTop;
+
+        float rageScale = RageScale.forEntity(entity);
+        float anchorY = (float) ((entity.getBbHeight() + ANCHOR_OFFSET) * rageScale);
+        float scale = BASE_SCALE * rageScale;
+
+        Integer teamColor = CRConfig.USE_TEAM_COLOR_FOR_BAR.get() ? getTeamColor(entity) : null;
+        int hpColor = teamColor != null ? teamColor : healthGradientColor(healthRatio);
+        int shieldColor = teamColor != null ? teamColor : SHIELD_COLOR;
+        int badgeColor = teamColor != null ? teamColor : BADGE_BG_COLOR;
+
+        return new HealthBarLayout(
+                anchorY,
+                scale,
+                barWidth,
+                hpTop,
+                shieldTop,
+                componentHeight,
+                healthRatio,
+                shieldRatio,
+                hasShield,
+                showBars,
+                CRLeveled.of(entity),
+                hpColor,
+                shieldColor,
+                badgeColor
+        );
+    }
+
+    /** 把已平移到实体的 PoseStack 放到血条/等级牌的屏幕对齐空间中。 */
+    public void applyWorldTransform(PoseStack poseStack, double x, double y, double z, Quaternionf cameraOrientation) {
+        poseStack.translate(x, y + anchorY, z);
+        poseStack.mulPose(cameraOrientation);
+        poseStack.scale(scale, -scale, scale);
+    }
+
+    /** 等级牌阶段 PoseStack 已经位于实体原点，只叠加锚点高度与朝向、缩放。 */
+    public void applyEntityTransform(PoseStack poseStack, Quaternionf cameraOrientation) {
+        poseStack.translate(0.0D, anchorY, 0.0D);
+        poseStack.mulPose(cameraOrientation);
+        poseStack.scale(scale, -scale, scale);
+    }
+
+    public float barLeft() {
+        return -barWidth / 2.0F;
+    }
+
+    public float barWidth() {
+        return barWidth;
+    }
+
+    public float hpTop() {
+        return hpTop;
+    }
+
+    public float shieldTop() {
+        return shieldTop;
+    }
+
+    public float componentHeight() {
+        return componentHeight;
+    }
+
+    public float healthRatio() {
+        return healthRatio;
+    }
+
+    public float shieldRatio() {
+        return shieldRatio;
+    }
+
+    public boolean hasShield() {
+        return hasShield;
+    }
+
+    public boolean showBars() {
+        return showBars;
+    }
+
+    public int level() {
+        return level;
+    }
+
+    public int hpColor() {
+        return hpColor;
+    }
+
+    public int shieldColor() {
+        return shieldColor;
+    }
+
+    public int badgeColor() {
+        return badgeColor;
+    }
+
+    private static float shieldRatioOf(LivingEntity livingEntity, float maxHealth) {
+        if (livingEntity instanceof ShieldedMob shieldedMob && !shieldedMob.isShieldBroken()) {
+            return Mth.clamp(shieldedMob.getShieldHealth() / maxHealth, 0.0F, 1.0F);
+        }
+        return 0.0F;
+    }
+
+    private static float barWidthForHealth(float maxHealth) {
+        if (maxHealth < 15.0F) {
+            return BAR_WIDTH_SHORT;
+        }
+        if (maxHealth < 60.0F) {
+            return BAR_WIDTH_MEDIUM;
+        }
+        if (maxHealth < 120.0F) {
+            return BAR_WIDTH_LONG;
+        }
+        return BAR_WIDTH_LONGEST;
+    }
+
+    private static Integer getTeamColor(LivingEntity livingEntity) {
+        PlayerTeam team = livingEntity.getTeam();
+        if (team == null) {
+            return null;
+        }
+        ChatFormatting formatting = team.getColor();
+        Integer color = formatting != null ? formatting.getColor() : null;
+        return color != null ? color | 0xFF000000 : null;
+    }
+
+    private static int healthGradientColor(float ratio) {
+        float hue = 120.0F * Mth.clamp(ratio, 0.0F, 1.0F);
+        return hsvToRgb(hue, GRADIENT_SATURATION, GRADIENT_VALUE);
+    }
+
+    private static int hsvToRgb(float hue, float sat, float val) {
+        float c = val * sat;
+        float x = c * (1.0F - Math.abs((hue / 60.0F) % 2.0F - 1.0F));
+        float m = val - c;
+        float r;
+        float g;
+        float b;
+        if (hue < 60.0F) {
+            r = c;
+            g = x;
+            b = 0.0F;
+        } else if (hue < 120.0F) {
+            r = x;
+            g = c;
+            b = 0.0F;
+        } else if (hue < 180.0F) {
+            r = 0.0F;
+            g = c;
+            b = x;
+        } else if (hue < 240.0F) {
+            r = 0.0F;
+            g = x;
+            b = c;
+        } else if (hue < 300.0F) {
+            r = x;
+            g = 0.0F;
+            b = c;
+        } else {
+            r = c;
+            g = 0.0F;
+            b = x;
+        }
+        return 0xFF000000
+                | (int) ((r + m) * 255.0F + 0.5F) << 16
+                | (int) ((g + m) * 255.0F + 0.5F) << 8
+                | (int) ((b + m) * 255.0F + 0.5F);
+    }
+}
