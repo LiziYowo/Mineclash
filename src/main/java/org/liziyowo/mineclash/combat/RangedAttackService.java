@@ -28,44 +28,34 @@ public final class RangedAttackService {
 
     public static RangedLaunch resolve(LivingEntity shooter, LivingEntity target, RangedAttackProfile profile,
                                        Vec3 targetMotion) {
-        TrajectoryMode mode = profile.trajectory();
         Vec3 launchPoint = launchPoint(shooter, profile.launchPoint());
-
-        if (mode == TrajectoryMode.HOMING) {
-            Vec3 aimPoint = aimPoint(shooter, target, profile, Vec3.ZERO, 0.0D);
-            Vec3 direction = aimPoint.subtract(launchPoint);
-            Vec3 velocity = new Vec3(0.0D, profile.homingVerticalSpeed(), 0.0D);
-            if (direction.lengthSqr() > 1.0E-8D) {
-                direction = direction.normalize();
-                velocity = new Vec3(
-                        direction.x * profile.homingHorizontalSpeed(),
-                        profile.homingVerticalSpeed(),
-                        direction.z * profile.homingHorizontalSpeed()
-                );
-            }
-            return new RangedLaunch(launchPoint, aimPoint, velocity, 0.0D, mode);
-        }
-
-        if (mode == TrajectoryMode.BALLISTIC) {
-            RangedAttackProfile.BallisticParameters ballistic = profile.ballistic();
-            Vec3 limitedLead = BallisticsUtils.limitLead(targetMotion, ballistic.maxLeadSpeed());
-            double flightTicks = estimateFlightTicks(target, profile, launchPoint, limitedLead);
-            Vec3 aimPoint = aimPoint(shooter, target, profile, limitedLead, flightTicks);
-            Vec3 velocity = BallisticsUtils.solveBallisticVelocity(launchPoint, aimPoint, flightTicks,
-                    ballistic.gravity(), ballistic.airResistance());
-            return new RangedLaunch(launchPoint, aimPoint, velocity, flightTicks, mode);
-        }
-
-        if (mode == TrajectoryMode.HITSCAN) {
-            return new RangedLaunch(launchPoint, aimPoint(shooter, target, profile, Vec3.ZERO, 0.0D),
-                    Vec3.ZERO, 0.0D, mode);
+        if (profile.trajectory() == TrajectoryMode.BALLISTIC) {
+            return resolveBallistic(shooter, target, profile, launchPoint, targetMotion);
         }
 
         double speed = speed(shooter, profile);
-        Vec3 aimPoint = aimPoint(shooter, target, profile, targetMotion, 0.0D);
+        Vec3 aimPoint = aimPoint(shooter, target, profile, Vec3.ZERO, 0.0D);
         Vec3 direction = aimPoint.subtract(launchPoint);
         Vec3 velocity = direction.lengthSqr() > 1.0E-12D ? direction.normalize().scale(speed) : Vec3.ZERO;
-        return new RangedLaunch(launchPoint, aimPoint, velocity, 0.0D, mode);
+        return new RangedLaunch(launchPoint, aimPoint, velocity, 0.0D, profile.trajectory());
+    }
+
+    /**
+     * 给定发射点与落点直接求解，不依赖射手实体（用于弹跳等二次发射）。
+     */
+    public static RangedLaunch resolve(Vec3 launchPoint, Vec3 aimPoint, RangedAttackProfile profile) {
+        if (profile.trajectory() != TrajectoryMode.BALLISTIC) {
+            throw new IllegalStateException("Point-to-point launch requires a BALLISTIC profile");
+        }
+        RangedAttackProfile.BallisticParameters ballistic = profile.ballistic();
+        if (ballistic.constraint() instanceof BallisticConstraint.FixedVelocity fixed) {
+            Vec3 horizontal = horizontalDirection(launchPoint, aimPoint);
+            Vec3 velocity = BallisticsUtils.velocityForSpeedAndPitch(horizontal, fixed.speed(), fixed.pitchRadians());
+            return new RangedLaunch(launchPoint, aimPoint, velocity, 0.0D, TrajectoryMode.BALLISTIC);
+        }
+        BallisticSolution solution = solveBallistic(launchPoint, aimPoint, ballistic);
+        return new RangedLaunch(launchPoint, aimPoint, solution.velocity(), solution.flightTicks(),
+                TrajectoryMode.BALLISTIC);
     }
 
     public static RangedLaunch launch(LivingEntity shooter, LivingEntity target, RangedAttackProfile profile,
@@ -108,6 +98,109 @@ public final class RangedAttackService {
         }
     }
 
+    private static RangedLaunch resolveBallistic(LivingEntity shooter, LivingEntity target,
+                                                 RangedAttackProfile profile, Vec3 launchPoint,
+                                                 Vec3 targetMotion) {
+        RangedAttackProfile.BallisticParameters ballistic = profile.ballistic();
+        BallisticConstraint constraint = ballistic.constraint();
+
+        if (constraint instanceof BallisticConstraint.FixedVelocity fixed) {
+            Vec3 aimPoint = aimPoint(shooter, target, profile, Vec3.ZERO, 0.0D);
+            Vec3 horizontal = horizontalDirection(launchPoint, aimPoint);
+            Vec3 velocity = BallisticsUtils.velocityForSpeedAndPitch(horizontal, fixed.speed(), fixed.pitchRadians());
+            return new RangedLaunch(launchPoint, aimPoint, velocity, 0.0D, TrajectoryMode.BALLISTIC);
+        }
+
+        Vec3 limitedLead = BallisticsUtils.limitLead(targetMotion, ballistic.maxLeadSpeed());
+
+        if (profile.aimMode() == AimMode.LEAD_BY_FLIGHT) {
+            if (constraint instanceof BallisticConstraint.ArcHeuristic arc) {
+                double ticks = arc.minFlightTicks();
+                for (int i = 0; i < ballistic.predictionIterations(); i++) {
+                    Vec3 aimPoint = aimPoint(shooter, target, profile, limitedLead, ticks);
+                    ticks = arcTicks(launchPoint, aimPoint, arc, ballistic.physics());
+                }
+                Vec3 aimPoint = aimPoint(shooter, target, profile, limitedLead, ticks);
+                Vec3 velocity = BallisticsUtils.solveVelocityForTime(launchPoint, aimPoint, ticks,
+                        ballistic.physics());
+                return new RangedLaunch(launchPoint, aimPoint, velocity, ticks, TrajectoryMode.BALLISTIC);
+            }
+
+            double ticks = initialFlightTicks(constraint);
+            for (int i = 0; i < ballistic.predictionIterations(); i++) {
+                Vec3 aimPoint = aimPoint(shooter, target, profile, limitedLead, ticks);
+                BallisticSolution solution = solveBallistic(launchPoint, aimPoint, ballistic);
+                double next = solution.flightTicks();
+                if (Math.abs(next - ticks) < 1.0E-4D) {
+                    ticks = next;
+                    break;
+                }
+                ticks = next;
+            }
+            Vec3 aimPoint = aimPoint(shooter, target, profile, limitedLead, ticks);
+            BallisticSolution solution = solveBallistic(launchPoint, aimPoint, ballistic);
+            return new RangedLaunch(launchPoint, aimPoint, solution.velocity(), solution.flightTicks(),
+                    TrajectoryMode.BALLISTIC);
+        }
+
+        Vec3 aimPoint = aimPoint(shooter, target, profile, Vec3.ZERO, 0.0D);
+        BallisticSolution solution = solveBallistic(launchPoint, aimPoint, ballistic);
+        return new RangedLaunch(launchPoint, aimPoint, solution.velocity(), solution.flightTicks(),
+                TrajectoryMode.BALLISTIC);
+    }
+
+    private static BallisticSolution solveBallistic(Vec3 launchPoint, Vec3 aimPoint,
+                                                    RangedAttackProfile.BallisticParameters ballistic) {
+        BallisticConstraint constraint = ballistic.constraint();
+        BallisticPhysics physics = ballistic.physics();
+        if (constraint instanceof BallisticConstraint.ArcHeuristic arc) {
+            double ticks = arcTicks(launchPoint, aimPoint, arc, physics);
+            return new BallisticSolution(
+                    BallisticsUtils.solveVelocityForTime(launchPoint, aimPoint, ticks, physics), ticks);
+        }
+        if (constraint instanceof BallisticConstraint.FixedFlightTime fixedTime) {
+            double ticks = fixedTime.flightTicks();
+            return new BallisticSolution(
+                    BallisticsUtils.solveVelocityForTime(launchPoint, aimPoint, ticks, physics), ticks);
+        }
+        if (constraint instanceof BallisticConstraint.FixedSpeed fixedSpeed) {
+            return BallisticsUtils.solveFixedSpeed(launchPoint, aimPoint, fixedSpeed.speed(), physics,
+                    fixedSpeed.minFlightTicks(), fixedSpeed.maxFlightTicks(), fixedSpeed.highArc());
+        }
+        if (constraint instanceof BallisticConstraint.FixedPitch fixedPitch) {
+            return BallisticsUtils.solveFixedPitch(launchPoint, aimPoint, fixedPitch.pitchRadians(), physics,
+                    fixedPitch.minFlightTicks(), fixedPitch.maxFlightTicks(), fixedPitch.highArc());
+        }
+        throw new IllegalStateException("Unsupported ballistic constraint: " + constraint);
+    }
+
+    private static double arcTicks(Vec3 launchPoint, Vec3 aimPoint, BallisticConstraint.ArcHeuristic arc,
+                                   BallisticPhysics physics) {
+        double dx = aimPoint.x - launchPoint.x;
+        double dz = aimPoint.z - launchPoint.z;
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        double bySpeed = horizontal / arc.horizontalSpeed();
+        double byArc = BallisticsUtils.arcFlightTicks(horizontal, physics.gravity(),
+                arc.arcHeightRatio(), arc.arcMinHeight());
+        return Math.max(arc.minFlightTicks(), Math.min(arc.maxFlightTicks(), Math.max(bySpeed, byArc)));
+    }
+
+    private static double initialFlightTicks(BallisticConstraint constraint) {
+        if (constraint instanceof BallisticConstraint.FixedFlightTime fixedTime) {
+            return fixedTime.flightTicks();
+        }
+        if (constraint instanceof BallisticConstraint.ArcHeuristic arc) {
+            return arc.minFlightTicks();
+        }
+        if (constraint instanceof BallisticConstraint.FixedSpeed fixedSpeed) {
+            return fixedSpeed.minFlightTicks();
+        }
+        if (constraint instanceof BallisticConstraint.FixedPitch fixedPitch) {
+            return fixedPitch.minFlightTicks();
+        }
+        return 0.0D;
+    }
+
     private static Vec3 launchPoint(LivingEntity shooter, RangedAttackProfile.LaunchPoint point) {
         Vec3 look = shooter.getLookAngle();
         double x = shooter.getX() + look.x * point.forwardOffset();
@@ -127,6 +220,16 @@ public final class RangedAttackService {
         return base.add(0.0D, profile.aimHeight() + lift, 0.0D);
     }
 
+    private static Vec3 horizontalDirection(Vec3 launchPoint, Vec3 aimPoint) {
+        double dx = aimPoint.x - launchPoint.x;
+        double dz = aimPoint.z - launchPoint.z;
+        double horizontal = Math.sqrt(dx * dx + dz * dz);
+        if (horizontal < 1.0E-6D) {
+            throw new IllegalStateException("Fixed velocity requires a horizontal target direction");
+        }
+        return new Vec3(dx / horizontal, 0.0D, dz / horizontal);
+    }
+
     private static double speed(LivingEntity shooter, RangedAttackProfile profile) {
         double min = profile.minSpeed();
         double max = profile.maxSpeed();
@@ -134,23 +237,5 @@ public final class RangedAttackService {
             return min;
         }
         return min + (max - min) * shooter.getRandom().nextFloat();
-    }
-
-    private static double estimateFlightTicks(LivingEntity target, RangedAttackProfile profile,
-                                              Vec3 launchPoint, Vec3 limitedLead) {
-        RangedAttackProfile.BallisticParameters ballistic = profile.ballistic();
-        double ticks = ballistic.minFlightTicks();
-        boolean leadsByFlight = profile.aimMode() == AimMode.LEAD_BY_FLIGHT;
-        for (int i = 0; i < ballistic.predictionIterations(); i++) {
-            double dx = target.getX() + (leadsByFlight ? limitedLead.x * ticks : 0.0D) - launchPoint.x;
-            double dz = target.getZ() + (leadsByFlight ? limitedLead.z * ticks : 0.0D) - launchPoint.z;
-            double horizontal = Math.sqrt(dx * dx + dz * dz);
-            double bySpeed = horizontal / ballistic.horizontalSpeed();
-            double byArc = BallisticsUtils.arcFlightTicks(horizontal, ballistic.gravity(),
-                    ballistic.arcHeightRatio(), ballistic.arcMinHeight());
-            ticks = Math.max(ballistic.minFlightTicks(),
-                    Math.min(ballistic.maxFlightTicks(), Math.max(bySpeed, byArc)));
-        }
-        return ticks;
     }
 }

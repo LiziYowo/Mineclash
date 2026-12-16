@@ -24,6 +24,8 @@ import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.combat.AimMode;
+import org.liziyowo.mineclash.combat.BallisticConstraint;
+import org.liziyowo.mineclash.combat.BallisticPhysics;
 import org.liziyowo.mineclash.combat.RangedAttackProfile;
 import org.liziyowo.mineclash.combat.RangedAttackService;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
@@ -45,10 +47,15 @@ public class IceSpirit extends ClashMob {
     */
 
     private boolean launched = false;
-    private static final RangedAttackProfile RANGED_PROFILE = RangedAttackProfile.builder(TrajectoryMode.HOMING)
+    private static final RangedAttackProfile RANGED_PROFILE = RangedAttackProfile.builder(TrajectoryMode.BALLISTIC)
             .launchPoint(RangedAttackProfile.LaunchPoint.feet(0.0D, 0.0D))
             .aim(AimMode.CURRENT, 0.0D)
-            .homing(0.8D, 0.6D)
+            .ballistic(new RangedAttackProfile.BallisticParameters(
+                    BallisticPhysics.living(0.08D),
+                    new BallisticConstraint.ArcHeuristic(0.8D, 0.5D, 0.5D, 6.0D, 60.0D),
+                    0.5D,
+                    1
+            ))
             .build();
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -157,7 +164,7 @@ public class IceSpirit extends ClashMob {
             this.playSound(CRSoundEvents.ICE_SPIRIT_EXPLODE.get(), 1.0F, 1.0F);
             level.sendParticles(ParticleTypes.SNOWFLAKE,this.getX(),this.getY(),this.getZ(),50,0.5d,0.5d,0.5d,0.2f);
             float attackDamage = (float) this.getAttribute(Attributes.ATTACK_DAMAGE).getValue();
-            SplashUtils.forEachInSphere(level, target.getBoundingBox().getCenter(), 2.0D,
+            SplashUtils.forEachInSphere(level, this.getBoundingBox().getCenter(), 2.0D,
                     entity -> !entity.isAlliedTo(this),
                     entity -> {
                         if (entity.hurt(CRDamageSources.mobFreeze(this), attackDamage)) {
@@ -190,7 +197,9 @@ public class IceSpirit extends ClashMob {
         @Override
         protected void performAttack(LivingEntity target) {
             RangedAttackService.launch(this.mob, target, RANGED_PROFILE, launch -> {
-                this.mob.push(launch.velocity().x, launch.velocity().y, launch.velocity().z);
+                this.mob.setDeltaMovement(launch.velocity());
+                this.mob.setOnGround(false);
+                this.mob.getNavigation().stop();
                 this.mob.launched = true;
                 this.mob.playSound(CRSoundEvents.SPIRITS_ATTACK.get());
                 this.mob.triggerAnim("main","launch");
@@ -199,10 +208,6 @@ public class IceSpirit extends ClashMob {
 
         @Override
         protected void handlePostAttack() {
-            if (currentTarget != null && !this.mob.onGround()) {
-                Vec3 dir = currentTarget.position().subtract(this.mob.position()).normalize();
-                this.mob.push(dir.x * 0.1, 0, dir.z * 0.1);
-            }
             if (this.mob.getBoundingBox().intersects(currentTarget.getHitbox()) || this.mob.onGround()) {
                this.mob.explode(currentTarget);
             }

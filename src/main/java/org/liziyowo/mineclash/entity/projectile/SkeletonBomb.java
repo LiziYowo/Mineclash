@@ -19,7 +19,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRSoundEvents;
+import org.liziyowo.mineclash.combat.BallisticConstraint;
+import org.liziyowo.mineclash.combat.BallisticPhysics;
 import org.liziyowo.mineclash.combat.BallisticsUtils;
+import org.liziyowo.mineclash.combat.RangedAttackProfile;
+import org.liziyowo.mineclash.combat.RangedAttackService;
+import org.liziyowo.mineclash.combat.RangedLaunch;
+import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.entity.mob.ClashMob;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -31,8 +37,8 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  *
  * <p>炸弹按抛物线飞行，砸到地面（方块）时引爆，对范围内生物造成溅射伤害。
  * 觉醒炸弹人抛出的炸弹还会在方块上弹跳，每次弹跳都会再次引爆：
- * 弹跳保留落地瞬间的水平速度方向，重设速度大小，使下次落点固定在前方
- * {@value #BOUNCE_LEG_BLOCKS} 格、拱高固定为 {@value #BOUNCE_APEX_HEIGHT} 格。</p>
+ * 弹跳保留落地瞬间的水平速度方向，并被视为从落地点向前方 {@value #BOUNCE_LEG_BLOCKS} 格
+ * 进行的第二次远程发射，前后两段使用相同的重力。</p>
  */
 public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -50,21 +56,24 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     private static final double BOUNCE_LEG_BLOCKS = 2.5D;
     /** 每次弹跳的飞行 tick 数：10 tick ≈ 0.5 秒。 */
     private static final double BOUNCE_TICKS = 10.0D;
-    /** 每次弹跳弹起的高度（格）：拱高与飞行时间一起定出弹跳段的重力。 */
-    private static final double BOUNCE_APEX_HEIGHT = 0.4D;
-    /**
-     * 弹跳段的重力，由上面的拱高反解：h = g·T²/8 得 g = 8h / T²。
-     * 只有把弹跳段的重力调小，才能在把间隔拉长到 0.5 秒的同时让弹跳高度比原来更低。
-     */
-    private static final double BOUNCE_GRAVITY = 8.0D * BOUNCE_APEX_HEIGHT / (BOUNCE_TICKS * BOUNCE_TICKS);
     /** 弹跳段行程上限在解算弧长之上额外留出的余量（格），只在没砸到地面时兜底。 */
     private static final double BOUNCE_LEG_MARGIN = 0.5D;
     /** 第一段行程上限在解算出的弹道长度之上额外留出的余量（格）。 */
     private static final double LEG_MARGIN = 2.0D;
     /** 原版抛射物在空气中每 tick 保留的速度比例（见 {@code ThrowableProjectile#tick}）。 */
     public static final double AIR_RESISTANCE = 0.99D;
-    /** 每 tick 损失的动能比例，即 1 - {@link #AIR_RESISTANCE}。 */
-    private static final double DRAG = 1.0D - AIR_RESISTANCE;
+    /** 炸弹使用的统一抛物线物理模型（前后两段相同）。 */
+    private static final BallisticPhysics THROW_PHYSICS =
+            BallisticPhysics.projectile(THROW_GRAVITY, AIR_RESISTANCE);
+    /** 弹跳视为从落地点再次发射：固定向前 2.5 格、飞行 10 tick，重力与第一段相同。 */
+    private static final RangedAttackProfile BOUNCE_PROFILE = RangedAttackProfile.builder(TrajectoryMode.BALLISTIC)
+            .ballistic(new RangedAttackProfile.BallisticParameters(
+                    THROW_PHYSICS,
+                    new BallisticConstraint.FixedFlightTime(BOUNCE_TICKS),
+                    0.0D,
+                    1
+            ))
+            .build();
     /**
      * 飞行中绕自身竖直轴的自转角速度（度 / 格）。
      *
@@ -84,8 +93,6 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     private double splashRadius = SPLASH_RADIUS;
     /** 投掷时的水平前进方向，只在炸弹几乎垂直砸下来、没有水平速度时兜底用。 */
     private Vec3 forward = Vec3.ZERO;
-    /** 是否已经进入弹跳段，决定 {@link #getDefaultGravity()} 用哪档重力。 */
-    private boolean bouncing;
     /** 当前这一段（上次弹跳以来）已经飞行的距离。 */
     private double legDistance;
     private double legLimit = FIRST_LEG_BLOCKS;
@@ -102,8 +109,7 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
 
     @Override
     protected double getDefaultGravity() {
-        // 弹跳段用更低的重力：飞行时间拉长到 0.5 秒，弹起的高度还能比原来更低
-        return this.bouncing ? BOUNCE_GRAVITY : THROW_GRAVITY;
+        return THROW_GRAVITY;
     }
 
     @Override
@@ -150,14 +156,19 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
      * @param flightTicks 解算出的飞行 tick 数
      */
     public void launch(Vec3 velocity, Vec3 aimPoint, double flightTicks) {
+        Vec3 forwardDirection = this.throwForwardDirection(aimPoint.x - this.getX(), aimPoint.z - this.getZ());
+        this.applyFlight(velocity, forwardDirection, flightTicks, LEG_MARGIN);
+    }
+
+    private void applyFlight(Vec3 velocity, Vec3 forwardDirection, double flightTicks, double legMargin) {
         this.setDeltaMovement(velocity);
-        this.forward = this.throwForwardDirection(aimPoint.x - this.getX(), aimPoint.z - this.getZ());
+        this.forward = forwardDirection;
         // 出手时先对着投掷方向，之后每 tick 再叠加上自转
         this.setYRot((float) (Mth.atan2(this.forward.x, this.forward.z) * RAD_TO_DEG));
         // 第一段行程按解算出的实际弧长放宽：弧形弹道比直线长得多，
         // 沿用固定的格数上限会让炸弹在半空中就被强制引爆，落点看着又"偏后"。
         this.legDistance = 0.0D;
-        this.legLimit = BallisticsUtils.estimatePathLength(velocity, flightTicks, THROW_GRAVITY, AIR_RESISTANCE) + LEG_MARGIN;
+        this.legLimit = BallisticsUtils.estimatePathLength(velocity, flightTicks, THROW_PHYSICS) + legMargin;
     }
 
     /**
@@ -212,27 +223,15 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     }
 
     /**
-     * 弹跳：保留落地瞬间的水平速度方向，重设速度大小。
-     *
-     * <p>方向只取落地那一刻水平速度的单位向量，不引入命中面、投掷者朝向等其它因素，
-     * 于是弹跳前后轨迹是连续的，不会突然拐弯。大小则完全由"下一次落地点"决定：</p>
-     * <ul>
-     *     <li>水平：固定推进 {@value #BOUNCE_LEG_BLOCKS} 格 → {@code speed = 距离 / dragSum(T)}；</li>
-     *     <li>垂直：落点与弹跳点等高（dy = 0），按弹跳段重力 {@link #BOUNCE_GRAVITY} 反解
-     *     {@code vy}，拱高即 {@value #BOUNCE_APEX_HEIGHT} 格。</li>
-     * </ul>
-     * <p>飞行 {@value #BOUNCE_TICKS} 个 tick（≈0.5 秒）后炸弹正好落回地面，落点因此是固定的。</p>
+     * 弹跳：保留落地瞬间的水平速度方向，并从落地点向前方 {@value #BOUNCE_LEG_BLOCKS} 格
+     * 进行一次新的弹道发射。飞行时间固定为 {@value #BOUNCE_TICKS} tick，重力与第一段相同。
      */
     private void bounce() {
         Vec3 direction = this.bounceDirection();
-        double sum = BallisticsUtils.dragSum(BOUNCE_TICKS, AIR_RESISTANCE);
-        double speed = BOUNCE_LEG_BLOCKS / sum;
-        double vy = (BOUNCE_GRAVITY / DRAG) * (BOUNCE_TICKS - sum) / sum;
-        Vec3 velocity = new Vec3(direction.x * speed, vy, direction.z * speed);
-        this.setDeltaMovement(velocity);
-        this.bouncing = true;
-        this.legDistance = 0.0D;
-        this.legLimit = BallisticsUtils.estimatePathLength(velocity, BOUNCE_TICKS, BOUNCE_GRAVITY, AIR_RESISTANCE) + BOUNCE_LEG_MARGIN;
+        Vec3 position = this.position();
+        Vec3 aimPoint = position.add(direction.x * BOUNCE_LEG_BLOCKS, 0.0D, direction.z * BOUNCE_LEG_BLOCKS);
+        RangedLaunch launch = RangedAttackService.resolve(position, aimPoint, BOUNCE_PROFILE);
+        this.applyFlight(launch.velocity(), direction, launch.flightTicks(), BOUNCE_LEG_MARGIN);
     }
 
     /**

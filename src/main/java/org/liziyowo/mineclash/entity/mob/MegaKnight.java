@@ -24,6 +24,12 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
+import org.liziyowo.mineclash.combat.AimMode;
+import org.liziyowo.mineclash.combat.BallisticConstraint;
+import org.liziyowo.mineclash.combat.BallisticPhysics;
+import org.liziyowo.mineclash.combat.RangedAttackProfile;
+import org.liziyowo.mineclash.combat.RangedAttackService;
+import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.network.CameraShakePayload;
 import org.liziyowo.mineclash.network.ShockwavePayload;
@@ -39,6 +45,16 @@ public class MegaKnight extends ClashMob{
     private GenericAttackGoal meleeGoal;
     private static final EntityDataAccessor<Boolean> JUMPING = SynchedEntityData.defineId(MegaKnight.class, EntityDataSerializers.BOOLEAN);
     private int attackCounts = 0;
+    private static final RangedAttackProfile JUMP_PROFILE = RangedAttackProfile.builder(TrajectoryMode.BALLISTIC)
+            .launchPoint(RangedAttackProfile.LaunchPoint.feet(0.0D, 0.0D))
+            .aim(AimMode.CURRENT, 0.0D)
+            .ballistic(new RangedAttackProfile.BallisticParameters(
+                    BallisticPhysics.living(0.08D),
+                    new BallisticConstraint.ArcHeuristic(0.8D, 0.65D, 1.0D, 10.0D, 60.0D),
+                    0.5D,
+                    1
+            ))
+            .build();
     public MegaKnight(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
     }
@@ -190,18 +206,19 @@ public class MegaKnight extends ClashMob{
                             1.0f,1.0f);
                 }
                 if (tickCounts == 20) {
-                    Vec3 vec = target.position().subtract(megaKnight.position()).normalize();
                     currentTarget = target;
                     if (megaKnight.isPassenger()){
                         megaKnight.removeVehicle();
                     }
-                    megaKnight.push(vec.x * 0.8, 1.2, vec.z * 0.8);
+                    RangedAttackService.launch(megaKnight, target, JUMP_PROFILE, launch -> {
+                        megaKnight.setDeltaMovement(launch.velocity());
+                        megaKnight.setOnGround(false);
+                        megaKnight.getNavigation().stop();
+                    });
                     megaKnight.playSound(megaKnight.evolved() ? CRSoundEvents.EVOLVED_MEGA_KNIGHT_JUMP.get() : CRSoundEvents.MEGA_KNIGHT_JUMP.get(),
                             1.0f,1.0f);
                 }
                 if (tickCounts >= 25) {
-                    Vec3 vec = currentTarget.position().subtract(megaKnight.position()).normalize();
-                    megaKnight.push(vec.scale(0.1f));
                     if ((megaKnight.onGround() && currentTarget.onGround()) || (megaKnight.getBoundingBox().intersects(currentTarget.getBoundingBox()) && !target.onGround())) {
                         ServerLevel level = (ServerLevel) megaKnight.level();
                         SplashUtils.forEachInCylinder(level, megaKnight.getBoundingBox().getCenter(),

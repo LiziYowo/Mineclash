@@ -11,6 +11,8 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.combat.AimMode;
+import org.liziyowo.mineclash.combat.BallisticConstraint;
+import org.liziyowo.mineclash.combat.BallisticPhysics;
 import org.liziyowo.mineclash.combat.RangedAttackProfile;
 import org.liziyowo.mineclash.combat.RangedAttackService;
 import org.liziyowo.mineclash.combat.TargetMotionTracker;
@@ -29,13 +31,8 @@ public class Bomber extends ClashMob {
             .launchPoint(RangedAttackProfile.LaunchPoint.eye(0.0D, -0.1D))
             .aim(AimMode.LEAD_BY_FLIGHT, -0.1D)
             .ballistic(new RangedAttackProfile.BallisticParameters(
-                    SkeletonBomb.THROW_GRAVITY,
-                    SkeletonBomb.AIR_RESISTANCE,
-                    0.62D,
-                    0.22D,
-                    0.9D,
-                    10.0D,
-                    30.0D,
+                    BallisticPhysics.projectile(SkeletonBomb.THROW_GRAVITY, SkeletonBomb.AIR_RESISTANCE),
+                    new BallisticConstraint.ArcHeuristic(0.62D, 0.22D, 0.9D, 10.0D, 30.0D),
                     0.5D,
                     4
             ))
