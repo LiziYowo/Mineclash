@@ -52,20 +52,8 @@ public final class HealthBarAnimation {
         }
         state.lastHealthInput = health;
 
-        boolean healingHealth = health > state.displayHealth + EPSILON;
-        if (healingHealth) {
-            state.healthTrail = state.displayHealth;
-        }
-        state.displayHealth = approach(state.displayHealth, health, dt,
-                health < state.displayHealth ? HEALTH_DAMAGE_RATE : HEALTH_HEAL_RATE);
-        if (healingHealth) {
-            state.healthTrail = state.displayHealth;
-        } else {
-            state.healthTrail = Math.max(state.healthTrail, state.displayHealth);
-            state.healthTrail = approach(state.healthTrail, state.displayHealth, dt, HEALTH_TRAIL_RATE);
-        }
-
         List<LayerSnapshot> layerSnapshots = new ArrayList<>(layers.size());
+        boolean overflowVisualActive = false;
         for (int i = 0; i < layers.size(); i++) {
             HealthLayer layer = layers.get(i);
             float ratio = maxHealth > 0.0F ? clamp01(layer.amount() / maxHealth) : 0.0F;
@@ -97,6 +85,10 @@ public final class HealthBarAnimation {
             }
 
             boolean hudVisible = layer.isHudVisible();
+            if (layer.type() == HealthLayerType.OVERFLOW && hudVisible
+                    && (ratio > EPSILON || layerState.display > EPSILON || layerState.trail > EPSILON)) {
+                overflowVisualActive = true;
+            }
             boolean visible = hudVisible
                     && (ratio > EPSILON || layerState.display > EPSILON);
             layerState.hitFlash = Math.max(0.0F, layerState.hitFlash - dt * HIT_FLASH_DECAY);
@@ -108,6 +100,23 @@ public final class HealthBarAnimation {
                     visible,
                     layerState.hitFlash
             ));
+        }
+
+        // 本体生命已经被打掉、但溢出段还在播拖尾时，先让溢出段收完，再让主血条下降。
+        if (!overflowVisualActive || health > state.healthTarget + EPSILON) {
+            state.healthTarget = health;
+        }
+        boolean healingHealth = state.healthTarget > state.displayHealth + EPSILON;
+        if (healingHealth) {
+            state.healthTrail = state.displayHealth;
+        }
+        state.displayHealth = approach(state.displayHealth, state.healthTarget, dt,
+                state.healthTarget < state.displayHealth ? HEALTH_DAMAGE_RATE : HEALTH_HEAL_RATE);
+        if (healingHealth) {
+            state.healthTrail = state.displayHealth;
+        } else {
+            state.healthTrail = Math.max(state.healthTrail, state.displayHealth);
+            state.healthTrail = approach(state.healthTrail, state.displayHealth, dt, HEALTH_TRAIL_RATE);
         }
 
         state.healthHitFlash = Math.max(0.0F, state.healthHitFlash - dt * HIT_FLASH_DECAY);
@@ -175,6 +184,7 @@ public final class HealthBarAnimation {
 
     private static final class State {
         float displayHealth;
+        float healthTarget;
         float healthTrail;
         float lastHealthInput;
         float healthHitFlash;
@@ -183,6 +193,7 @@ public final class HealthBarAnimation {
 
         State(float health, long now) {
             this.displayHealth = health;
+            this.healthTarget = health;
             this.healthTrail = health;
             this.lastHealthInput = health;
             this.lastUpdateNanos = now;
