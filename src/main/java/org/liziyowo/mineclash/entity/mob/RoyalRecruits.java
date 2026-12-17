@@ -44,7 +44,6 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHost {
     private static final EntityDataAccessor<Boolean> CHARGING = SynchedEntityData.defineId(RoyalRecruits.class, EntityDataSerializers.BOOLEAN);
     private static final int CHARGE_PREPARE_TICKS = 30;
     public int preChargeTicks = 0;
-
     private final HealthLayer shieldLayer = SimpleHealthLayer.shield(
             this::getShieldHealth,
             () -> DEFAULT_SHIELD_HEALTH,

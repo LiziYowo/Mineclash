@@ -30,6 +30,7 @@ public final class HealthBarLayout {
     private static final int BADGE_BG_COLOR = 0xFF66AAFF;
     private static final float GRADIENT_SATURATION = 0.8F;
     private static final float GRADIENT_VALUE = 0.9F;
+    private static final float FULL_EPSILON = 1.0E-3F;
 
     private final float anchorY;
     private final float scale;
@@ -128,10 +129,16 @@ public final class HealthBarLayout {
         List<LayerBar> layerBars = new ArrayList<>();
         float overflowDisplayRatio = 0.0F;
         float overflowTrailRatio = 0.0F;
+        boolean hasIncompleteLayer = false;
         float stackTop = hpTop;
         for (HealthBarAnimation.LayerSnapshot layer : animation.layers()) {
             if (layer.type() == HealthLayerType.OVERFLOW) {
                 if (layer.hudVisible()) {
+                    if (layer.visible() || layer.trail() > FULL_EPSILON) {
+                        if (layer.ratio() < 1.0F - FULL_EPSILON || layer.trail() < 1.0F - FULL_EPSILON) {
+                            hasIncompleteLayer = true;
+                        }
+                    }
                     // 溢出段仍按“溢出层满值相对本体生命上限”的容量比例换算成外侧长度。
                     float capacityRatio = maxHealth > 0.0F ? layer.maxAmount() / maxHealth : 0.0F;
                     overflowDisplayRatio += layer.ratio() * capacityRatio;
@@ -141,6 +148,9 @@ public final class HealthBarLayout {
             }
             if (!layer.visible()) {
                 continue;
+            }
+            if (layer.ratio() < 1.0F - FULL_EPSILON || layer.trail() < 1.0F - FULL_EPSILON) {
+                hasIncompleteLayer = true;
             }
             stackTop = stackTop - shieldStyle.gap() - shieldStyle.height();
             layerBars.add(new LayerBar(
@@ -165,13 +175,11 @@ public final class HealthBarLayout {
                 ? Math.max(fullBarWidth * overflowTrackRatio, hpHeight)
                 : 0.0F;
         overflowFillWidth = Math.min(overflowFillWidth, overflowTrackWidth);
-        boolean hasOverflow = overflowTrackWidth > 0.0F;
-
+        boolean baseHealthIncomplete = healthRatio < 1.0F - FULL_EPSILON
+                || animation.healthTrail() < 1.0F - FULL_EPSILON;
         boolean barsWanted = CRConfig.ENABLE_HEALTH_BAR.get()
-                && (healthRatio < 1.0F
-                || animation.healthTrail() < 1.0F
-                || hasExtraBars
-                || hasOverflow
+                && (baseHealthIncomplete
+                || hasIncompleteLayer
                 || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get()
                 || barStyle.showWhenFull());
         float barAlpha = HealthBarFade.updateBar(entity, barsWanted);
