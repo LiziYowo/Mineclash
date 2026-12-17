@@ -73,7 +73,7 @@ public abstract class LivingEntityRendererMixin {
     )
     private void mineclash$rageRenderScale(LivingEntity entity, float entityYaw, float partialTicks,
                                            PoseStack poseStack, MultiBufferSource buffer, int packedLight, CallbackInfo ci) {
-        float s = RageScale.forEntity(entity, partialTicks);
+        float s = RageScale.forEntity(entity);
         if (s != 1.0F) {
             poseStack.scale(s, s, s);
         }

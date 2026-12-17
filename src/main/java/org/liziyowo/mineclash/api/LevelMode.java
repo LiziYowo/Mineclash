@@ -3,7 +3,7 @@ package org.liziyowo.mineclash.api;
 /**
  * 谁负责计算伤害和血量？每个生物只选一种。
  * NATIVE 与 CARD 使用相同的等级倍率。CARD 额外记录出牌玩家。
- * EXTERNAL 表示联动方已经写好了实际属性，本模组只显示等级与外观。
+ * EXTERNAL、EVOLVED 和 HERO 的属性由联动方计算，本模组只记录模式和等级。
  */
 public enum LevelMode {
     NATIVE(0), CARD(1), EXTERNAL(2), EVOLVED(3), HERO(4);

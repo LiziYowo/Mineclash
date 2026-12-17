@@ -12,7 +12,6 @@ public final class HealthBarBadgeMetrics {
     }
 
     public static float badgeWidth(int level, HealthBarBadgeStyle badge) {
-        if (HealthBarStyleManager.arena(badge)) return badge.minWidth();
         return Math.max(badge.minWidth(), textWidth(level) + badge.paddingX() * 2.0F);
     }
 }

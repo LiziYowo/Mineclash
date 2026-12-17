@@ -1,8 +1,6 @@
 package org.liziyowo.mineclash.client.healthbar;
 
 import org.liziyowo.mineclash.client.healthbar.layer.BadgeTrimLayer;
-import org.liziyowo.mineclash.client.healthbar.arena.ArenaBarLayer;
-import org.liziyowo.mineclash.client.healthbar.arena.ArenaBadgeLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BadgeBoostLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BadgeTopLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BarFillLayer;
@@ -36,28 +34,29 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * 追加自定义图层。</p>
  */
 public final class HealthBarLayerRegistry {
-    // 内置图集与资源包分开绘制。二者都使用同一份生命层和动画数据。
     private static final List<HealthBarLayer> BAR_LAYERS = new CopyOnWriteArrayList<>(List.of(
-            new ArenaBarLayer(),
-            textured(false, new BarTrackLayer(), new BarFillLayer(), new OverflowFillLayer(),
-                    new ExtraBarTrackLayer(), new ExtraBarFillLayer(), new HealthDamageTrailLayer(),
-                    new OverflowDamageTrailLayer(), new ExtraBarDamageTrailLayer(), new SegmentDividerLayer(),
-                    new OverflowDividerLayer(), new HealthHitFlashLayer(), new OverflowHitFlashLayer(),
-                    new ExtraBarHitFlashLayer())
+            new BarTrackLayer(),
+            new BarFillLayer(),
+            new OverflowFillLayer(),
+            new ExtraBarTrackLayer(),
+            new ExtraBarFillLayer(),
+            new HealthDamageTrailLayer(),
+            new OverflowDamageTrailLayer(),
+            new ExtraBarDamageTrailLayer(),
+            new SegmentDividerLayer(),
+            new OverflowDividerLayer(),
+            new HealthHitFlashLayer(),
+            new OverflowHitFlashLayer(),
+            new ExtraBarHitFlashLayer()
     ));
     private static final List<HealthBarLayer> BADGE_LAYERS = new CopyOnWriteArrayList<>(List.of(
-            new ArenaBadgeLayer(),
-            textured(true, new BadgeBoostLayer(), new LevelBadgeLayer(), new BadgeTrimLayer(), new BadgeTopLayer()),
-            new LevelTextLayer(), new HealthNumberLayer()
+            new BadgeBoostLayer(),
+            new LevelBadgeLayer(),
+            new BadgeTrimLayer(),
+            new BadgeTopLayer(),
+            new LevelTextLayer(),
+            new HealthNumberLayer()
     ));
-
-    private static HealthBarLayer textured(boolean badge, HealthBarLayer... layers) {
-        return context -> {
-            if (badge ? context.layout().arenaBadge() : context.layout().arenaBar()) return;
-            for (HealthBarLayer layer : layers) layer.render(context);
-        };
-    }
-
     private static final List<HealthBarLayer> BAR_LAYER_VIEW = Collections.unmodifiableList(BAR_LAYERS);
     private static final List<HealthBarLayer> BADGE_LAYER_VIEW = Collections.unmodifiableList(BADGE_LAYERS);
 

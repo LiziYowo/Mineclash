@@ -51,7 +51,7 @@ public abstract class GeoEntityRendererMixin {
     private void mineclash$rageRenderScale(Entity entity, float entityYaw, float partialTick, PoseStack poseStack,
                                            MultiBufferSource bufferSource, int packedLight, CallbackInfo ci) {
         if (entity instanceof LivingEntity living) {
-            float s = RageScale.forEntity(living, partialTick);
+            float s = RageScale.forEntity(living);
             if (s != 1.0F) {
                 poseStack.scale(s, s, s);
             }

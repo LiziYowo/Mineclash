@@ -1,8 +1,5 @@
 package org.liziyowo.mineclash.client.healthbar;
 
-import java.util.Collections;
-import java.util.IdentityHashMap;
-import java.util.Set;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
@@ -28,11 +25,6 @@ public final class HealthBarStyleManager {
     private static volatile Map<ResourceLocation, HealthBarStyle> barStylesById = Map.of();
     private static volatile Map<ResourceLocation, ShieldBarStyle> shieldStylesById = Map.of();
     private static volatile Map<ResourceLocation, HealthBarBadgeStyle> badgeStylesById = Map.of();
-
-    // 只有 JSON 主动声明 arena 的样式才走内置图集。第三方贴图仍然走原来的九宫格。
-    private static volatile Set<Object> arenaStyles = Set.of();
-
-    public static boolean arena(Object style) { return arenaStyles.contains(style); }
 
     private HealthBarStyleManager() {
     }
@@ -62,7 +54,6 @@ public final class HealthBarStyleManager {
     }
 
     public static void replace(Map<ResourceLocation, JsonElement> data) {
-        Set<Object> arena = Collections.newSetFromMap(new IdentityHashMap<>());
         List<HealthBarStyle> bars = new ArrayList<>();
         List<ShieldBarStyle> shields = new ArrayList<>();
         List<HealthBarBadgeStyle> badges = new ArrayList<>();
@@ -80,19 +71,16 @@ public final class HealthBarStyleManager {
                 switch (type.toLowerCase(Locale.ROOT)) {
                     case "bar" -> {
                         HealthBarStyle style = parseBarStyle(json);
-                        if (GsonHelper.getAsBoolean(json, "arena", false)) arena.add(style);
                         bars.add(style);
                         barsById.put(entry.getKey(), style);
                     }
                     case "shield" -> {
                         ShieldBarStyle style = parseShieldStyle(json);
-                        if (GsonHelper.getAsBoolean(json, "arena", false)) arena.add(style);
                         shields.add(style);
                         shieldsById.put(entry.getKey(), style);
                     }
                     case "badge" -> {
                         HealthBarBadgeStyle style = parseBadgeStyle(json);
-                        if (GsonHelper.getAsBoolean(json, "arena", false)) arena.add(style);
                         badges.add(style);
                         badgesById.put(entry.getKey(), style);
                     }
@@ -113,7 +101,6 @@ public final class HealthBarStyleManager {
         shields.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
         badges.sort((a, b) -> Integer.compare(b.priority(), a.priority()));
 
-        arenaStyles = Collections.unmodifiableSet(arena);
         barStyles = bars.isEmpty() ? List.of(HealthBarStyle.DEFAULT) : List.copyOf(bars);
         shieldStyles = shields.isEmpty() ? List.of(ShieldBarStyle.DEFAULT) : List.copyOf(shields);
         badgeStyles = badges.isEmpty() ? List.of(HealthBarBadgeStyle.DEFAULT) : List.copyOf(badges);

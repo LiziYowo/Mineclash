@@ -13,7 +13,7 @@ import org.liziyowo.mineclash.client.healthbar.McFontGlyphs;
 public final class LevelTextLayer implements HealthBarLayer {
     @Override
     public void render(HealthBarContext context) {
-        if (context.layout().arenaBadge() || !CRConfig.ENABLE_LEVEL_BADGE.get()) {
+        if (!CRConfig.ENABLE_LEVEL_BADGE.get()) {
             return;
         }
         HealthBarLayout layout = context.layout();
@@ -25,7 +25,7 @@ public final class LevelTextLayer implements HealthBarLayer {
         McFontGlyphs.draw(
                 context.buffer(),
                 context.matrix(),
-                box.label(),
+                Integer.toString(layout.level()),
                 box.textX(),
                 box.textY(),
                 badge.textColor(),

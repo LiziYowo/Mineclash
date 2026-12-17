@@ -1,11 +1,10 @@
 {
-  "arena": true,
   "type": "bar",
   "priority": -1,
   "tower": false,
   "minMaxHealth": 150,
-  "width": 38,
-  "barHeight": 10,
+  "width": 64,
+  "barHeight": 6,
   "fillInset": 1,
   "barSlice": {
     "textureWidth": 16,

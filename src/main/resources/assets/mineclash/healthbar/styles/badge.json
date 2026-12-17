@@ -1,5 +1,4 @@
 {
-  "arena": true,
   "type": "badge",
   "priority": 0,
   "tower": false,
@@ -15,10 +14,10 @@
     "top": 4,
     "bottom": 4
   },
-  "paddingX": 2,
-  "paddingY": 6.0,
+  "paddingX": 3,
+  "paddingY": 3,
   "gap": 0,
-  "minWidth": 18.5,
+  "minWidth": 0,
   "colorMode": "team",
   "color": "#FFFFFF",
   "textColor": "#FFFFFF",

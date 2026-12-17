@@ -33,7 +33,7 @@ ClashSpell 为可选联动，安装时只保留一份 MineClash。
 ./gradlew runClient  # 启动开发客户端
 ```
 
-[开发说明、联动方式与测试步骤](docs/INTEGRATION.zh-CN.md) · [血条绘制](src/main/java/org/liziyowo/mineclash/client/healthbar/arena) · [数值和动画回归](src/test/java/org/liziyowo/mineclash/RegressionChecks.java)
+[开发说明、联动方式与测试步骤](docs/INTEGRATION.zh-CN.md) · [数值和伤害回归](src/test/java/org/liziyowo/mineclash/RegressionChecks.java)
 
 ## 作者
 

@@ -4,124 +4,408 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.ChatFormatting;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.scores.PlayerTeam;
 import org.joml.Quaternionf;
 import org.liziyowo.mineclash.CRConfig;
 import org.liziyowo.mineclash.CRLeveled;
-import org.liziyowo.mineclash.api.LevelMode;
-import org.liziyowo.mineclash.client.healthbar.layer.BadgeGeometry;
 import org.liziyowo.mineclash.client.renderer.RageScale;
+import org.liziyowo.mineclash.entity.health.HealthLayer;
 import org.liziyowo.mineclash.entity.health.HealthLayerType;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
-import org.liziyowo.mineclash.entity.mob.ClashMob;
-import org.liziyowo.mineclash.entity.mob.Guard;
-import org.liziyowo.mineclash.entity.mob.SkeletonGeneral;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** 每帧按单位计算一次。徽章、轨道和数字共用一个锚点与动画采样。 */
-public record HealthBarLayout(
-        float anchorY, float scale, float barLeft, float barWidth, float hpTop, float componentHeight,
-        BarMotion.Frame motion, List<LayerBar> layerBars, float overflowTrackWidth, float overflowFillWidth,
-        float barAlpha, float reveal, boolean showBars, int level, int hpColor, int badgeColor,
-        boolean boosted, boolean arenaBar, boolean arenaBadge, BadgeGeometry.Box badge) {
+/**
+ * 血条、附加生命层条与等级牌共用的布局结果。
+ */
+public final class HealthBarLayout {
+    /** 主血条与溢出血条之间的黑色分隔线宽（界面像素）。 */
+    public static final float OVERFLOW_DIVIDER_WIDTH = 1.0F;
 
-    public static final float OVERFLOW_DIVIDER_WIDTH = 1;
-    public record LayerBar(HealthLayerType type, float top, float ratio, float trail, int color, float hitFlash) {}
+    private static final double ANCHOR_OFFSET = 0.4D;
+    private static final float BASE_SCALE = 0.025F;
 
-    public static HealthBarLayout create(LivingEntity entity, HealthBarStyle bar, ShieldBarStyle armor,
-                                         HealthBarBadgeStyle emblem) {
-        return create(entity, bar, armor, emblem, 0);
+    private static final int SHIELD_COLOR = 0xFFCCCCCC;
+    private static final int BADGE_BG_COLOR = 0xFF66AAFF;
+    private static final float GRADIENT_SATURATION = 0.8F;
+    private static final float GRADIENT_VALUE = 0.9F;
+    private static final float FULL_EPSILON = 1.0E-3F;
+
+    private final float anchorY;
+    private final float scale;
+    private final float barLeft;
+    private final float barWidth;
+    private final float hpTop;
+    private final float componentHeight;
+    private final float healthRatio;
+    private final float healthTrail;
+    private final List<LayerBar> layerBars;
+    private final float overflowTrackWidth;
+    private final float overflowFillWidth;
+    private final int overflowColor;
+    private final int overflowTrailColor;
+    private final float barAlpha;
+    private final float reveal;
+    private final boolean showBars;
+    private final float hitFlash;
+    private final int level;
+    private final int hpColor;
+    private final int badgeColor;
+    private final boolean boosted;
+
+    private HealthBarLayout(
+            float anchorY,
+            float scale,
+            float barLeft,
+            float barWidth,
+            float hpTop,
+            float componentHeight,
+            float healthRatio,
+            float healthTrail,
+            List<LayerBar> layerBars,
+            float overflowTrackWidth,
+            float overflowFillWidth,
+            int overflowColor,
+            int overflowTrailColor,
+            float barAlpha,
+            float reveal,
+            boolean showBars,
+            float hitFlash,
+            int level,
+            int hpColor,
+            int badgeColor,
+            boolean boosted
+    ) {
+        this.anchorY = anchorY;
+        this.scale = scale;
+        this.barLeft = barLeft;
+        this.barWidth = barWidth;
+        this.hpTop = hpTop;
+        this.componentHeight = componentHeight;
+        this.healthRatio = healthRatio;
+        this.healthTrail = healthTrail;
+        this.layerBars = List.copyOf(layerBars);
+        this.overflowTrackWidth = overflowTrackWidth;
+        this.overflowFillWidth = overflowFillWidth;
+        this.overflowColor = overflowColor;
+        this.overflowTrailColor = overflowTrailColor;
+        this.barAlpha = barAlpha;
+        this.reveal = reveal;
+        this.showBars = showBars;
+        this.hitFlash = hitFlash;
+        this.level = level;
+        this.hpColor = hpColor;
+        this.badgeColor = badgeColor;
+        this.boosted = boosted;
     }
 
-    public static HealthBarLayout create(LivingEntity entity, HealthBarStyle bar, ShieldBarStyle armor,
-                                         HealthBarBadgeStyle emblem, float partialTick) {
-        var layers = HealthLayers.layers(entity);
-        float max = Math.max(.01f, entity.getMaxHealth());
-        float base = entity.getHealth();
-        // 女巫和皮卡的 getHealth 已经包含额外生命，先扣除，避免在两段中重复显示。
-        for (var layer : layers) if (layer.type() == HealthLayerType.OVERFLOW) base -= layer.amount();
-        var frame = HealthBarAnimation.sample(entity, base / max, layers, partialTick);
-
-        float hpTop = -(bar.showAsShield() ? armor.height() : bar.barHeight());
-        float top = hpTop, extra = 0, trail = 0;
-        List<LayerBar> shields = new ArrayList<>();
-        for (int i = 0; i < layers.size(); i++) {
-            var layer = frame.layers().get(i);
-            if (!layer.visible()) continue;
+    public static HealthBarLayout create(LivingEntity entity, HealthBarStyle barStyle, ShieldBarStyle shieldStyle,
+                                         HealthBarBadgeStyle badgeStyle) {
+        float maxHealth = entity.getMaxHealth();
+        List<HealthLayer> layers = HealthLayers.layers(entity);
+        // OVERFLOW 层已经计入实体的 getHealth()；主血条只显示本体生命，溢出的部分单独画在血条右侧。
+        float overflowAmount = 0.0F;
+        for (HealthLayer layer : layers) {
             if (layer.type() == HealthLayerType.OVERFLOW) {
-                // 层内按独立上限归一化，右侧长度再换回主血条的比例。
-                float capacity = Math.max(0, layers.get(i).maxAmount()) / max;
-                extra += layer.ratio() * capacity;
-                trail += layer.trail() * capacity;
-            } else {
-                top -= armor.gap() + armor.height();
-                shields.add(new LayerBar(layer.type(), top, layer.ratio(), layer.trail(), 0xFF86FAFF, layer.hit()));
+                overflowAmount += layer.amount();
             }
         }
-        boolean arena = HealthBarStyleManager.arena(bar)
-                && (shields.isEmpty() && !bar.showAsShield() || HealthBarStyleManager.arena(armor));
+        float actualHealthRatio = Mth.clamp((entity.getHealth() - overflowAmount) / maxHealth, 0.0F, 1.0F);
+        HealthBarAnimation.Snapshot animation = HealthBarAnimation.update(
+                entity, actualHealthRatio, layers);
+        float healthRatio = animation.healthRatio();
 
-        boolean wanted = CRConfig.ENABLE_HEALTH_BAR.get() && (frame.incomplete() || frame.pulse() > 0
-                || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get() || bar.showWhenFull());
-        float alpha = HealthBarFade.updateBar(entity, wanted);
-        float reveal = alpha * HealthBarFade.presenceAlpha(entity);
-        int level = CRLeveled.of(entity);
-        boolean hasBadge = showBadge(level);
-        // 折起时等级牌回到中心。完全展开时让等级牌和主血条整体居中，溢出向右延长。
-        float badgeWidth = hasBadge ? HealthBarBadgeMetrics.badgeWidth(level, emblem) : 0;
-        float gap = hasBadge ? emblem.gap() : 0;
-        float left = Mth.lerp(reveal, badgeWidth * .5f + gap, (badgeWidth + gap - bar.width()) * .5f);
-        var badge = BadgeGeometry.measure(emblem, level, left, -top * reveal);
-        float fillWidth = extra > 0 ? Math.max(bar.width() * extra, -hpTop) * reveal : 0;
-        float trailWidth = trail > 0 ? Math.max(bar.width() * trail, -hpTop) * reveal : 0;
+        Integer teamColor = CRConfig.USE_TEAM_COLOR_FOR_BAR.get() ? getTeamColor(entity) : null;
+        int extraLayerColor = teamColor != null ? teamColor : SHIELD_COLOR;
+        int hpColor = teamColor != null ? teamColor : healthGradientColor(actualHealthRatio);
+        int overflowColor = brightenColor(hpColor, 0.32F);
+        int overflowTrailColor = withAlpha(brightenColor(overflowColor, 0.45F), 0xC8);
 
-        int color = sideColor(entity);
-        int tint = emblem.colorMode() == HealthBarBadgeStyle.BadgeColorMode.FIXED ? emblem.color() : color;
-        float rage = RageScale.forEntity(entity, partialTick);
-        // 羽冠、角和旗尖超出碰撞箱。只抬高标牌，不改变模型或受击范围。
-        float clearance = entity instanceof Guard || entity instanceof SkeletonGeneral ? .96f
-                : entity instanceof ClashMob || CRLeveled.mode(entity) != LevelMode.NATIVE ? .68f : .46f;
-        return new HealthBarLayout((entity.getBbHeight() + clearance) * rage, .025f * rage,
-                left, bar.width() * reveal, hpTop, -top, frame, List.copyOf(shields),
-                Math.max(fillWidth, trailWidth), fillWidth, alpha, reveal, wanted || alpha > 0,
-                level, color, tint, HealthBarStyleSelector.isBoosted(entity), arena,
-                HealthBarStyleManager.arena(emblem), badge);
-    }
+        float fullBarWidth = barStyle.width();
+        float hpHeight = barStyle.showAsShield() ? shieldStyle.height() : barStyle.barHeight();
+        float hpTop = -hpHeight;
 
-    private static int sideColor(LivingEntity entity) {
-        PlayerTeam team = entity.getTeam();
-        if (team != null && CRConfig.USE_TEAM_COLOR_FOR_BAR.get()) {
-            ChatFormatting color = team.getColor();
-            if (color == ChatFormatting.RED || color == ChatFormatting.DARK_RED) return 0xFFFF435E;
-            if (color == ChatFormatting.BLUE || color == ChatFormatting.DARK_BLUE) return 0xFF29BDFF;
-            if (color != null && color.getColor() != null) return color.getColor() | 0xFF000000;
+        List<LayerBar> layerBars = new ArrayList<>();
+        float overflowDisplayRatio = 0.0F;
+        float overflowTrailRatio = 0.0F;
+        boolean hasIncompleteLayer = false;
+        float stackTop = hpTop;
+        for (HealthBarAnimation.LayerSnapshot layer : animation.layers()) {
+            if (layer.type() == HealthLayerType.OVERFLOW) {
+                if (layer.hudVisible()) {
+                    if (layer.visible() || layer.trail() > FULL_EPSILON) {
+                        if (layer.ratio() < 1.0F - FULL_EPSILON || layer.trail() < 1.0F - FULL_EPSILON) {
+                            hasIncompleteLayer = true;
+                        }
+                    }
+                    // 溢出段仍按“溢出层满值相对本体生命上限”的容量比例换算成外侧长度。
+                    float capacityRatio = maxHealth > 0.0F ? layer.maxAmount() / maxHealth : 0.0F;
+                    overflowDisplayRatio += layer.ratio() * capacityRatio;
+                    overflowTrailRatio += layer.trail() * capacityRatio;
+                }
+                continue;
+            }
+            if (!layer.visible()) {
+                continue;
+            }
+            if (layer.ratio() < 1.0F - FULL_EPSILON || layer.trail() < 1.0F - FULL_EPSILON) {
+                hasIncompleteLayer = true;
+            }
+            stackTop = stackTop - shieldStyle.gap() - shieldStyle.height();
+            layerBars.add(new LayerBar(
+                    layer.type(),
+                    stackTop,
+                    layer.ratio(),
+                    layer.trail(),
+                    extraLayerColor,
+                    layer.hitFlash()
+            ));
         }
-        return entity instanceof Enemy && !(entity instanceof ClashMob)
-                && CRLeveled.mode(entity) == LevelMode.NATIVE ? 0xFFFF435E : 0xFF29BDFF;
+        boolean hasExtraBars = !layerBars.isEmpty();
+        float componentTop = hasExtraBars ? layerBars.get(layerBars.size() - 1).top() : hpTop;
+        float componentHeight = -componentTop;
+
+        // 溢出条外接在主血条右侧，宽度随溢出量伸缩；使用至少一个血条高度保证小数值也可见。
+        float overflowFillWidth = overflowDisplayRatio > 0.0F
+                ? Math.max(fullBarWidth * overflowDisplayRatio, hpHeight)
+                : 0.0F;
+        float overflowTrackRatio = Math.max(overflowTrailRatio, overflowDisplayRatio);
+        float overflowTrackWidth = overflowTrackRatio > 0.0F
+                ? Math.max(fullBarWidth * overflowTrackRatio, hpHeight)
+                : 0.0F;
+        overflowFillWidth = Math.min(overflowFillWidth, overflowTrackWidth);
+        boolean baseHealthIncomplete = healthRatio < 1.0F - FULL_EPSILON
+                || animation.healthTrail() < 1.0F - FULL_EPSILON;
+        boolean barsWanted = CRConfig.ENABLE_HEALTH_BAR.get()
+                && (baseHealthIncomplete
+                || hasIncompleteLayer
+                || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get()
+                || barStyle.showWhenFull());
+        float barAlpha = HealthBarFade.updateBar(entity, barsWanted);
+        boolean showBars = barsWanted || barAlpha > 0.0F;
+
+        int level = CRLeveled.of(entity);
+        float reveal = barAlpha * HealthBarFade.presenceAlpha(entity);
+        float badgeWidth = HealthBarBadgeMetrics.badgeWidth(level, badgeStyle);
+        float centeredBarLeft = badgeWidth / 2.0F + badgeStyle.gap();
+        float finalBarLeft = -fullBarWidth / 2.0F;
+        float barLeft = Mth.lerp(reveal, centeredBarLeft, finalBarLeft);
+        float barWidth = fullBarWidth * reveal;
+        overflowTrackWidth *= reveal;
+        overflowFillWidth *= reveal;
+
+        float rageScale = RageScale.forEntity(entity);
+        float anchorY = (float) ((entity.getBbHeight() + ANCHOR_OFFSET) * rageScale);
+        float scale = BASE_SCALE * rageScale;
+
+        int badgeColor = badgeStyle.colorMode() == HealthBarBadgeStyle.BadgeColorMode.FIXED
+                ? badgeStyle.color()
+                : (teamColor != null ? teamColor : BADGE_BG_COLOR);
+        boolean boosted = HealthBarStyleSelector.isBoosted(entity);
+
+        return new HealthBarLayout(
+                anchorY,
+                scale,
+                barLeft,
+                barWidth,
+                hpTop,
+                componentHeight,
+                healthRatio,
+                animation.healthTrail(),
+                layerBars,
+                overflowTrackWidth,
+                overflowFillWidth,
+                overflowColor,
+                overflowTrailColor,
+                barAlpha,
+                reveal,
+                showBars,
+                animation.healthHitFlash(),
+                level,
+                hpColor,
+                badgeColor,
+                boosted
+        );
     }
 
-    public void applyWorldTransform(PoseStack stack, double x, double y, double z, Quaternionf camera) {
-        stack.translate(x, y + anchorY, z);
-        stack.mulPose(camera);
-        stack.scale(scale, -scale, scale);
+    /** 把已平移到实体的 PoseStack 放到血条/等级牌的屏幕对齐空间中。 */
+    public void applyWorldTransform(PoseStack poseStack, double x, double y, double z, Quaternionf cameraOrientation) {
+        poseStack.translate(x, y + anchorY, z);
+        poseStack.mulPose(cameraOrientation);
+        poseStack.scale(scale, -scale, scale);
     }
 
-    private static boolean showBadge(int level) {
-        return CRConfig.ENABLE_LEVEL_BADGE.get() && (level > 1 || CRConfig.ALWAYS_RENDER_LEVEL.get());
+    public float barLeft() {
+        return barLeft;
     }
 
-    public boolean showBadge() { return showBadge(level); }
-    public float healthRatio() { return motion.health(); }
-    public float healthTrail() { return motion.trail(); }
-    public float hitFlash() { return motion.hit(); }
-    public boolean hasOverflowExtension() { return overflowTrackWidth > 0; }
-    public int overflowColor() { return 0xFFBFA0FF; }
-    public int overflowTrailColor() { return 0xFFD7CBFF; }
+    public float barWidth() {
+        return barWidth;
+    }
 
+    public float hpTop() {
+        return hpTop;
+    }
+
+    public float componentHeight() {
+        return componentHeight;
+    }
+
+    public float healthRatio() {
+        return healthRatio;
+    }
+
+    public float healthTrail() {
+        return healthTrail;
+    }
+
+    /** 所有当前可见、堆叠在主血条上方的附加生命层条（如护盾），按从下到上的顺序。 */
+    public List<LayerBar> layerBars() {
+        return layerBars;
+    }
+
+    /** 当前血条是否带溢出段；带溢出段时主血条填充区的右边界是 1px 分隔线。 */
+    public boolean hasOverflowExtension() {
+        return overflowTrackWidth > 0.0F;
+    }
+
+    /** 主血条填充区可用宽度；无溢出时两侧各留 inset，有溢出时右侧改为半条分隔线。 */
     public float mainFillWidth(float inset) {
-        return Math.max(0, barWidth - inset - (hasOverflowExtension() ? OVERFLOW_DIVIDER_WIDTH * .5f : inset));
+        float rightInset = hasOverflowExtension() ? OVERFLOW_DIVIDER_WIDTH * 0.5F : inset;
+        return barWidth - inset - rightInset;
+    }
+
+    /** 主血条右侧溢出条的外框宽度；0 表示当前没有溢出条。 */
+    public float overflowTrackWidth() {
+        return overflowTrackWidth;
+    }
+
+    /** 主血条右侧溢出条的当前填充外框宽度；宽度已包含描边。 */
+    public float overflowFillWidth() {
+        return overflowFillWidth;
+    }
+
+    public int overflowColor() {
+        return overflowColor;
+    }
+
+    public int overflowTrailColor() {
+        return overflowTrailColor;
+    }
+
+    public float barAlpha() {
+        return barAlpha;
+    }
+
+    /** 血条展开进度：0 为收起在等级牌旁，1 为完全展开。 */
+    public float reveal() {
+        return reveal;
+    }
+
+    public boolean showBars() {
+        return showBars;
+    }
+
+    public float hitFlash() {
+        return hitFlash;
+    }
+
+    public int level() {
+        return level;
+    }
+
+    public int hpColor() {
+        return hpColor;
+    }
+
+    public int badgeColor() {
+        return badgeColor;
+    }
+
+    public boolean boosted() {
+        return boosted;
+    }
+
+    /**
+     * 附加生命层的渲染数据。
+     */
+    public record LayerBar(
+            HealthLayerType type,
+            float top,
+            float ratio,
+            float trail,
+            int color,
+            float hitFlash
+    ) {
+    }
+
+    private static Integer getTeamColor(LivingEntity livingEntity) {
+        PlayerTeam team = livingEntity.getTeam();
+        if (team == null) {
+            return null;
+        }
+        ChatFormatting formatting = team.getColor();
+        Integer color = formatting != null ? formatting.getColor() : null;
+        return color != null ? color | 0xFF000000 : null;
+    }
+
+    private static int healthGradientColor(float ratio) {
+        float hue = 120.0F * Mth.clamp(ratio, 0.0F, 1.0F);
+        return hsvToRgb(hue, GRADIENT_SATURATION, GRADIENT_VALUE);
+    }
+
+    private static int brightenColor(int color, float amount) {
+        float clamped = Mth.clamp(amount, 0.0F, 1.0F);
+        int alpha = color & 0xFF000000;
+        int red = (color >> 16) & 0xFF;
+        int green = (color >> 8) & 0xFF;
+        int blue = color & 0xFF;
+        red = Math.round(red + (255 - red) * clamped);
+        green = Math.round(green + (255 - green) * clamped);
+        blue = Math.round(blue + (255 - blue) * clamped);
+        return alpha | (red << 16) | (green << 8) | blue;
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return (alpha << 24) | (color & 0x00FFFFFF);
+    }
+
+    private static int hsvToRgb(float hue, float sat, float val) {
+        float c = val * sat;
+        float x = c * (1.0F - Math.abs((hue / 60.0F) % 2.0F - 1.0F));
+        float m = val - c;
+        float r;
+        float g;
+        float b;
+        if (hue < 60.0F) {
+            r = c;
+            g = x;
+            b = 0.0F;
+        } else if (hue < 120.0F) {
+            r = x;
+            g = c;
+            b = 0.0F;
+        } else if (hue < 180.0F) {
+            r = 0.0F;
+            g = c;
+            b = x;
+        } else if (hue < 240.0F) {
+            r = 0.0F;
+            g = x;
+            b = c;
+        } else if (hue < 300.0F) {
+            r = x;
+            g = 0.0F;
+            b = c;
+        } else {
+            r = c;
+            g = 0.0F;
+            b = x;
+        }
+        return 0xFF000000
+                | (int) ((r + m) * 255.0F + 0.5F) << 16
+                | (int) ((g + m) * 255.0F + 0.5F) << 8
+                | (int) ((b + m) * 255.0F + 0.5F);
     }
 }

@@ -6,7 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.util.Mth;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
@@ -28,8 +28,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 在 AFTER_LEVEL 采样一次可见单位，先画所有血槽，再画徽章和数字。
- * 内建图集合并同类绘制，逐层提交使附属图层和旧资源包仍按注册顺序叠放。
+ * 生物头顶 HUD 渲染入口。
+ *
+ * <p>血条和护盾条在 {@code AFTER_LEVEL} 阶段绘制，晚于水、云和天气；等级牌与生命数字也在
+ * 该阶段通过自定义 MC 字形着色器绘制，不再依赖实体渲染阶段和原版文字 shader。
+ * 由于资源使用独立贴图，不能再依赖同一 RenderType 的顶点顺序：这里先收集可见实体上下文，
+ * 再按图层顺序逐层渲染，并在每层结束后强制 flush，从而保证叠放顺序确定。</p>
+ *
+ * <p>等级牌和数字使用原版 MC 字体；底图/装饰层/文字层同样按注册顺序分批绘制。</p>
  */
 public class HealthBarRenderer {
     private static final double RENDER_DISTANCE = 32.0D;
@@ -52,10 +58,13 @@ public class HealthBarRenderer {
 
         Quaternionf cameraOrientation = minecraft.getEntityRenderDispatcher().cameraOrientation();
         List<HealthBarContext> renderContexts = new ArrayList<>();
-        // 额外保留一圈供越界实体淡出，不逐帧遍历整个客户端世界。
-        AABB bounds = localPlayer.getBoundingBox().inflate(RENDER_DISTANCE + 4);
-        for (LivingEntity livingEntity : level.getEntitiesOfClass(LivingEntity.class, bounds)) {
-            if (livingEntity == localPlayer || livingEntity.isInvisibleTo(localPlayer)) continue;
+        for (Entity entity : level.entitiesForRendering()) {
+            if (!(entity instanceof LivingEntity livingEntity)) {
+                continue;
+            }
+            if (livingEntity instanceof Player player && player.isLocalPlayer()) {
+                continue;
+            }
             if (livingEntity.getMaxHealth() <= 0.0F) {
                 continue;
             }
@@ -69,12 +78,11 @@ public class HealthBarRenderer {
             HealthBarStyle style = HealthBarStyleSelector.barStyle(livingEntity);
             ShieldBarStyle shieldStyle = HealthBarStyleSelector.shieldStyle(livingEntity);
             HealthBarBadgeStyle badgeStyle = HealthBarStyleSelector.badgeStyle(livingEntity);
-            HealthBarLayout layout = HealthBarLayout.create(livingEntity, style, shieldStyle, badgeStyle, partialTick);
-            if (!layout.showBars() && (!layout.showBadge() || livingEntity instanceof ArmorStand)) continue;
+            HealthBarLayout layout = HealthBarLayout.create(livingEntity, style, shieldStyle, badgeStyle);
 
-            double x = Mth.lerp(partialTick, livingEntity.xOld, livingEntity.getX()) - cameraPos.x;
-            double y = Mth.lerp(partialTick, livingEntity.yOld, livingEntity.getY()) - cameraPos.y;
-            double z = Mth.lerp(partialTick, livingEntity.zOld, livingEntity.getZ()) - cameraPos.z;
+            double x = Mth.lerp(partialTick, entity.xOld, entity.getX()) - cameraPos.x;
+            double y = Mth.lerp(partialTick, entity.yOld, entity.getY()) - cameraPos.y;
+            double z = Mth.lerp(partialTick, entity.zOld, entity.getZ()) - cameraPos.z;
             PoseStack poseStack = new PoseStack();
             layout.applyWorldTransform(poseStack, x, y, z, cameraOrientation);
             HealthBarContext context = new HealthBarContext(
@@ -82,10 +90,6 @@ public class HealthBarRenderer {
             renderContexts.add(context);
         }
 
-        if (renderContexts.isEmpty()) return;
-        // 近处的牌最后绘制，避免被远处的血条挡住。
-        if (renderContexts.size() > 1) renderContexts.sort(java.util.Comparator.comparingDouble(
-                (HealthBarContext entry) -> entry.entity().distanceToSqr(cameraPos)).reversed());
         List<HealthBarContext> barContexts = new ArrayList<>();
         List<HealthBarContext> badgeContexts = new ArrayList<>();
         for (HealthBarContext context : renderContexts) {
@@ -132,7 +136,7 @@ public class HealthBarRenderer {
         if (localPlayer.distanceToSqr(entity) > RENDER_DISTANCE * RENDER_DISTANCE) {
             return false;
         }
-        return true;
+        return !entity.isInvisibleTo(localPlayer);
     }
 
     private static HealthBarContext scaledContext(HealthBarContext context, float alpha) {

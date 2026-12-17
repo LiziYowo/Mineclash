@@ -1,8 +1,7 @@
 {
-  "arena": true,
   "type": "shield",
   "priority": 0,
-  "height": 6,
+  "height": 5,
   "gap": 0,
   "fillInset": 1,
   "slice": {

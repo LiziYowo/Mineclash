@@ -1,5 +1,4 @@
 {
-  "arena": true,
   "type": "badge",
   "priority": 0,
   "tower": false,
@@ -15,15 +14,15 @@
     "top": 4,
     "bottom": 4
   },
-  "paddingX": 2,
-  "paddingY": 10.0,
+  "paddingX": 3,
+  "paddingY": 4,
   "gap": 0,
-  "minWidth": 22,
+  "minWidth": 16,
   "colorMode": "team",
   "color": "#FFFFFF",
   "textColor": "#FFFFFF",
   "textShadow": true,
   "trimTexture": "mineclash:textures/gui/healthbar/badge_evolved_shield_trim.png",
   "topTexture": "mineclash:textures/gui/healthbar/badge_hero_crown.png",
-  "topHeight": 10
+  "topHeight": 6
 }

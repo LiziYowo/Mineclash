@@ -3,7 +3,7 @@ package org.liziyowo.mineclash.client.healthbar;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.Map;
-import com.google.common.collect.MapMaker;
+import java.util.WeakHashMap;
 
 /**
  * 血条与等级牌的淡入淡出状态。
@@ -13,7 +13,7 @@ import com.google.common.collect.MapMaker;
  * 通道分别计时，避免同一帧内多次读取导致其中一路不推进。</p>
  */
 public final class HealthBarFade {
-    private static final Map<LivingEntity, State> STATES = new MapMaker().weakKeys().makeMap();
+    private static final Map<LivingEntity, State> STATES = new WeakHashMap<>();
     private static final float FADE_IN_RATE = 14.0F;
     private static final float FADE_OUT_RATE = 9.0F;
     private static final float MAX_DELTA_SECONDS = 0.1F;
