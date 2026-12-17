@@ -9,20 +9,22 @@ import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
 /**
- * 护盾条底槽。
+ * 所有附加生命层（护盾、溢出生命等）的底槽。
  */
-public final class ShieldTrackLayer implements HealthBarLayer {
+public final class ExtraBarTrackLayer implements HealthBarLayer {
     @Override
     public void render(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
-        if (!layout.showBars() || !layout.hasShield()) {
+        if (!layout.showBars() || layout.layerBars().isEmpty()) {
             return;
         }
         ShieldBarStyle style = context.shieldStyle();
         VertexConsumer consumer = context.buffer().getBuffer(
                 MineClashRenderTypes.healthBar(style.trackTexture()));
-        HealthBarDraw.nineSlice(consumer, context.matrix(),
-                layout.barLeft(), layout.shieldTop(), layout.barWidth(), style.height(),
-                style.slice(), 0xFFFFFFFF);
+        for (HealthBarLayout.LayerBar bar : layout.layerBars()) {
+            HealthBarDraw.nineSlice(consumer, context.matrix(),
+                    layout.barLeft(), bar.top(), layout.barWidth(), style.height(),
+                    style.slice(), 0xFFFFFFFF);
+        }
     }
 }

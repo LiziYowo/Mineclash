@@ -19,14 +19,31 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRSoundEvents;
+import org.liziyowo.mineclash.entity.health.HealthLayer;
+import org.liziyowo.mineclash.entity.health.HealthLayerHost;
+import org.liziyowo.mineclash.entity.health.HealthLayers;
+import org.liziyowo.mineclash.entity.health.SimpleHealthLayer;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
 
-public class SkeletonGeneral extends AbstractClashSkeleton implements ShieldedMob{
+import java.util.List;
+
+public class SkeletonGeneral extends AbstractClashSkeleton implements HealthLayerHost{
 
     private static final AttributeModifier SHIELD_MODIFIER = new AttributeModifier(ResourceLocation.withDefaultNamespace("shield"), 0.5, AttributeModifier.Operation.ADD_VALUE);
 
     private static final EntityDataAccessor<Float> SHIELD_HEALTH = SynchedEntityData.defineId(SkeletonGeneral.class, EntityDataSerializers.FLOAT);
+
+    private final HealthLayer shieldLayer = SimpleHealthLayer.shield(
+            this::getShieldHealth,
+            this::setShieldHealth,
+            () -> this.evolved() && !this.isShieldBroken(),
+            this::evolved,
+            source -> this.evolved() && HealthLayers.defaultCanBlock(source),
+            this::onShieldBlock,
+            this::onShieldBreak
+    );
+    private final List<HealthLayer> healthLayers = List.of(shieldLayer);
 
     private static final String TAG_MINIONS_SPAWNED = "ArmySpawned";
 
@@ -131,34 +148,29 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements ShieldedMo
         return 5;
     }
 
-    @Override
     public float getShieldHealth() {
         return entityData.get(SHIELD_HEALTH);
     }
 
-    @Override
     public void setShieldHealth(float amount) {
         entityData.set(SHIELD_HEALTH, amount);
     }
 
-    @Override
     public void onShieldBlock(DamageSource source) {
         playSound(SoundEvents.SHIELD_BLOCK, 1.0F, 0.8F+random.nextFloat()*0.4F);
     }
 
-    @Override
     public void onShieldBreak(DamageSource source) {
         playSound(CRSoundEvents.GUARD_SHIELD_BREAK.get());
     }
 
-    @Override
-    public boolean canShieldBlock(DamageSource source) {
-        return this.evolved() && ShieldedMob.super.canShieldBlock(source);
+    public boolean isShieldBroken() {
+        return this.getShieldHealth() <= 0.0F;
     }
 
     @Override
-    public boolean damagePassOn(DamageSource source) {
-        return false;
+    public List<HealthLayer> healthLayers() {
+        return healthLayers;
     }
 
     @Override

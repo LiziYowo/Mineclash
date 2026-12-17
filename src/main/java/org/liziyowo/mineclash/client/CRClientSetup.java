@@ -10,6 +10,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import org.liziyowo.mineclash.MineClash;
+import org.liziyowo.mineclash.client.healthbar.BadgeBoostRenderer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyleReloadListener;
 import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.slf4j.Logger;
@@ -17,7 +18,7 @@ import org.slf4j.Logger;
 import java.io.IOException;
 
 /**
- * 客户端 MOD 总线初始化：注册体积雾特效着色器 {@code mineclash:volumetric_vfx}。
+ * 客户端 MOD 总线初始化：注册体积雾特效与等级牌金边剪影着色器。
  */
 @EventBusSubscriber(modid = MineClash.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
 public final class CRClientSetup {
@@ -36,6 +37,14 @@ public final class CRClientSetup {
                     VolumetricVfxRenderer::setShader);
         } catch (IOException exception) {
             LOGGER.error("Failed to register volumetric_vfx shader", exception);
+        }
+        try {
+            ResourceLocation location = ResourceLocation.fromNamespaceAndPath(MineClash.MODID, "badge_silhouette");
+            event.registerShader(
+                    new ShaderInstance(event.getResourceProvider(), location, DefaultVertexFormat.POSITION_TEX_COLOR),
+                    BadgeBoostRenderer::setShader);
+        } catch (IOException exception) {
+            LOGGER.error("Failed to register badge_silhouette shader", exception);
         }
     }
 

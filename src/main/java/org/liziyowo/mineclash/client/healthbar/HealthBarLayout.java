@@ -9,10 +9,15 @@ import org.joml.Quaternionf;
 import org.liziyowo.mineclash.CRConfig;
 import org.liziyowo.mineclash.CRLeveled;
 import org.liziyowo.mineclash.client.renderer.RageScale;
-import org.liziyowo.mineclash.entity.mob.ShieldedMob;
+import org.liziyowo.mineclash.entity.health.HealthLayer;
+import org.liziyowo.mineclash.entity.health.HealthLayerType;
+import org.liziyowo.mineclash.entity.health.HealthLayers;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * 血条、护盾条与等级牌共用的布局结果。
+ * 血条、附加生命层条与等级牌共用的布局结果。
  */
 public final class HealthBarLayout {
     private static final double ANCHOR_OFFSET = 0.4D;
@@ -27,113 +32,116 @@ public final class HealthBarLayout {
     private final float scale;
     private final float barWidth;
     private final float hpTop;
-    private final float shieldTop;
     private final float componentHeight;
     private final float healthRatio;
     private final float healthTrail;
-    private final float shieldRatio;
-    private final float shieldTrail;
-    private final boolean hasShield;
+    private final List<LayerBar> layerBars;
     private final boolean showBars;
     private final float hitFlash;
     private final int level;
     private final int hpColor;
-    private final int shieldColor;
     private final int badgeColor;
+    private final boolean boosted;
 
     private HealthBarLayout(
             float anchorY,
             float scale,
             float barWidth,
             float hpTop,
-            float shieldTop,
             float componentHeight,
             float healthRatio,
             float healthTrail,
-            float shieldRatio,
-            float shieldTrail,
-            boolean hasShield,
+            List<LayerBar> layerBars,
             boolean showBars,
             float hitFlash,
             int level,
             int hpColor,
-            int shieldColor,
-            int badgeColor
+            int badgeColor,
+            boolean boosted
     ) {
         this.anchorY = anchorY;
         this.scale = scale;
         this.barWidth = barWidth;
         this.hpTop = hpTop;
-        this.shieldTop = shieldTop;
         this.componentHeight = componentHeight;
         this.healthRatio = healthRatio;
         this.healthTrail = healthTrail;
-        this.shieldRatio = shieldRatio;
-        this.shieldTrail = shieldTrail;
-        this.hasShield = hasShield;
+        this.layerBars = List.copyOf(layerBars);
         this.showBars = showBars;
         this.hitFlash = hitFlash;
         this.level = level;
         this.hpColor = hpColor;
-        this.shieldColor = shieldColor;
         this.badgeColor = badgeColor;
+        this.boosted = boosted;
     }
 
     public static HealthBarLayout create(LivingEntity entity, HealthBarStyle barStyle, ShieldBarStyle shieldStyle,
                                          HealthBarBadgeStyle badgeStyle) {
         float maxHealth = entity.getMaxHealth();
         float actualHealthRatio = Mth.clamp(entity.getHealth() / maxHealth, 0.0F, 1.0F);
-        float actualShieldRatio = shieldRatioOf(entity, maxHealth);
-        boolean actualHasShield = actualShieldRatio > 0.0F;
+        List<HealthLayer> layers = HealthLayers.layers(entity);
         HealthBarAnimation.Snapshot animation = HealthBarAnimation.update(
-                entity, actualHealthRatio, actualShieldRatio, actualHasShield);
+                entity, actualHealthRatio, layers, maxHealth);
         float healthRatio = animation.healthRatio();
-        float shieldRatio = animation.shieldRatio();
-        boolean hasShield = animation.shieldVisible();
 
-        boolean showBars = CRConfig.ENABLE_HEALTH_BAR.get()
-                && (healthRatio < 1.0F
-                || animation.healthTrail() < 1.0F
-                || hasShield
-                || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get()
-                || barStyle.showWhenFull());
+        Integer teamColor = CRConfig.USE_TEAM_COLOR_FOR_BAR.get() ? getTeamColor(entity) : null;
+        int extraLayerColor = teamColor != null ? teamColor : SHIELD_COLOR;
 
         float barWidth = barStyle.width();
         float hpHeight = barStyle.showAsShield() ? shieldStyle.height() : barStyle.barHeight();
         float hpTop = -hpHeight;
-        float shieldTop = hasShield ? hpTop - shieldStyle.gap() - shieldStyle.height() : 0.0F;
-        float componentTop = hasShield ? shieldTop : hpTop;
+
+        List<LayerBar> layerBars = new ArrayList<>();
+        float stackTop = hpTop;
+        for (HealthBarAnimation.LayerSnapshot layer : animation.layers()) {
+            if (!layer.visible()) {
+                continue;
+            }
+            stackTop = stackTop - shieldStyle.gap() - shieldStyle.height();
+            layerBars.add(new LayerBar(
+                    layer.type(),
+                    stackTop,
+                    layer.ratio(),
+                    layer.trail(),
+                    extraLayerColor
+            ));
+        }
+        boolean hasExtraBars = !layerBars.isEmpty();
+        float componentTop = hasExtraBars ? layerBars.get(layerBars.size() - 1).top() : hpTop;
         float componentHeight = -componentTop;
+
+        boolean showBars = CRConfig.ENABLE_HEALTH_BAR.get()
+                && (healthRatio < 1.0F
+                || animation.healthTrail() < 1.0F
+                || hasExtraBars
+                || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get()
+                || barStyle.showWhenFull());
 
         float rageScale = RageScale.forEntity(entity);
         float anchorY = (float) ((entity.getBbHeight() + ANCHOR_OFFSET) * rageScale);
         float scale = BASE_SCALE * rageScale;
 
-        Integer teamColor = CRConfig.USE_TEAM_COLOR_FOR_BAR.get() ? getTeamColor(entity) : null;
         int hpColor = teamColor != null ? teamColor : healthGradientColor(actualHealthRatio);
-        int shieldColor = teamColor != null ? teamColor : SHIELD_COLOR;
         int badgeColor = badgeStyle.colorMode() == HealthBarBadgeStyle.BadgeColorMode.FIXED
                 ? badgeStyle.color()
                 : (teamColor != null ? teamColor : BADGE_BG_COLOR);
+        boolean boosted = HealthBarStyleSelector.isBoosted(entity);
 
         return new HealthBarLayout(
                 anchorY,
                 scale,
                 barWidth,
                 hpTop,
-                shieldTop,
                 componentHeight,
                 healthRatio,
                 animation.healthTrail(),
-                shieldRatio,
-                animation.shieldTrail(),
-                hasShield,
+                layerBars,
                 showBars,
                 animation.hitFlash(),
                 CRLeveled.of(entity),
                 hpColor,
-                shieldColor,
-                badgeColor
+                badgeColor,
+                boosted
         );
     }
 
@@ -156,10 +164,6 @@ public final class HealthBarLayout {
         return hpTop;
     }
 
-    public float shieldTop() {
-        return shieldTop;
-    }
-
     public float componentHeight() {
         return componentHeight;
     }
@@ -172,16 +176,9 @@ public final class HealthBarLayout {
         return healthTrail;
     }
 
-    public float shieldRatio() {
-        return shieldRatio;
-    }
-
-    public float shieldTrail() {
-        return shieldTrail;
-    }
-
-    public boolean hasShield() {
-        return hasShield;
+    /** 所有当前可见的附加生命层条（护盾、溢出生命等），按从下到上的顺序。 */
+    public List<LayerBar> layerBars() {
+        return layerBars;
     }
 
     public boolean showBars() {
@@ -200,19 +197,24 @@ public final class HealthBarLayout {
         return hpColor;
     }
 
-    public int shieldColor() {
-        return shieldColor;
-    }
-
     public int badgeColor() {
         return badgeColor;
     }
 
-    private static float shieldRatioOf(LivingEntity livingEntity, float maxHealth) {
-        if (livingEntity instanceof ShieldedMob shieldedMob && !shieldedMob.isShieldBroken()) {
-            return Mth.clamp(shieldedMob.getShieldHealth() / maxHealth, 0.0F, 1.0F);
-        }
-        return 0.0F;
+    public boolean boosted() {
+        return boosted;
+    }
+
+    /**
+     * 附加生命层的渲染数据。
+     */
+    public record LayerBar(
+            HealthLayerType type,
+            float top,
+            float ratio,
+            float trail,
+            int color
+    ) {
     }
 
     private static Integer getTeamColor(LivingEntity livingEntity) {

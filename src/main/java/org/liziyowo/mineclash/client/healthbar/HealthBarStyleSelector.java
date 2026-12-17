@@ -5,8 +5,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.liziyowo.mineclash.entity.building.CrownTower;
 import org.liziyowo.mineclash.entity.building.KingTower;
+import org.liziyowo.mineclash.entity.health.HealthLayerType;
+import org.liziyowo.mineclash.entity.health.HealthLayers;
 import org.liziyowo.mineclash.entity.mob.ClashMob;
-import org.liziyowo.mineclash.entity.mob.ShieldedMob;
 
 import java.util.List;
 
@@ -68,54 +69,39 @@ public final class HealthBarStyleSelector {
         boolean hero = entity instanceof ClashMob clashMob && clashMob.heroic();
         boolean evolved = isEvolved(entity);
         // 护盾风格只在该实体当前仍有护盾时生效；护盾破碎后自动回落到
-        // 勇者/觉醒/强化/普通中与该实体身份对应的等级牌。
-        boolean shield = entity instanceof ShieldedMob shieldedMob && !shieldedMob.isShieldBroken();
-        boolean boosted = HealthBarOverrides.isBoosted(entity)
-                || (entity instanceof ClashMob clashMob && clashMob.boosted());
+        // 勇者/觉醒/护盾/普通中与该实体身份对应的等级牌。
+        boolean shield = HealthLayers.activeLayer(entity, HealthLayerType.SHIELD) != null;
         List<HealthBarBadgeStyle> styles = HealthBarStyleManager.badgeStyles();
 
-        // 被技能升级的非护盾单位优先使用强化等级牌（覆盖勇者/觉醒外观）。
-        if (boosted && !tower && !shield) {
-            HealthBarBadgeStyle boostedStyle = find(styles, false, false, false, false, true);
-            if (boostedStyle != null) {
-                return boostedStyle;
-            }
-        }
-        HealthBarBadgeStyle style = find(styles, tower, hero, evolved, shield, boosted);
+        HealthBarBadgeStyle style = find(styles, tower, hero, evolved, shield);
         if (style != null) {
             return style;
         }
-        if (boosted) {
-            style = find(styles, tower, hero, evolved, shield, false);
-            if (style != null) {
-                return style;
-            }
-        }
         if (hero && shield) {
-            style = find(styles, tower, true, false, false, false);
+            style = find(styles, tower, true, false, false);
             if (style != null) {
                 return style;
             }
-            style = find(styles, tower, false, false, true, false);
+            style = find(styles, tower, false, false, true);
             if (style != null) {
                 return style;
             }
         }
         if (evolved && shield) {
-            style = find(styles, tower, false, true, false, false);
+            style = find(styles, tower, false, true, false);
             if (style != null) {
                 return style;
             }
-            style = find(styles, tower, false, false, true, false);
+            style = find(styles, tower, false, false, true);
             if (style != null) {
                 return style;
             }
         }
-        style = find(styles, tower, false, false, false, false);
+        style = find(styles, tower, false, false, false);
         if (style != null) {
             return style;
         }
-        style = find(styles, false, false, false, false, false);
+        style = find(styles, false, false, false, false);
         if (style != null) {
             return style;
         }
@@ -123,9 +109,9 @@ public final class HealthBarStyleSelector {
     }
 
     private static HealthBarBadgeStyle find(List<HealthBarBadgeStyle> styles, boolean tower, boolean hero,
-                                            boolean evolved, boolean shield, boolean boosted) {
+                                            boolean evolved, boolean shield) {
         for (HealthBarBadgeStyle style : styles) {
-            if (style.matches(tower, hero, evolved, shield, boosted)) {
+            if (style.matches(tower, hero, evolved, shield)) {
                 return style;
             }
         }
@@ -134,6 +120,11 @@ public final class HealthBarStyleSelector {
 
     public static boolean isEvolved(Entity entity) {
         return entity instanceof ClashMob clashMob && clashMob.evolved();
+    }
+
+    public static boolean isBoosted(LivingEntity entity) {
+        return HealthBarOverrides.isBoosted(entity)
+                || (entity instanceof ClashMob clashMob && clashMob.boosted());
     }
 
     /** 目前只有真正的防御塔使用塔样式；Wall 等建筑仍走普通血条。 */

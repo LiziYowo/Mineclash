@@ -19,6 +19,8 @@ import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.liziyowo.mineclash.entity.ai.WitchTargeting;
+import org.liziyowo.mineclash.entity.health.HealthLayer;
+import org.liziyowo.mineclash.entity.health.HealthLayerHost;
 import org.liziyowo.mineclash.entity.mob.*;
 
 @EventBusSubscriber(modid = MineClash.MODID/*,bus = EventBusSubscriber.Bus.MOD*/)
@@ -65,16 +67,34 @@ public class CREntityEvents {
         Entity entity = event.getEntity();
         DamageSource source = event.getSource();
         float damage = event.getNewDamage();
-        if (entity instanceof ShieldedMob shieldMob){
-            if (shieldMob.canShieldBlock(source) && !shieldMob.isShieldBroken()){
-                if (damage < shieldMob.getShieldHealth()){
-                    shieldMob.shieldDamage(damage,source);
-                    event.setNewDamage(0);
-                }else {
-                    event.setNewDamage(shieldMob.damagePassOn(source) ? damage - shieldMob.getShieldHealth() : 0.0f);
-                    shieldMob.shieldDamage(damage,source);
+        if (entity instanceof HealthLayerHost host) {
+            float remaining = damage;
+            for (HealthLayer layer : host.healthLayers()) {
+                if (remaining <= 0.0F) {
+                    break;
                 }
+                if (!layer.isActive() || !layer.canBlock(source)) {
+                    continue;
+                }
+                float amount = layer.amount();
+                if (amount <= 0.0F) {
+                    continue;
+                }
+                if (remaining < amount) {
+                    layer.setAmount(amount - remaining);
+                    layer.onBlock(source);
+                    remaining = 0.0F;
+                    break;
+                }
+                layer.setAmount(0.0F);
+                layer.onBreak(source);
+                if (!layer.passesExcess()) {
+                    remaining = 0.0F;
+                    break;
+                }
+                remaining -= amount;
             }
+            event.setNewDamage(remaining);
         }
         event.setNewDamage((float) (event.getNewDamage() / CRLeveled.multiplier(entity)));
     }

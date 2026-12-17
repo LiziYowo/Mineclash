@@ -1,19 +1,20 @@
 package org.liziyowo.mineclash.client.healthbar;
 
 import org.liziyowo.mineclash.client.healthbar.layer.BadgeTrimLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.BadgeBoostLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BadgeTopLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BarFillLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BarTrackLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ExtraBarDamageTrailLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ExtraBarFillLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ExtraBarHitFlashLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ExtraBarTrackLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.HealthDamageTrailLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.HealthHitFlashLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.HealthNumberLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.LevelBadgeLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.LevelTextLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.SegmentDividerLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ShieldDamageTrailLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ShieldFillLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ShieldHitFlashLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ShieldTrackLayer;
 
 import java.util.Collections;
 import java.util.List;
@@ -32,15 +33,16 @@ public final class HealthBarLayerRegistry {
     private static final List<HealthBarLayer> BAR_LAYERS = new CopyOnWriteArrayList<>(List.of(
             new BarTrackLayer(),
             new BarFillLayer(),
-            new ShieldTrackLayer(),
-            new ShieldFillLayer(),
+            new ExtraBarTrackLayer(),
+            new ExtraBarFillLayer(),
             new HealthDamageTrailLayer(),
-            new ShieldDamageTrailLayer(),
+            new ExtraBarDamageTrailLayer(),
             new SegmentDividerLayer(),
             new HealthHitFlashLayer(),
-            new ShieldHitFlashLayer()
+            new ExtraBarHitFlashLayer()
     ));
     private static final List<HealthBarLayer> BADGE_LAYERS = new CopyOnWriteArrayList<>(List.of(
+            new BadgeBoostLayer(),
             new LevelBadgeLayer(),
             new BadgeTrimLayer(),
             new BadgeTopLayer(),

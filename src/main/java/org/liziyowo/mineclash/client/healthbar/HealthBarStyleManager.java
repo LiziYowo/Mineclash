@@ -165,7 +165,6 @@ public final class HealthBarStyleManager {
         boolean hero = GsonHelper.getAsBoolean(json, "hero", false);
         boolean evolved = GsonHelper.getAsBoolean(json, "evolved", false);
         boolean shield = GsonHelper.getAsBoolean(json, "shield", false);
-        boolean boosted = GsonHelper.getAsBoolean(json, "boosted", false);
         ResourceLocation texture = ResourceLocation.parse(GsonHelper.getAsString(json, "texture"));
         ResourceLocation trimTexture = null;
         if (json.has("trimTexture")) {
@@ -204,7 +203,6 @@ public final class HealthBarStyleManager {
                 hero,
                 evolved,
                 shield,
-                boosted,
                 texture,
                 trimTexture,
                 topTexture,

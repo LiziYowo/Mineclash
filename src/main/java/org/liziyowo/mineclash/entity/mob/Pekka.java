@@ -16,11 +16,16 @@ import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.entity.Butterfly;
+import org.liziyowo.mineclash.entity.health.HealthLayer;
+import org.liziyowo.mineclash.entity.health.HealthLayerHost;
+import org.liziyowo.mineclash.entity.health.SimpleHealthLayer;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.AnimationState;
 
-public class Pekka extends ClashMeleeMob implements ShieldedMob {
+import java.util.List;
+
+public class Pekka extends ClashMeleeMob implements HealthLayerHost {
 
 //    https://clashroyale.fandom.com/wiki/P.E.K.K.A.
 //    https://clashroyale.fandom.com/wiki/P.E.K.K.A./Evolution
@@ -37,6 +42,8 @@ public class Pekka extends ClashMeleeMob implements ShieldedMob {
     /** 峰值维持时长 tick（渲染层用，不参与同步） */
     public static final float GLOW_HOLD_TICKS = 10.0F;
     private boolean attackAnim = true;
+    private final HealthLayer overflowLayer = SimpleHealthLayer.overflow(this::getExtraHealth, this::setExtraHealth);
+    private final List<HealthLayer> healthLayers = List.of(overflowLayer);
 
     public Pekka(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -108,13 +115,13 @@ public class Pekka extends ClashMeleeMob implements ShieldedMob {
     @Override
     public void addAdditionalSaveData(CompoundTag compound) {
         super.addAdditionalSaveData(compound);
-        compound.putFloat("ExtraHealth",this.getShieldHealth());
+        compound.putFloat("ExtraHealth",this.getExtraHealth());
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag compound) {
         super.readAdditionalSaveData(compound);
-        this.setShieldHealth(compound.getFloat("ExtraHealth"));
+        this.setExtraHealth(compound.getFloat("ExtraHealth"));
     }
 
     @Override
@@ -151,30 +158,20 @@ public class Pekka extends ClashMeleeMob implements ShieldedMob {
 
     @Override
     public float getHealth() {
-        return super.getHealth() + this.getShieldHealth();
+        return super.getHealth() + this.getExtraHealth();
     }
 
-    public float getShieldHealth() {
+    public float getExtraHealth() {
         return entityData.get(EXTRA_HEALTH);
     }
 
-    public void setShieldHealth(float amount) {
+    public void setExtraHealth(float amount) {
         entityData.set(EXTRA_HEALTH,Math.min(amount,this.getMaxHealth() * EXTRA_HEALTH_CAP));
     }
 
     @Override
-    public void onShieldBlock(DamageSource source) {
-
-    }
-
-    @Override
-    public void onShieldBreak(DamageSource source) {
-
-    }
-
-    @Override
-    public boolean canShieldBlock(DamageSource source) {
-        return true;
+    public List<HealthLayer> healthLayers() {
+        return healthLayers;
     }
 
     @Override
