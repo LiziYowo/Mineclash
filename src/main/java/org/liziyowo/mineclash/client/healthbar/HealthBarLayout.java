@@ -25,6 +25,7 @@ public final class HealthBarLayout {
 
     private static final int SHIELD_COLOR = 0xFFCCCCCC;
     private static final int BADGE_BG_COLOR = 0xFF66AAFF;
+    private static final int OVERFLOW_COLOR = 0xFF5EEBFF;
     private static final float GRADIENT_SATURATION = 0.8F;
     private static final float GRADIENT_VALUE = 0.9F;
 
@@ -36,6 +37,9 @@ public final class HealthBarLayout {
     private final float healthRatio;
     private final float healthTrail;
     private final List<LayerBar> layerBars;
+    private final float overflowTrackWidth;
+    private final float overflowFillWidth;
+    private final int overflowColor;
     private final boolean showBars;
     private final float hitFlash;
     private final int level;
@@ -52,6 +56,9 @@ public final class HealthBarLayout {
             float healthRatio,
             float healthTrail,
             List<LayerBar> layerBars,
+            float overflowTrackWidth,
+            float overflowFillWidth,
+            int overflowColor,
             boolean showBars,
             float hitFlash,
             int level,
@@ -67,6 +74,9 @@ public final class HealthBarLayout {
         this.healthRatio = healthRatio;
         this.healthTrail = healthTrail;
         this.layerBars = List.copyOf(layerBars);
+        this.overflowTrackWidth = overflowTrackWidth;
+        this.overflowFillWidth = overflowFillWidth;
+        this.overflowColor = overflowColor;
         this.showBars = showBars;
         this.hitFlash = hitFlash;
         this.level = level;
@@ -78,8 +88,15 @@ public final class HealthBarLayout {
     public static HealthBarLayout create(LivingEntity entity, HealthBarStyle barStyle, ShieldBarStyle shieldStyle,
                                          HealthBarBadgeStyle badgeStyle) {
         float maxHealth = entity.getMaxHealth();
-        float actualHealthRatio = Mth.clamp(entity.getHealth() / maxHealth, 0.0F, 1.0F);
         List<HealthLayer> layers = HealthLayers.layers(entity);
+        // OVERFLOW 层已经计入实体的 getHealth()；主血条只显示本体生命，溢出的部分单独画在血条右侧。
+        float overflowAmount = 0.0F;
+        for (HealthLayer layer : layers) {
+            if (layer.type() == HealthLayerType.OVERFLOW) {
+                overflowAmount += layer.amount();
+            }
+        }
+        float actualHealthRatio = Mth.clamp((entity.getHealth() - overflowAmount) / maxHealth, 0.0F, 1.0F);
         HealthBarAnimation.Snapshot animation = HealthBarAnimation.update(
                 entity, actualHealthRatio, layers, maxHealth);
         float healthRatio = animation.healthRatio();
@@ -92,8 +109,17 @@ public final class HealthBarLayout {
         float hpTop = -hpHeight;
 
         List<LayerBar> layerBars = new ArrayList<>();
+        float overflowDisplayRatio = 0.0F;
+        float overflowTrailRatio = 0.0F;
         float stackTop = hpTop;
         for (HealthBarAnimation.LayerSnapshot layer : animation.layers()) {
+            if (layer.type() == HealthLayerType.OVERFLOW) {
+                if (layer.hudVisible()) {
+                    overflowDisplayRatio += layer.ratio();
+                    overflowTrailRatio += layer.trail();
+                }
+                continue;
+            }
             if (!layer.visible()) {
                 continue;
             }
@@ -110,10 +136,22 @@ public final class HealthBarLayout {
         float componentTop = hasExtraBars ? layerBars.get(layerBars.size() - 1).top() : hpTop;
         float componentHeight = -componentTop;
 
+        // 溢出条外接在主血条右侧，宽度随溢出量伸缩；使用至少一个血条高度保证小数值也可见。
+        float overflowFillWidth = overflowDisplayRatio > 0.0F
+                ? Math.max(barWidth * overflowDisplayRatio, hpHeight)
+                : 0.0F;
+        float overflowTrackRatio = Math.max(overflowTrailRatio, overflowDisplayRatio);
+        float overflowTrackWidth = overflowTrackRatio > 0.0F
+                ? Math.max(barWidth * overflowTrackRatio, hpHeight)
+                : 0.0F;
+        overflowFillWidth = Math.min(overflowFillWidth, overflowTrackWidth);
+        boolean hasOverflow = overflowTrackWidth > 0.0F;
+
         boolean showBars = CRConfig.ENABLE_HEALTH_BAR.get()
                 && (healthRatio < 1.0F
                 || animation.healthTrail() < 1.0F
                 || hasExtraBars
+                || hasOverflow
                 || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get()
                 || barStyle.showWhenFull());
 
@@ -136,6 +174,9 @@ public final class HealthBarLayout {
                 healthRatio,
                 animation.healthTrail(),
                 layerBars,
+                overflowTrackWidth,
+                overflowFillWidth,
+                OVERFLOW_COLOR,
                 showBars,
                 animation.hitFlash(),
                 CRLeveled.of(entity),
@@ -176,9 +217,23 @@ public final class HealthBarLayout {
         return healthTrail;
     }
 
-    /** 所有当前可见的附加生命层条（护盾、溢出生命等），按从下到上的顺序。 */
+    /** 所有当前可见、堆叠在主血条上方的附加生命层条（如护盾），按从下到上的顺序。 */
     public List<LayerBar> layerBars() {
         return layerBars;
+    }
+
+    /** 主血条右侧溢出条的外框宽度；0 表示当前没有溢出条。 */
+    public float overflowTrackWidth() {
+        return overflowTrackWidth;
+    }
+
+    /** 主血条右侧溢出条的当前填充外框宽度；宽度已包含描边。 */
+    public float overflowFillWidth() {
+        return overflowFillWidth;
+    }
+
+    public int overflowColor() {
+        return overflowColor;
     }
 
     public boolean showBars() {

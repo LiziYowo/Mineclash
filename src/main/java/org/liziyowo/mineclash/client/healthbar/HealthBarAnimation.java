@@ -90,12 +90,14 @@ public final class HealthBarAnimation {
                 layerState.trail = approach(layerState.trail, layerState.display, dt, LAYER_TRAIL_RATE);
             }
 
-            boolean visible = layer.isHudVisible()
+            boolean hudVisible = layer.isHudVisible();
+            boolean visible = hudVisible
                     && (ratio > EPSILON || layerState.display > EPSILON);
             layerSnapshots.add(new LayerSnapshot(
                     layer.type(),
                     clamp01(layerState.display),
                     clamp01(layerState.trail),
+                    hudVisible,
                     visible
             ));
         }
@@ -144,6 +146,7 @@ public final class HealthBarAnimation {
             HealthLayerType type,
             float ratio,
             float trail,
+            boolean hudVisible,
             boolean visible
     ) {
     }
