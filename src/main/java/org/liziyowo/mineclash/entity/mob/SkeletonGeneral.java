@@ -33,9 +33,11 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements HealthLaye
     private static final AttributeModifier SHIELD_MODIFIER = new AttributeModifier(ResourceLocation.withDefaultNamespace("shield"), 0.5, AttributeModifier.Operation.ADD_VALUE);
 
     private static final EntityDataAccessor<Float> SHIELD_HEALTH = SynchedEntityData.defineId(SkeletonGeneral.class, EntityDataSerializers.FLOAT);
+    private static final float DEFAULT_SHIELD_HEALTH = 3.0F;
 
     private final HealthLayer shieldLayer = SimpleHealthLayer.shield(
             this::getShieldHealth,
+            () -> DEFAULT_SHIELD_HEALTH,
             this::setShieldHealth,
             () -> this.evolved() && !this.isShieldBroken(),
             this::evolved,
@@ -66,7 +68,7 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements HealthLaye
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
-        builder.define(SHIELD_HEALTH,3.0f);
+        builder.define(SHIELD_HEALTH, DEFAULT_SHIELD_HEALTH);
     }
 
     @Override

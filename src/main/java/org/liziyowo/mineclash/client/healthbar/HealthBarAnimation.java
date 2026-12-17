@@ -28,8 +28,7 @@ public final class HealthBarAnimation {
     private HealthBarAnimation() {
     }
 
-    public static Snapshot update(LivingEntity entity, float healthRatio, List<HealthLayer> layers,
-                                  float maxHealth) {
+    public static Snapshot update(LivingEntity entity, float healthRatio, List<HealthLayer> layers) {
         float health = clamp01(healthRatio);
         long now = System.nanoTime();
 
@@ -56,7 +55,8 @@ public final class HealthBarAnimation {
         boolean overflowVisualActive = false;
         for (int i = 0; i < layers.size(); i++) {
             HealthLayer layer = layers.get(i);
-            float ratio = maxHealth > 0.0F ? clamp01(layer.amount() / maxHealth) : 0.0F;
+            float layerMax = Math.max(0.0F, layer.maxAmount());
+            float ratio = layerMax > 0.0F ? clamp01(layer.amount() / layerMax) : 0.0F;
             // 用类型 + 层序号作键，避免把持有实体引用的 HealthLayer 对象放进弱键 Map 的值里。
             LayerKey key = new LayerKey(layer.type(), i);
             LayerState layerState = state.layerStates.computeIfAbsent(key, ignored -> new LayerState(ratio));
@@ -98,7 +98,8 @@ public final class HealthBarAnimation {
                     clamp01(layerState.trail),
                     hudVisible,
                     visible,
-                    layerState.hitFlash
+                    layerState.hitFlash,
+                    layerMax
             ));
         }
 
@@ -165,7 +166,8 @@ public final class HealthBarAnimation {
             float trail,
             boolean hudVisible,
             boolean visible,
-            float hitFlash
+            float hitFlash,
+            float maxAmount
     ) {
     }
 

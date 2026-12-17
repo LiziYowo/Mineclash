@@ -112,7 +112,7 @@ public final class HealthBarLayout {
         }
         float actualHealthRatio = Mth.clamp((entity.getHealth() - overflowAmount) / maxHealth, 0.0F, 1.0F);
         HealthBarAnimation.Snapshot animation = HealthBarAnimation.update(
-                entity, actualHealthRatio, layers, maxHealth);
+                entity, actualHealthRatio, layers);
         float healthRatio = animation.healthRatio();
 
         Integer teamColor = CRConfig.USE_TEAM_COLOR_FOR_BAR.get() ? getTeamColor(entity) : null;
@@ -132,8 +132,10 @@ public final class HealthBarLayout {
         for (HealthBarAnimation.LayerSnapshot layer : animation.layers()) {
             if (layer.type() == HealthLayerType.OVERFLOW) {
                 if (layer.hudVisible()) {
-                    overflowDisplayRatio += layer.ratio();
-                    overflowTrailRatio += layer.trail();
+                    // 溢出段仍按“溢出层满值相对本体生命上限”的容量比例换算成外侧长度。
+                    float capacityRatio = maxHealth > 0.0F ? layer.maxAmount() / maxHealth : 0.0F;
+                    overflowDisplayRatio += layer.ratio() * capacityRatio;
+                    overflowTrailRatio += layer.trail() * capacityRatio;
                 }
                 continue;
             }

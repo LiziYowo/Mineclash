@@ -10,6 +10,9 @@ public interface HealthLayer {
 
     float amount();
 
+    /** 该层自身的满值，例如护盾层的最大护盾值。 */
+    float maxAmount();
+
     void setAmount(float amount);
 
     /** 当前是否存在有效层（用于 HUD 等级牌/护盾表现）。 */

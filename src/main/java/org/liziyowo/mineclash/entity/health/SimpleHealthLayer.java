@@ -27,6 +27,7 @@ public final class SimpleHealthLayer implements HealthLayer {
 
     private final HealthLayerType type;
     private final FloatSupplier amount;
+    private final FloatSupplier maxAmount;
     private final FloatConsumer setter;
     private final BooleanSupplier active;
     private final BooleanSupplier hudVisible;
@@ -38,6 +39,7 @@ public final class SimpleHealthLayer implements HealthLayer {
     public SimpleHealthLayer(
             HealthLayerType type,
             FloatSupplier amount,
+            FloatSupplier maxAmount,
             FloatConsumer setter,
             BooleanSupplier active,
             BooleanSupplier hudVisible,
@@ -48,6 +50,7 @@ public final class SimpleHealthLayer implements HealthLayer {
     ) {
         this.type = Objects.requireNonNull(type, "type");
         this.amount = Objects.requireNonNull(amount, "amount");
+        this.maxAmount = Objects.requireNonNull(maxAmount, "maxAmount");
         this.setter = Objects.requireNonNull(setter, "setter");
         this.active = Objects.requireNonNull(active, "active");
         this.hudVisible = Objects.requireNonNull(hudVisible, "hudVisible");
@@ -59,6 +62,7 @@ public final class SimpleHealthLayer implements HealthLayer {
 
     public static SimpleHealthLayer shield(
             FloatSupplier amount,
+            FloatSupplier maxAmount,
             FloatConsumer setter,
             BooleanSupplier active,
             BooleanSupplier hudVisible,
@@ -69,6 +73,7 @@ public final class SimpleHealthLayer implements HealthLayer {
         return new SimpleHealthLayer(
                 HealthLayerType.SHIELD,
                 amount,
+                maxAmount,
                 setter,
                 active,
                 hudVisible,
@@ -81,11 +86,13 @@ public final class SimpleHealthLayer implements HealthLayer {
 
     public static SimpleHealthLayer overflow(
             FloatSupplier amount,
+            FloatSupplier maxAmount,
             FloatConsumer setter
     ) {
         return new SimpleHealthLayer(
                 HealthLayerType.OVERFLOW,
                 amount,
+                maxAmount,
                 setter,
                 () -> amount.get() > 0.0F,
                 () -> true,
@@ -106,6 +113,11 @@ public final class SimpleHealthLayer implements HealthLayer {
     @Override
     public float amount() {
         return amount.get();
+    }
+
+    @Override
+    public float maxAmount() {
+        return maxAmount.get();
     }
 
     @Override

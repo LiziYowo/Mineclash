@@ -47,6 +47,7 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHost {
 
     private final HealthLayer shieldLayer = SimpleHealthLayer.shield(
             this::getShieldHealth,
+            () -> DEFAULT_SHIELD_HEALTH,
             this::setShieldHealth,
             () -> !this.isShieldBroken(),
             () -> true,
