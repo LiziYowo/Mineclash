@@ -180,3 +180,11 @@ idea {
     }
 }
 // This is the repositories block in your build.gradle. NOT the one in publishing, or in buildscript. If it does not exist already, create it.
+
+// 纯 JVM 回归检查，只依赖 JDK，不需要启动 Minecraft 或连接网络。
+tasks.register('regressionChecks', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.liziyowo.mineclash.RegressionChecks'
+}
+tasks.named('check') { dependsOn 'regressionChecks' }
