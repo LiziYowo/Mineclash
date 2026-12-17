@@ -28,7 +28,7 @@ public final class SegmentDividerLayer implements HealthBarLayer {
         float barHeight = asShield ? context.shieldStyle().height() : style.barHeight();
         float innerX = layout.barLeft() + fillInset;
         float innerY = layout.hpTop() + fillInset;
-        float innerWidth = layout.barWidth() - fillInset * 2.0F;
+        float innerWidth = layout.mainFillWidth(fillInset);
         float innerHeight = barHeight - fillInset * 2.0F;
 
         VertexConsumer consumer = context.buffer().getBuffer(

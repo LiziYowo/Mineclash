@@ -20,12 +20,14 @@ import java.util.List;
  * 血条、附加生命层条与等级牌共用的布局结果。
  */
 public final class HealthBarLayout {
+    /** 主血条与溢出血条之间的黑色分隔线宽（界面像素）。 */
+    public static final float OVERFLOW_DIVIDER_WIDTH = 1.0F;
+
     private static final double ANCHOR_OFFSET = 0.4D;
     private static final float BASE_SCALE = 0.025F;
 
     private static final int SHIELD_COLOR = 0xFFCCCCCC;
     private static final int BADGE_BG_COLOR = 0xFF66AAFF;
-    private static final int OVERFLOW_COLOR = 0xFF5EEBFF;
     private static final float GRADIENT_SATURATION = 0.8F;
     private static final float GRADIENT_VALUE = 0.9F;
 
@@ -40,6 +42,8 @@ public final class HealthBarLayout {
     private final float overflowTrackWidth;
     private final float overflowFillWidth;
     private final int overflowColor;
+    private final int overflowTrailColor;
+    private final float barAlpha;
     private final boolean showBars;
     private final float hitFlash;
     private final int level;
@@ -59,6 +63,8 @@ public final class HealthBarLayout {
             float overflowTrackWidth,
             float overflowFillWidth,
             int overflowColor,
+            int overflowTrailColor,
+            float barAlpha,
             boolean showBars,
             float hitFlash,
             int level,
@@ -77,6 +83,8 @@ public final class HealthBarLayout {
         this.overflowTrackWidth = overflowTrackWidth;
         this.overflowFillWidth = overflowFillWidth;
         this.overflowColor = overflowColor;
+        this.overflowTrailColor = overflowTrailColor;
+        this.barAlpha = barAlpha;
         this.showBars = showBars;
         this.hitFlash = hitFlash;
         this.level = level;
@@ -103,6 +111,9 @@ public final class HealthBarLayout {
 
         Integer teamColor = CRConfig.USE_TEAM_COLOR_FOR_BAR.get() ? getTeamColor(entity) : null;
         int extraLayerColor = teamColor != null ? teamColor : SHIELD_COLOR;
+        int hpColor = teamColor != null ? teamColor : healthGradientColor(actualHealthRatio);
+        int overflowColor = brightenColor(hpColor, 0.32F);
+        int overflowTrailColor = withAlpha(brightenColor(overflowColor, 0.45F), 0xC8);
 
         float barWidth = barStyle.width();
         float hpHeight = barStyle.showAsShield() ? shieldStyle.height() : barStyle.barHeight();
@@ -129,7 +140,8 @@ public final class HealthBarLayout {
                     stackTop,
                     layer.ratio(),
                     layer.trail(),
-                    extraLayerColor
+                    extraLayerColor,
+                    layer.hitFlash()
             ));
         }
         boolean hasExtraBars = !layerBars.isEmpty();
@@ -147,19 +159,20 @@ public final class HealthBarLayout {
         overflowFillWidth = Math.min(overflowFillWidth, overflowTrackWidth);
         boolean hasOverflow = overflowTrackWidth > 0.0F;
 
-        boolean showBars = CRConfig.ENABLE_HEALTH_BAR.get()
+        boolean barsWanted = CRConfig.ENABLE_HEALTH_BAR.get()
                 && (healthRatio < 1.0F
                 || animation.healthTrail() < 1.0F
                 || hasExtraBars
                 || hasOverflow
                 || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get()
                 || barStyle.showWhenFull());
+        float barAlpha = HealthBarFade.updateBar(entity, barsWanted);
+        boolean showBars = barsWanted || barAlpha > 0.0F;
 
         float rageScale = RageScale.forEntity(entity);
         float anchorY = (float) ((entity.getBbHeight() + ANCHOR_OFFSET) * rageScale);
         float scale = BASE_SCALE * rageScale;
 
-        int hpColor = teamColor != null ? teamColor : healthGradientColor(actualHealthRatio);
         int badgeColor = badgeStyle.colorMode() == HealthBarBadgeStyle.BadgeColorMode.FIXED
                 ? badgeStyle.color()
                 : (teamColor != null ? teamColor : BADGE_BG_COLOR);
@@ -176,9 +189,11 @@ public final class HealthBarLayout {
                 layerBars,
                 overflowTrackWidth,
                 overflowFillWidth,
-                OVERFLOW_COLOR,
+                overflowColor,
+                overflowTrailColor,
+                barAlpha,
                 showBars,
-                animation.hitFlash(),
+                animation.healthHitFlash(),
                 CRLeveled.of(entity),
                 hpColor,
                 badgeColor,
@@ -222,6 +237,17 @@ public final class HealthBarLayout {
         return layerBars;
     }
 
+    /** 当前血条是否带溢出段；带溢出段时主血条填充区的右边界是 1px 分隔线。 */
+    public boolean hasOverflowExtension() {
+        return overflowTrackWidth > 0.0F;
+    }
+
+    /** 主血条填充区可用宽度；无溢出时两侧各留 inset，有溢出时右侧改为半条分隔线。 */
+    public float mainFillWidth(float inset) {
+        float rightInset = hasOverflowExtension() ? OVERFLOW_DIVIDER_WIDTH * 0.5F : inset;
+        return barWidth - inset - rightInset;
+    }
+
     /** 主血条右侧溢出条的外框宽度；0 表示当前没有溢出条。 */
     public float overflowTrackWidth() {
         return overflowTrackWidth;
@@ -234,6 +260,14 @@ public final class HealthBarLayout {
 
     public int overflowColor() {
         return overflowColor;
+    }
+
+    public int overflowTrailColor() {
+        return overflowTrailColor;
+    }
+
+    public float barAlpha() {
+        return barAlpha;
     }
 
     public boolean showBars() {
@@ -268,7 +302,8 @@ public final class HealthBarLayout {
             float top,
             float ratio,
             float trail,
-            int color
+            int color,
+            float hitFlash
     ) {
     }
 
@@ -285,6 +320,22 @@ public final class HealthBarLayout {
     private static int healthGradientColor(float ratio) {
         float hue = 120.0F * Mth.clamp(ratio, 0.0F, 1.0F);
         return hsvToRgb(hue, GRADIENT_SATURATION, GRADIENT_VALUE);
+    }
+
+    private static int brightenColor(int color, float amount) {
+        float clamped = Mth.clamp(amount, 0.0F, 1.0F);
+        int alpha = color & 0xFF000000;
+        int red = (color >> 16) & 0xFF;
+        int green = (color >> 8) & 0xFF;
+        int blue = color & 0xFF;
+        red = Math.round(red + (255 - red) * clamped);
+        green = Math.round(green + (255 - green) * clamped);
+        blue = Math.round(blue + (255 - blue) * clamped);
+        return alpha | (red << 16) | (green << 8) | blue;
+    }
+
+    private static int withAlpha(int color, int alpha) {
+        return (alpha << 24) | (color & 0x00FFFFFF);
     }
 
     private static int hsvToRgb(float hue, float sat, float val) {

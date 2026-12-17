@@ -17,14 +17,9 @@ public final class ExtraBarHitFlashLayer implements HealthBarLayer {
     @Override
     public void render(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
-        if (!layout.showBars() || layout.layerBars().isEmpty() || layout.hitFlash() <= 0.0F) {
+        if (!layout.showBars() || layout.layerBars().isEmpty()) {
             return;
         }
-        int alpha = (int) (Math.min(1.0F, layout.hitFlash()) * MAX_ALPHA);
-        if (alpha <= 0) {
-            return;
-        }
-        int color = (alpha << 24) | 0xFFFFFF;
         ShieldBarStyle style = context.shieldStyle();
         float inset = style.fillInset();
         float innerX = layout.barLeft() + inset;
@@ -33,9 +28,14 @@ public final class ExtraBarHitFlashLayer implements HealthBarLayer {
         VertexConsumer consumer = context.buffer().getBuffer(
                 MineClashRenderTypes.healthBar(style.fillTexture()));
         for (HealthBarLayout.LayerBar bar : layout.layerBars()) {
-            if (bar.ratio() <= 0.0F) {
+            if (bar.ratio() <= 0.0F || bar.hitFlash() <= 0.0F) {
                 continue;
             }
+            int alpha = (int) (Math.min(1.0F, bar.hitFlash()) * MAX_ALPHA);
+            if (alpha <= 0) {
+                continue;
+            }
+            int color = (alpha << 24) | 0xFFFFFF;
             HealthBarDraw.quad(consumer, context.matrix(),
                     innerX, bar.top() + inset, innerWidth * bar.ratio(), innerHeight,
                     0.0F, 0.0F, 1.0F, 1.0F, color);

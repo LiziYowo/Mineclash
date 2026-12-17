@@ -14,8 +14,6 @@ import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
  * 溢出条掉血拖尾。
  */
 public final class OverflowDamageTrailLayer implements HealthBarLayer {
-    private static final int TRAIL_COLOR = 0xC8B8F4FF;
-
     @Override
     public void render(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
@@ -27,9 +25,14 @@ public final class OverflowDamageTrailLayer implements HealthBarLayer {
         boolean asShield = style.showAsShield();
         float inset = asShield ? shieldStyle.fillInset() : style.fillInset();
         float barHeight = asShield ? shieldStyle.height() : style.barHeight();
-        float innerTrackWidth = Math.max(0.0F, layout.overflowTrackWidth() - inset * 2.0F);
-        float innerFillWidth = Math.max(0.0F, layout.overflowFillWidth() - inset * 2.0F);
-        float trailWidth = innerTrackWidth - innerFillWidth;
+        float halfDivider = HealthBarLayout.OVERFLOW_DIVIDER_WIDTH * 0.5F;
+        float left = layout.barLeft() + layout.barWidth() + halfDivider;
+        float right = layout.barLeft() + layout.barWidth() + layout.overflowTrackWidth() - inset;
+        float innerFillWidth = layout.overflowFillWidth() > 0.0F
+                ? Math.max(0.0F, layout.overflowFillWidth() - halfDivider - inset)
+                : 0.0F;
+        float trailStart = left + innerFillWidth;
+        float trailWidth = right - trailStart;
         if (trailWidth <= 0.0F) {
             return;
         }
@@ -37,11 +40,11 @@ public final class OverflowDamageTrailLayer implements HealthBarLayer {
         VertexConsumer consumer = context.buffer().getBuffer(
                 MineClashRenderTypes.healthBar(texture));
         HealthBarDraw.quad(consumer, context.matrix(),
-                layout.barLeft() + layout.barWidth() + inset + innerFillWidth,
+                trailStart,
                 layout.hpTop() + inset,
                 trailWidth,
                 barHeight - inset * 2.0F,
                 0.0F, 0.0F, 1.0F, 1.0F,
-                TRAIL_COLOR);
+                layout.overflowTrailColor());
     }
 }

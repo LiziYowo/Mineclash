@@ -15,9 +15,9 @@ import org.liziyowo.mineclash.client.healthbar.layer.HealthNumberLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.LevelBadgeLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.LevelTextLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.OverflowDamageTrailLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.OverflowDividerLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.OverflowFillLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.OverflowHitFlashLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.OverflowTrackLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.SegmentDividerLayer;
 
 import java.util.Collections;
@@ -37,7 +37,6 @@ public final class HealthBarLayerRegistry {
     private static final List<HealthBarLayer> BAR_LAYERS = new CopyOnWriteArrayList<>(List.of(
             new BarTrackLayer(),
             new BarFillLayer(),
-            new OverflowTrackLayer(),
             new OverflowFillLayer(),
             new ExtraBarTrackLayer(),
             new ExtraBarFillLayer(),
@@ -45,6 +44,7 @@ public final class HealthBarLayerRegistry {
             new OverflowDamageTrailLayer(),
             new ExtraBarDamageTrailLayer(),
             new SegmentDividerLayer(),
+            new OverflowDividerLayer(),
             new HealthHitFlashLayer(),
             new OverflowHitFlashLayer(),
             new ExtraBarHitFlashLayer()

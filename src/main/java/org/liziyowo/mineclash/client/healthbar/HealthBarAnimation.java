@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * 客户端血条动画状态：平滑血量、掉血拖尾、受击闪烁与附加生命层。
+ * 客户端血条动画状态：平滑血量、掉血拖尾、受击/回复闪烁与附加生命层。
  */
 public final class HealthBarAnimation {
     private static final Map<LivingEntity, State> STATES = new WeakHashMap<>();
@@ -47,8 +47,8 @@ public final class HealthBarAnimation {
             dt = 0.1F;
         }
 
-        if (health < state.lastHealthInput - EPSILON) {
-            state.hitFlash = 1.0F;
+        if (Math.abs(health - state.lastHealthInput) > EPSILON) {
+            state.healthHitFlash = 1.0F;
         }
         state.lastHealthInput = health;
 
@@ -72,8 +72,14 @@ public final class HealthBarAnimation {
             // 用类型 + 层序号作键，避免把持有实体引用的 HealthLayer 对象放进弱键 Map 的值里。
             LayerKey key = new LayerKey(layer.type(), i);
             LayerState layerState = state.layerStates.computeIfAbsent(key, ignored -> new LayerState(ratio));
-            if (ratio < layerState.lastInput - EPSILON) {
-                state.hitFlash = 1.0F;
+            if (layer.type() == HealthLayerType.OVERFLOW) {
+                // 溢出生命与本体生命共用“血条受击/回复”闪烁。
+                if (Math.abs(ratio - layerState.lastInput) > EPSILON) {
+                    state.healthHitFlash = 1.0F;
+                }
+            } else if (ratio < layerState.lastInput - EPSILON) {
+                // 护盾等其他附加层的闪烁独立，不会带动主血条。
+                layerState.hitFlash = 1.0F;
             }
             layerState.lastInput = ratio;
 
@@ -93,22 +99,24 @@ public final class HealthBarAnimation {
             boolean hudVisible = layer.isHudVisible();
             boolean visible = hudVisible
                     && (ratio > EPSILON || layerState.display > EPSILON);
+            layerState.hitFlash = Math.max(0.0F, layerState.hitFlash - dt * HIT_FLASH_DECAY);
             layerSnapshots.add(new LayerSnapshot(
                     layer.type(),
                     clamp01(layerState.display),
                     clamp01(layerState.trail),
                     hudVisible,
-                    visible
+                    visible,
+                    layerState.hitFlash
             ));
         }
 
-        state.hitFlash = Math.max(0.0F, state.hitFlash - dt * HIT_FLASH_DECAY);
+        state.healthHitFlash = Math.max(0.0F, state.healthHitFlash - dt * HIT_FLASH_DECAY);
 
         return new Snapshot(
                 clamp01(state.displayHealth),
                 clamp01(state.healthTrail),
                 List.copyOf(layerSnapshots),
-                state.hitFlash
+                state.healthHitFlash
         );
     }
 
@@ -135,7 +143,7 @@ public final class HealthBarAnimation {
             float healthRatio,
             float healthTrail,
             List<LayerSnapshot> layers,
-            float hitFlash
+            float healthHitFlash
     ) {
     }
 
@@ -147,7 +155,8 @@ public final class HealthBarAnimation {
             float ratio,
             float trail,
             boolean hudVisible,
-            boolean visible
+            boolean visible,
+            float hitFlash
     ) {
     }
 
@@ -155,6 +164,7 @@ public final class HealthBarAnimation {
         float display;
         float trail;
         float lastInput;
+        float hitFlash;
 
         LayerState(float initial) {
             this.display = initial;
@@ -167,7 +177,7 @@ public final class HealthBarAnimation {
         float displayHealth;
         float healthTrail;
         float lastHealthInput;
-        float hitFlash;
+        float healthHitFlash;
         long lastUpdateNanos;
         final Map<LayerKey, LayerState> layerStates = new HashMap<>();
 

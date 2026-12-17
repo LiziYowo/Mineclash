@@ -25,7 +25,8 @@ public final class OverflowFillLayer implements HealthBarLayer {
         boolean asShield = style.showAsShield();
         float inset = asShield ? shieldStyle.fillInset() : style.fillInset();
         float barHeight = asShield ? shieldStyle.height() : style.barHeight();
-        float innerWidth = layout.overflowFillWidth() - inset * 2.0F;
+        float halfDivider = HealthBarLayout.OVERFLOW_DIVIDER_WIDTH * 0.5F;
+        float innerWidth = layout.overflowFillWidth() - halfDivider - inset;
         if (innerWidth <= 0.0F) {
             return;
         }
@@ -33,7 +34,7 @@ public final class OverflowFillLayer implements HealthBarLayer {
         VertexConsumer consumer = context.buffer().getBuffer(
                 MineClashRenderTypes.healthBar(texture));
         HealthBarDraw.quad(consumer, context.matrix(),
-                layout.barLeft() + layout.barWidth() + inset,
+                layout.barLeft() + layout.barWidth() + halfDivider,
                 layout.hpTop() + inset,
                 innerWidth,
                 barHeight - inset * 2.0F,

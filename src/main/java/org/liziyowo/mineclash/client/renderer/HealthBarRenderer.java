@@ -13,8 +13,10 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.liziyowo.mineclash.CRConfig;
+import org.liziyowo.mineclash.client.healthbar.HealthBarAlphaBuffer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarBadgeStyle;
 import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
+import org.liziyowo.mineclash.client.healthbar.HealthBarFade;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayerRegistry;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
@@ -55,24 +57,20 @@ public class HealthBarRenderer {
         }
 
         Quaternionf cameraOrientation = minecraft.getEntityRenderDispatcher().cameraOrientation();
-        List<HealthBarContext> contexts = new ArrayList<>();
+        List<RenderContext> renderContexts = new ArrayList<>();
         for (Entity entity : level.entitiesForRendering()) {
-            if (frustum != null && !frustum.isVisible(entity.getBoundingBox().inflate(1.0D))) {
-                continue;
-            }
-            if (!(entity instanceof LivingEntity livingEntity) || !livingEntity.isAlive()) {
+            if (!(entity instanceof LivingEntity livingEntity)) {
                 continue;
             }
             if (livingEntity instanceof Player player && player.isLocalPlayer()) {
                 continue;
             }
-            if (localPlayer.distanceToSqr(livingEntity) > RENDER_DISTANCE * RENDER_DISTANCE) {
-                continue;
-            }
-            if (livingEntity.isInvisibleTo(localPlayer)) {
-                continue;
-            }
             if (livingEntity.getMaxHealth() <= 0.0F) {
+                continue;
+            }
+            boolean visible = isVisible(livingEntity, frustum, localPlayer);
+            // 已离开视野或死亡的实体，只要淡出尚未结束，也继续生成上下文。
+            if (!visible && !HealthBarFade.isPresenceActive(livingEntity)) {
                 continue;
             }
 
@@ -86,30 +84,72 @@ public class HealthBarRenderer {
             double z = Mth.lerp(partialTick, entity.zOld, entity.getZ()) - cameraPos.z;
             PoseStack poseStack = new PoseStack();
             layout.applyWorldTransform(poseStack, x, y, z, cameraOrientation);
-            contexts.add(new HealthBarContext(
-                    livingEntity, layout, style, shieldStyle, badgeStyle, poseStack, buffer, partialTick));
+            HealthBarContext context = new HealthBarContext(
+                    livingEntity, layout, style, shieldStyle, badgeStyle, poseStack, buffer, partialTick);
+            renderContexts.add(new RenderContext(context, visible));
+        }
+
+        for (RenderContext renderContext : renderContexts) {
+            HealthBarFade.updatePresence(renderContext.context().entity(), renderContext.visible());
+        }
+
+        List<HealthBarContext> barContexts = new ArrayList<>();
+        List<HealthBarContext> badgeContexts = new ArrayList<>();
+        for (RenderContext renderContext : renderContexts) {
+            HealthBarContext context = renderContext.context();
+            float presence = HealthBarFade.presenceAlpha(context.entity());
+            if (presence <= 0.0F) {
+                continue;
+            }
+            if (context.layout().showBars()) {
+                float barAlpha = context.layout().barAlpha() * presence;
+                if (barAlpha > 0.0F) {
+                    barContexts.add(scaledContext(context, barAlpha));
+                }
+            }
+            if (!(context.entity() instanceof ArmorStand)) {
+                badgeContexts.add(scaledContext(context, presence));
+            }
         }
 
         boolean drawBars = CRConfig.ENABLE_HEALTH_BAR.get();
         for (HealthBarLayer layer : HealthBarLayerRegistry.barLayers()) {
             if (drawBars) {
-                for (HealthBarContext context : contexts) {
-                    if (context.layout().showBars()) {
-                        layer.render(context);
-                    }
+                for (HealthBarContext context : barContexts) {
+                    layer.render(context);
                 }
             }
             buffer.endBatch();
         }
 
         for (HealthBarLayer layer : HealthBarLayerRegistry.badgeLayers()) {
-            for (HealthBarContext context : contexts) {
-                // 盔甲架不是战斗单位，不参与等级牌与生命数字
-                if (!(context.entity() instanceof ArmorStand)) {
-                    layer.render(context);
-                }
+            for (HealthBarContext context : badgeContexts) {
+                layer.render(context);
             }
             buffer.endBatch();
         }
+    }
+
+    private static boolean isVisible(LivingEntity entity, Frustum frustum, Player localPlayer) {
+        if (frustum != null && !frustum.isVisible(entity.getBoundingBox().inflate(1.0D))) {
+            return false;
+        }
+        if (!entity.isAlive()) {
+            return false;
+        }
+        if (localPlayer.distanceToSqr(entity) > RENDER_DISTANCE * RENDER_DISTANCE) {
+            return false;
+        }
+        return !entity.isInvisibleTo(localPlayer);
+    }
+
+    private static HealthBarContext scaledContext(HealthBarContext context, float alpha) {
+        if (alpha >= 0.999F) {
+            return context;
+        }
+        return context.withBuffer(new HealthBarAlphaBuffer(context.buffer(), alpha));
+    }
+
+    private record RenderContext(HealthBarContext context, boolean visible) {
     }
 }
