@@ -10,9 +10,7 @@ import net.minecraft.world.level.pathfinder.Path;
 import java.util.EnumSet;
 
 import static org.liziyowo.mineclash.util.TargetUtils.isInRange;
-import static org.liziyowo.mineclash.util.TargetUtils.isPlayerInCreativeOrSpectator;
 import static org.liziyowo.mineclash.util.TargetUtils.isWithinDistance;
-import static org.liziyowo.mineclash.util.TeamUtils.isInSameTeam;
 
 public class GenericAttackGoal<T extends Mob> extends Goal {
     protected boolean isRunning = false;
@@ -35,6 +33,7 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
 
     protected static final int MAX_LOST_TARGET_TICKS = 4;
     protected int lostTargetTicks;
+    private int nextPathTick;
 
     /** 授权战斗后可继续追猎的最大距离（格）：超出即退出，避免无限追一个逃跑的敌人。 */
     public static final double MAX_CHASE_RANGE = 32.0D;
@@ -67,7 +66,7 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
     public boolean canUse() {
         LivingEntity target = mob.getTarget();
         // 授权战斗的最大距离：超出则不主动开战 / 继续追猎，避免无限追一个逃跑的敌人
-        return target != null && target.isAlive()
+        return SummonOrders.legal(mob, target)
                 && isWithinDistance(mob, target, MAX_CHASE_RANGE);
     }
 
@@ -89,12 +88,14 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
     @Override
     public void start() {
         isRunning = true;
+        nextPathTick = 0;
         lostTargetTicks = 0;
         resetState();
     }
 
     @Override
     public void stop() {
+        if (isPreparing()) onWindupCancelled();
         isRunning = false;
         lostTargetTicks = 0;
         resetState();
@@ -105,18 +106,13 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
     public void tick() {
 
         LivingEntity target = mob.getTarget();
-        if (target == null) {
-            // 目标丢失：后摇仍需推进以退出状态机，前摇直接取消，防止永久卡死（A-1）
-            if (attackState == AttackState.POST_ATTACK) {
-                handlePostAttack();
-            } else if (attackState == AttackState.PRE_ATTACK) {
-                attackState = AttackState.IDLE;
-                stateTicks = 0;
-                currentTarget = null;
-            }
+        // 攻击前摇锁定具体目标。死亡、转阵营、虚化或改目标都必须先清空旧动作。
+        boolean valid = SummonOrders.legal(mob, target) && isWithinDistance(mob, target, MAX_CHASE_RANGE);
+        if (isPreparing() && (target != currentTarget || !valid)) cancelWindup();
+        if (!valid) {
+            if (isPostAttack()) handlePostAttack();
             return;
         }
-
         mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
 
         switch (attackState) {
@@ -149,22 +145,24 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
     // ===================== 状态处理 =====================
 
     protected void handleIdle(LivingEntity target) {
-        cooldownTicks--;
-        if (isInRange(mob,target,attackRange)){
+        if (cooldownTicks > 0) cooldownTicks--;
+        boolean ready = inReach(target);
+        if (ready) {
             mob.getNavigation().stop();
-        } else if (!isNavigatingTo(target)) {
-            Path path = mob.getNavigation().createPath(target, 0);
-            if (path == null || !mob.getNavigation().moveTo(path, moveSpeedModifier)) {
-                mob.getNavigation().moveTo(target.getX(), target.getY(), target.getZ(), moveSpeedModifier);
-            }
-        }
-        if (!isCooldown()){
-            if (canPerformAttack(target)) {
+            if (!isCooldown()) {
                 attackState = AttackState.PRE_ATTACK;
                 currentTarget = target;
                 stateTicks = 0;
             }
+        } else if (mob.tickCount >= nextPathTick && !isNavigatingTo(target)) {
+            // 较远的不可达目标不应让一整队士兵每刻重复建路。
+            nextPathTick = mob.tickCount + 5 + Math.floorMod(mob.getId(), 3);
+            mob.getNavigation().moveTo(target, moveSpeedModifier);
         }
+    }
+
+    protected boolean inReach(LivingEntity target) {
+        return isInRange(mob, target, attackRange) && mob.hasLineOfSight(target);
     }
 
     /** 导航当前是否已在朝向目标行进（路径未走完且终点接近目标当前位置） */
@@ -184,9 +182,8 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
             if (canPerformAttack(target)){
                 performAttack(target);
                 attackState = AttackState.POST_ATTACK;
-            }else {
-                attackState = AttackState.IDLE;
-                currentTarget = null;
+            } else {
+                cancelWindup();
             }
             stateTicks = 0;
         }
@@ -204,12 +201,19 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
         }
     }
 
-    protected boolean canPerformAttack(LivingEntity entity){
-        return entity.isAlive()
-                && !isInSameTeam(entity,mob)
-                && !isPlayerInCreativeOrSpectator(entity)
-                && isInRange(mob,entity,attackRange);
+    protected boolean canPerformAttack(LivingEntity entity) {
+        return SummonOrders.legal(mob, entity) && inReach(entity);
     }
+
+    private void cancelWindup() {
+        onWindupCancelled();
+        attackState = AttackState.IDLE;
+        stateTicks = 0;
+        currentTarget = null;
+    }
+
+    /** 子类只负责清除自己的表现，如女巫手上的蓄力球。 */
+    protected void onWindupCancelled() {}
 
     // ===================== 实际攻击 =====================
 

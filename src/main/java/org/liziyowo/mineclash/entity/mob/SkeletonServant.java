@@ -22,19 +22,36 @@ import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.liziyowo.mineclash.entity.Soulmote;
 import org.liziyowo.mineclash.entity.ai.FollowSummonerGoal;
 import org.liziyowo.mineclash.entity.ai.SummonOrders;
+import org.liziyowo.mineclash.entity.ai.SquadCombat;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
 
 import java.util.UUID;
 
-public class SkeletonServant extends AbstractClashSkeleton {
+public class SkeletonServant extends AbstractClashSkeleton implements OwnableEntity, TraceableEntity {
 
     private static final EntityDataAccessor<Boolean> SHADOW = SynchedEntityData.defineId(SkeletonServant.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> WITCH_HEALER = SynchedEntityData.defineId(SkeletonServant.class, EntityDataSerializers.BOOLEAN);
 
     private boolean attackAnim = true;
     private UUID ownerUUID;
+    private final SummonOrders.Watch watch = new SummonOrders.Watch();
+
+    public SummonOrders.Watch watch() { return watch; }
+
+    @Override
+    public @Nullable UUID getOwnerUUID() { return ownerUUID; }
+
+    @Override
+    public boolean isAttackable() { return !isShadow() && super.isAttackable(); }
+
+    @Override
+    public boolean canBeSeenAsEnemy() { return !isShadow() && super.canBeSeenAsEnemy(); }
+
+    @Override
+    public boolean canBeHitByProjectile() { return !isShadow() && super.canBeHitByProjectile(); }
+
 
     public SkeletonServant(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -42,7 +59,7 @@ public class SkeletonServant extends AbstractClashSkeleton {
 
     @Override
     public Rarity getRarity() {
-        if (getOwner() != null && getOwner() instanceof ClashMob mob){
+        if (getOwner() instanceof ClashMob mob){
             return mob.getRarity();
         }
         return Rarity.UNDEFINED;
@@ -85,18 +102,14 @@ public class SkeletonServant extends AbstractClashSkeleton {
     @Override
     public void tick() {
         if (!level().isClientSide()){
-            // 统一目标选择（SummonOrders：只选目标、不写导航；逐 tick 决策，仅在变化时 setTarget）
-            if (SummonOrders.escort(this)) {
-                LivingEntity desired = SummonOrders.select(this);
-                if (desired != this.getTarget()) {
-                    this.setTarget(desired);
-                }
+            LivingEntity master = getOwner();
+            if (hasOwner()) {
+                LivingEntity next = SummonOrders.select(this, master);
+                if (next != getTarget()) setTarget(next);
             }
-            if (getOwner() instanceof ClashMob mob){
-                this.setLevel(mob.getLevel());
-            }
-            if (!(this.isEvoArmy() && this.getOwner().isAlive()) && this.isAlive() && this.isShadow()){
-                this.setHealth(0);
+            if (master instanceof ClashMob mob && getLevel() != mob.getLevel()) setLevel(mob.getLevel());
+            if (isShadow() && isAlive() && !(master instanceof SkeletonGeneral g && g.evolved() && g.isAlive())) {
+                setHealth(0);
             }
         } else if (this.isHealer()) {
             float pulse = 0.85F + 0.15F * (float) Math.sin(this.tickCount * 0.18D);
@@ -130,12 +143,14 @@ public class SkeletonServant extends AbstractClashSkeleton {
 
     @Override
     public void die(DamageSource damageSource) {
-        if (this.isEvoArmy() && !entityData.get(SHADOW)){
+        if (this.isEvoArmy() && !isShadow() && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             this.setHealth(getMaxHealth());
             this.playSound(CRSoundEvents.SKELETON_SOUL_CHANGE.get());
             this.playSound(CRSoundEvents.SKELETON_SOUL_HORN.get());
             this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.2D);
-            entityData.set(SHADOW,true);
+            entityData.set(SHADOW, true);
+            this.deathTime = 0;
+            SquadCombat.onConversion(this);
         }else {
             if (this.entityData.get(WITCH_HEALER) && this.getOwner() instanceof ClashWitch witch && witch.isAlive()){
                 // 治疗骷髅阵亡：生成魂烬飞回觉醒女巫身上为其回血（由信标接触时治疗，而非立即治疗）
@@ -145,10 +160,11 @@ public class SkeletonServant extends AbstractClashSkeleton {
         }
     }
 
-    @Nullable
-    public Entity getOwner(){
-        if (ownerUUID == null) return null;
-        return level() instanceof ServerLevel serverLevel ? serverLevel.getEntity(ownerUUID) : null;
+    @Override
+    public @Nullable LivingEntity getOwner() {
+        if (ownerUUID == null || !(level() instanceof ServerLevel server)) return null;
+        Entity owner = server.getEntity(ownerUUID);
+        return owner instanceof LivingEntity living && !(owner instanceof SkeletonServant) ? living : null;
     }
 
     /** 是否曾归属某个召唤者（孤立护卫判定：主人已死 / 被移除时仍继续战斗）。 */
@@ -199,11 +215,8 @@ public class SkeletonServant extends AbstractClashSkeleton {
 
     public boolean isShadow() {return entityData.get(SHADOW);}
 
-    public boolean isEvoArmy(){
-        if (getOwner() != null && getOwner() instanceof SkeletonGeneral gerry){
-            return gerry.isAlive() && gerry.evolved();
-        }else
-            return false;
+    public boolean isEvoArmy() {
+        return getOwner() instanceof SkeletonGeneral general && general.isAlive() && general.evolved();
     }
 
     public void setHealer(){
@@ -241,12 +254,6 @@ public class SkeletonServant extends AbstractClashSkeleton {
         super.registerCustomGoals(); // 保留近战攻击 Goal
         goalSelector.removeAllGoals(goal -> goal instanceof RandomStrollGoal);
         goalSelector.addGoal(3, new FollowSummonerGoal(this, 7.0D, 3.5D, 1.0D));
-    }
-
-    @Override
-    public boolean isAlliedTo(Entity entity) {
-        Entity owner = getOwner();
-        return owner != null ? owner.isAlliedTo(entity) : super.isAlliedTo(entity);
     }
 
     @Override

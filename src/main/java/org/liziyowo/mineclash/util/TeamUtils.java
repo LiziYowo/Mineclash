@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.util;
 
+import org.liziyowo.mineclash.entity.ai.SquadRelations;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Scoreboard;
@@ -16,7 +17,10 @@ public final class TeamUtils {
     }
 
     public static boolean isInSameTeam(Entity entity1, Entity entity2) {
-        return entity1.getTeam() != null && entity1.getTeam().isAlliedTo(entity2.getTeam());
+        if (entity1 == null || entity2 == null) return false;
+        var team = entity1.getTeam();
+        return (team != null && team.isAlliedTo(entity2.getTeam()))
+                || SquadRelations.sameSide(entity1, entity2);
     }
 
     public static void addEntityToTeam(Entity entity, String team) {

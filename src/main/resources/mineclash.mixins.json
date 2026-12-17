@@ -9,6 +9,8 @@
     "MobMixin",
     "MobInvoker",
     "GuardianMixin",
+    "ShadowMemoryMixin",
+    "WardenTargetMixin",
     "PlayerMixin"
   ],
   "injectors": {

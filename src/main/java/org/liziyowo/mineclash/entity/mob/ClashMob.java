@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.entity.ai.SquadRelations;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -58,6 +59,13 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity {
     }
 
     public abstract Rarity getRarity();
+
+    @Override
+    public boolean isAlliedTo(Entity other) {
+        return other != null && (super.isAlliedTo(other)
+                || SquadRelations.sameSide(this, other));
+    }
+
 
     @Override
     protected void registerGoals() {

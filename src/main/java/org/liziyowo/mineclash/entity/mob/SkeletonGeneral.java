@@ -99,12 +99,11 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements ShieldedMo
     @Override
     public void tick() {
         super.tick();
-        AttributeInstance knockback = this.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
-        if (!this.isShieldBroken()){
-            knockback.addOrUpdateTransientModifier(SHIELD_MODIFIER);
-        }else {
-            knockback.removeModifier(SHIELD_MODIFIER);
-        }
+        if (level().isClientSide) return;
+        AttributeInstance knockback = getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+        if (knockback == null || knockback.hasModifier(SHIELD_MODIFIER.id()) == !isShieldBroken()) return;
+        if (isShieldBroken()) knockback.removeModifier(SHIELD_MODIFIER);
+        else knockback.addTransientModifier(SHIELD_MODIFIER);
     }
 
     @Override

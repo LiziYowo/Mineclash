@@ -9,7 +9,6 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 
 /**
  * 索敌与目标筛选相关工具。
@@ -26,13 +25,9 @@ public final class TargetUtils {
     public static List<LivingEntity> getNearbyEntities(Entity centerEntity, boolean isSameTeam, double xRange, double yRange, double zRange) {
         AABB boundingBox = centerEntity.getBoundingBox().inflate(xRange, yRange, zRange);
 
-        return centerEntity.level().getEntitiesOfClass(LivingEntity.class, boundingBox)
-                .stream()
-                .filter(entity -> entity != centerEntity)
-                .filter(entity -> entity.canBeSeenAsEnemy())
-                .filter(entity -> isSameTeam == TeamUtils.isInSameTeam(centerEntity, entity))
-                .filter(entity -> !isPlayerInCreativeOrSpectator(entity))
-                .collect(Collectors.toList());
+        return centerEntity.level().getEntitiesOfClass(LivingEntity.class, boundingBox, entity ->
+                entity != centerEntity && entity.canBeSeenAsEnemy() && !isPlayerInCreativeOrSpectator(entity)
+                && isSameTeam == TeamUtils.isInSameTeam(centerEntity, entity));
     }
 
     /**
@@ -61,11 +56,8 @@ public final class TargetUtils {
                 center.x + r, center.y + yExtent, center.z + r
         );
 
-        return level.getEntitiesOfClass(LivingEntity.class, bounds)
-                .stream()
-                .filter(filter)
-                .filter(entity -> isWithinArea(center, r, h, shape, entity))
-                .collect(Collectors.toList());
+        return level.getEntitiesOfClass(LivingEntity.class, bounds,
+                entity -> isWithinArea(center, r, h, shape, entity) && filter.test(entity));
     }
 
     /**

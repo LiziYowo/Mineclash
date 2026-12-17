@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.mixins;
 
+import org.liziyowo.mineclash.entity.ai.SquadRelations;
 import org.liziyowo.mineclash.util.MobUtils;
 import org.liziyowo.mineclash.util.StatusEffectUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -21,6 +22,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin extends Entity implements CRVisualState {
+
+    @Inject(method = "setLastHurtByMob", at = @At("HEAD"), cancellable = true)
+    private void mineclash$ignoreShadow(LivingEntity attacker, CallbackInfo ci) {
+        if (SquadRelations.shadow(attacker)) ci.cancel();
+    }
 
     @Unique
     private boolean mineclash$poseLocked;

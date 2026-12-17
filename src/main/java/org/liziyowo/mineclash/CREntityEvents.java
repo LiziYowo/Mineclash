@@ -19,6 +19,8 @@ import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.liziyowo.mineclash.entity.ai.WitchTargeting;
+import org.liziyowo.mineclash.entity.ai.SquadCombat;
+import org.liziyowo.mineclash.entity.ai.SquadRelations;
 import org.liziyowo.mineclash.entity.mob.*;
 
 @EventBusSubscriber(modid = MineClash.MODID/*,bus = EventBusSubscriber.Bus.MOD*/)
@@ -30,6 +32,12 @@ public class CREntityEvents {
         Entity causer = event.getSource().getEntity();
         Entity direct = event.getSource().getDirectEntity();
         Entity entity = event.getEntity();
+        // 武器在前摇中换队，或法球在半路遇上己方新一波小骷髅，也不能结算友伤。
+        if (causer instanceof ClashMob && entity instanceof ClashMob && causer != entity
+                && SquadRelations.sameSide(causer, entity)) {
+            event.setCanceled(true);
+            return;
+        }
         if (causer != null){
             if (causer.getType().is(CREntityTypesProvider.BUILDING_DESTROYERS)){
                 if (entity.getType().is(CREntityTypesProvider.BUILDINGS)){
@@ -105,20 +113,21 @@ public class CREntityEvents {
         }
     }
 
-    /**
-     * 敌方索敌仲裁（{@link WitchTargeting}）：只仲裁“已经与女巫小队交战”的单位。
-     * 近战在当前小队内换更近、可见、合法的女巫 / 骷髅；远程保持首先选中的目标（短暂遮挡宽限 60 tick）。
-     * 不改变女巫自身的逃跑 / 走路 / 攻击间隔 / 射程 / 弹体。
-     */
+    @SubscribeEvent
+    public static void afterDamage(LivingDamageEvent.Post event) {
+        if (event.getNewDamage() > 0 && event.getSource().getEntity() instanceof SkeletonServant soldier)
+            SquadCombat.onHit(soldier, event.getEntity());
+    }
+
     @SubscribeEvent
     public static void onLivingChangeTarget(LivingChangeTargetEvent event) {
-        if (event.isCanceled()) {
-            return;
-        }
-        if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide()) {
-            return;
-        }
+        if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide()) return;
         LivingEntity proposed = event.getNewAboutToBeSetTarget();
+        if (proposed == null) return;
+        if (SquadRelations.shadow(proposed) || (mob instanceof ClashMob && SquadRelations.sameSide(mob, proposed))) {
+            event.setCanceled(true);
+            return;
+        }
         LivingEntity chosen = WitchTargeting.choose(mob, proposed);
         if (chosen != proposed) {
             event.setNewAboutToBeSetTarget(chosen);

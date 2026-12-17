@@ -1,6 +1,7 @@
 package org.liziyowo.mineclash.entity.mob;
 
 import org.liziyowo.mineclash.util.SplashUtils;
+import org.liziyowo.mineclash.util.TargetUtils;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -80,27 +81,16 @@ public class Valkyrie extends ClashMob {
 
         @Override
         protected void handleIdle(LivingEntity target) {
-            cooldownTicks--;
-            AABB box = target.getBoundingBox().inflate(attackRange*2,0,attackRange*2);
-            List<LivingEntity> list = mob.level().getEntitiesOfClass(LivingEntity.class,box);
-            list.removeIf(entity ->
-                    (entity.isAlliedTo(mob) && !mob.canAttack(entity)) ||
-                            (entity instanceof Player player && (player.isCreative() || player.isSpectator()))
-            );
-            double sumX = 0,sumY = 0,sumZ = 0;
-            for (LivingEntity entity : list){
-                sumX += entity.getX();
-                sumY += entity.getY();
-                sumZ += entity.getZ();
+            if (cooldownTicks > 0) cooldownTicks--;
+            // 接近敌群时才计算中心。空集合退回当前目标，防止坐标变成 NaN。
+            if (mob.tickCount % 5 == 0 || mob.getNavigation().isDone() && mob.tickCount % 3 == 0) {
+                AABB box = target.getBoundingBox().inflate(attackRange * 2, 0, attackRange * 2);
+                var group = mob.level().getEntitiesOfClass(LivingEntity.class, box, TargetUtils.enemyFilter(mob));
+                Vec3 center = Vec3.ZERO;
+                for (LivingEntity enemy : group) center = center.add(enemy.position());
+                center = group.isEmpty() ? target.position() : center.scale(1.0 / group.size());
+                mob.getNavigation().moveTo(center.x, center.y, center.z, moveSpeedModifier);
             }
-            int entityAmount = list.size();
-            Vec3 pos = new Vec3(sumX/entityAmount,sumY/entityAmount,sumZ/entityAmount);
-
-            Path path = mob.getNavigation().createPath(pos.x, pos.y, pos.z, 0);
-            if (path != null && path.canReach()){
-                mob.getNavigation().moveTo(path, moveSpeedModifier);
-            }
-
             if (!isCooldown()){
                 if (canPerformAttack(target)) {
                     attackState = AttackState.PRE_ATTACK;

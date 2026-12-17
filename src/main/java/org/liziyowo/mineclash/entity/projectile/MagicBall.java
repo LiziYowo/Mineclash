@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.projectile;
 
+import org.liziyowo.mineclash.util.TeamUtils;
 import org.liziyowo.mineclash.util.SplashUtils;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -46,9 +47,16 @@ public class MagicBall extends AbstractHurtingProjectile implements GeoEntity {
     }
 
     @Override
+    protected boolean canHitEntity(Entity candidate) {
+        // 跳过友方碰撞，让法球能越过自己刚召出来的前排。
+        return super.canHitEntity(candidate)
+                && !TeamUtils.isInSameTeam(this, candidate);
+    }
+
+    @Override
     protected void onHitEntity(EntityHitResult result) {
         super.onHitEntity(result);
-        if (!result.getEntity().isAlliedTo(this)){
+        if (!TeamUtils.isInSameTeam(this, result.getEntity())) {
             this.explode();
         }
     }

@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.entity.ai.SummonOrders;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -115,8 +116,7 @@ public class ClashWitch extends ClashMob implements ShieldedMob {
             }
 
             @Override
-            public void stop() {
-                super.stop();
+            protected void onWindupCancelled() {
                 mob.stopCharge();
             }
         });
@@ -165,7 +165,8 @@ public class ClashWitch extends ClashMob implements ShieldedMob {
                 this.entityData.set(HEAL_AURA, this.entityData.get(HEAL_AURA) - 1);
             }
 
-            if (preSpawnTicks-- > 0){
+            if (preSpawnTicks > 0) {
+                preSpawnTicks--;
                 ServerLevel serverLevel = (ServerLevel) this.level();
                 double spread = this.getBbWidth() * 0.6D;
                 serverLevel.sendParticles(ParticleTypes.SOUL,
@@ -215,7 +216,7 @@ public class ClashWitch extends ClashMob implements ShieldedMob {
             if (this.isAlive()){
                 spawnTicks++;
             }
-            if (this.getTarget()!=null){
+            if (isAlive() && SummonOrders.legal(this, getTarget())) {
                 if (spawnTicks == SUMMON_INTERVAL - SUMMON_CHARGE_TICKS){
                     preSpawnTicks = PRE_SPAWN_TICK;
                     this.stopTriggeredAnim("attack",null);
