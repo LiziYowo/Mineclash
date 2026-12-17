@@ -9,9 +9,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.liziyowo.mineclash.datagen.CRDamageTypeTagsProvider;
 import org.liziyowo.mineclash.datagen.CREntityTypesProvider;
 import net.minecraft.tags.DamageTypeTags;
-import org.liziyowo.mineclash.api.LevelMode;
 import net.minecraft.tags.EntityTypeTags;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -23,7 +21,6 @@ import org.liziyowo.mineclash.entity.ai.WitchTargeting;
 import org.liziyowo.mineclash.entity.ai.SquadCombat;
 import org.liziyowo.mineclash.entity.ai.SquadRelations;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
-import org.liziyowo.mineclash.entity.health.HealthLayerHost;
 import org.liziyowo.mineclash.entity.mob.*;
 
 @EventBusSubscriber(modid = MineClash.MODID/*,bus = EventBusSubscriber.Bus.MOD*/)
@@ -73,17 +70,8 @@ public class CREntityEvents {
     @SubscribeEvent
     public static void preLivingDamage(LivingDamageEvent.Pre event) {
         LivingEntity entity = event.getEntity();
-        DamageSource source = event.getSource();
-        float damage = event.getNewDamage();
-        double multiplier = CRLeveled.multiplier(entity);
-        boolean fromCard = CRLeveled.mode(entity) == LevelMode.CARD;
-        // 卡牌的生命和盾都以 1 级值保存。先把本次伤害换回 1 级，再扣盾、扣血。
-        // 老刷怪蛋保留原来的顺序，已经由外部模组缩放的单位倍率恒为 1。
-        if (fromCard) damage /= multiplier;
-        if (damage > 0 && entity instanceof HealthLayerHost host) {
-            damage = HealthLayers.absorb(host, source, damage);
-        }
-        event.setNewDamage(fromCard ? damage : (float) (damage / multiplier));
+        event.setNewDamage(HealthLayers.absorb(HealthLayers.layers(entity), event.getSource(),
+                event.getNewDamage(), CRLeveled.multiplier(entity)));
     }
 
     /**

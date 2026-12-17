@@ -2,7 +2,7 @@ package org.liziyowo.mineclash.api;
 
 /**
  * 谁负责计算伤害和血量？每个生物只选一种。
- * NATIVE 保留原生刷怪蛋与旧存档的计算顺序。CARD 让护盾也参与等级换算。
+ * NATIVE 与 CARD 使用相同的等级倍率。CARD 额外记录出牌玩家。
  * EXTERNAL 表示联动方已经写好了实际属性，本模组只显示等级与外观。
  */
 public enum LevelMode {

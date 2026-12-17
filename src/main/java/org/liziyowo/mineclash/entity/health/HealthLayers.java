@@ -28,9 +28,11 @@ public final class HealthLayers {
         return null;
     }
 
-    /** 按宿主提供的顺序结算。真盾破裂可抵消整次攻击，溢出生命只抵消自身剩余值。 */
-    public static float absorb(HealthLayerHost host, DamageSource source, float damage) {
-        for (HealthLayer layer : host.healthLayers()) {
+    /** 先按受击者等级减伤，再依次扣除各层，返回本体承受的伤害。 */
+    public static float absorb(List<HealthLayer> layers, DamageSource source, float incoming, double targetMultiplier) {
+        // 护盾、溢出生命和本体必须使用同一种单位。外部已缩放的实体传入 1。
+        float damage = (float) (incoming / targetMultiplier);
+        for (HealthLayer layer : layers) {
             if (damage <= 0) break;
             if (!layer.isActive() || !layer.canBlock(source)) continue;
             float available = layer.amount();

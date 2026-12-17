@@ -57,7 +57,7 @@ CardLevelApi.inherit(unit, child);
 
 血量动画按可见实体采样，使用游戏刻加帧内插值。近处单位后绘制，护盾和生命分别有各自的受击时间。觉醒皮卡的生命或额外生命**实际增加**时才触发 12 刻的闪光衰减，刷出和单纯改变比例不触发。主生命和可见层全满时，回血闪光播完再收起血条。可通过配置或样式强制常显。
 
-- [HealthLayers.absorb](../src/main/java/org/liziyowo/mineclash/entity/health/HealthLayers.java) 按宿主声明的顺序扣减每一层。真盾能挡住击碎它的那一击，溢出生命只抵扣实际剩余量。卡牌模式在扣盾前先把伤害换算回 1 级。原生模式保持原先的结算顺序。
+- [HealthLayers.absorb](../src/main/java/org/liziyowo/mineclash/entity/health/HealthLayers.java) 先按受击者等级换算本次伤害，再按宿主声明的顺序扣减各层。真盾能挡住击碎它的那一击，溢出生命只抵扣实际剩余量。原生单位和卡牌单位都只换算一次，外部已缩放单位的倍率为 1。以 2 级单位为例，受到 11 点伤害时先除以 1.1，若剩余 3 点溢出生命，本体只扣 7 点。
 - 盾条按 `amount() / maxAmount()` 填充。本体生命分母为实体生命上限。溢出段用自己上限计算比例，再按容量扩展主槽。比如 156 点生命、78 点溢出上限的皮卡，满溢时右侧多半根血条。一击打穿时先收完溢出拖尾，再降主槽。强化只加描边，保留原来的觉醒或英雄牌型。
 - [arena](../src/main/java/org/liziyowo/mineclash/client/healthbar/arena) 是默认显示路径。修改血量、护盾、受击、溢出和治疗的显示看 ArenaBarLayer。修改等级牌、皇冠和数字位置看 ArenaBadgeLayer。PlatePainter 只提交顶点。layer 包保留上游图层，支持附属和九宫格贴图样式。
 - [BarMotion](../src/main/java/org/liziyowo/mineclash/client/healthbar/BarMotion.java) 只处理时间和比例。可以直接在普通 JVM 中测试。

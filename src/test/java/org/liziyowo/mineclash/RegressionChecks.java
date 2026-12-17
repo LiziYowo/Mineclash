@@ -3,7 +3,7 @@ package org.liziyowo.mineclash;
 import org.liziyowo.mineclash.api.LevelMode;
 import org.liziyowo.mineclash.api.LevelScale;
 import org.liziyowo.mineclash.client.healthbar.BarMotion;
-import org.liziyowo.mineclash.entity.health.HealthLayerHost;
+import org.liziyowo.mineclash.entity.health.HealthLayer;
 import org.liziyowo.mineclash.entity.health.HealthLayerType;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
 import org.liziyowo.mineclash.entity.health.SimpleHealthLayer;
@@ -114,22 +114,34 @@ public final class RegressionChecks {
         var shield = SimpleHealthLayer.shield(() -> pools.armor, () -> 5, value -> pools.armor = value,
                 () -> pools.armor > 0, () -> true, source -> pools.canBlock,
                 source -> pools.blocks++, source -> pools.breaks++);
-        HealthLayerHost stack = () -> List.of(overflow, shield);
+        List<HealthLayer> stack = List.of(overflow, shield);
         close(overflow.amount() / overflow.maxAmount(), 1, "full extra");
         close(shield.amount() / shield.maxAmount(), 1, "full shield");
-        close(HealthLayers.absorb(stack, null, 7), 0, "extra first");
+        close(HealthLayers.absorb(stack, null, 7, 1), 0, "extra first");
         check(pools.extra == 3 && pools.armor == 5 && pools.blocks == 0, "only extra changed");
-        close(HealthLayers.absorb(stack, null, 4), 0, "one hit crosses layers");
+        close(HealthLayers.absorb(stack, null, 4, 1), 0, "one hit crosses layers");
         check(pools.extra == 0 && pools.armor == 4 && pools.blocks == 1, "one block event");
-        close(HealthLayers.absorb(stack, null, 20), 0, "real shield stops the breaking hit");
+        close(HealthLayers.absorb(stack, null, 20, 1), 0, "real shield stops the breaking hit");
         check(pools.armor == 0 && pools.breaks == 1, "one break event");
-        close(HealthLayers.absorb(stack, null, 20), 20, "broken shield");
+        close(HealthLayers.absorb(stack, null, 20, 1), 20, "broken shield");
         pools.extra = 3;
         pools.armor = 5;
         pools.canBlock = false;
-        close(HealthLayers.absorb(stack, null, 8), 5, "bypass shield after extra");
+        close(HealthLayers.absorb(stack, null, 8, 1), 5, "bypass shield after extra");
         check(pools.armor == 5 && pools.breaks == 1, "bypass has no break callback");
-        close(HealthLayers.absorb(() -> List.of(), null, 8), 8, "no layers");
+        // 同一击在 2 级原生/卡牌单位上应扣 10 点，外部已缩放单位仍扣 11 点。
+        for (LevelMode mode : LevelMode.values()) {
+            double multiplier = mode.multiplier(2);
+            int expected = mode == LevelMode.NATIVE || mode == LevelMode.CARD ? 10 : 11;
+            close(HealthLayers.absorb(List.of(), null, 11, multiplier), expected, "no layers " + mode);
+            pools.extra = 3;
+            close(HealthLayers.absorb(List.of(overflow), null, 11, multiplier), expected - 3, "overflow to HP " + mode);
+            pools.extra = 8;
+            pools.armor = 5;
+            pools.canBlock = true;
+            close(HealthLayers.absorb(stack, null, 11, multiplier), 0, "shield stops damage " + mode);
+            close(pools.armor, 13 - expected, "same mitigation before both layers " + mode);
+        }
     }
 
     /** 以觉醒皮卡 156 点生命、最多 78 点溢出生命的顺序重放。 */
