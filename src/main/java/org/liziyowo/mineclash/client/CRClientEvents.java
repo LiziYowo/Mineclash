@@ -86,13 +86,9 @@ public class CRClientEvents {
         if (level == null) {
             return;
         }
-        for (Entity entity : ((ClientLevel) level).entitiesForRendering()) {
-            if (!(entity instanceof LivingEntity living) || !StatusEffectUtils.isFrozen(living)) {
-                continue;
-            }
-            if (entity.distanceToSqr(mc.player) > 1024.0D) {
-                continue;
-            }
+        if (mc.player == null) return;
+        for (LivingEntity living : level.getEntitiesOfClass(LivingEntity.class, mc.player.getBoundingBox().inflate(32))) {
+            if (living.distanceToSqr(mc.player) > 1024 || !StatusEffectUtils.isFrozen(living)) continue;
             if (level.getRandom().nextInt(3) != 0) {
                 continue;
             }

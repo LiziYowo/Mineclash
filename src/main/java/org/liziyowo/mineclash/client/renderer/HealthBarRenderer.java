@@ -6,7 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
@@ -26,14 +26,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 生物头顶 HUD 渲染入口。
- *
- * <p>血条和护盾条在 {@code AFTER_LEVEL} 阶段绘制，晚于水、云和天气；等级牌与生命数字也在
- * 该阶段通过自定义 MC 字形着色器绘制，不再依赖实体渲染阶段和原版文字 shader。
- * 由于资源使用独立贴图，不能再依赖同一 RenderType 的顶点顺序：这里先收集可见实体上下文，
- * 再按图层顺序逐层渲染，并在每层结束后强制 flush，从而保证叠放顺序确定。</p>
- *
- * <p>等级牌和数字使用原版 MC 字体；底图/装饰层/文字层同样按注册顺序分批绘制。</p>
+ * 在 AFTER_LEVEL 采样一次可见单位，先画所有血槽，再画徽章和数字。
+ * 内建图集合并同类绘制，逐层提交使附属图层和旧资源包仍按注册顺序叠放。
  */
 public class HealthBarRenderer {
     private static final double RENDER_DISTANCE = 32.0D;
@@ -56,19 +50,11 @@ public class HealthBarRenderer {
 
         Quaternionf cameraOrientation = minecraft.getEntityRenderDispatcher().cameraOrientation();
         List<HealthBarContext> contexts = new ArrayList<>();
-        for (Entity entity : level.entitiesForRendering()) {
-            if (frustum != null && !frustum.isVisible(entity.getBoundingBox().inflate(1.0D))) {
-                continue;
-            }
-            if (!(entity instanceof LivingEntity livingEntity) || !livingEntity.isAlive()) {
-                continue;
-            }
-            if (livingEntity instanceof Player player && player.isLocalPlayer()) {
-                continue;
-            }
-            if (localPlayer.distanceToSqr(livingEntity) > RENDER_DISTANCE * RENDER_DISTANCE) {
-                continue;
-            }
+        AABB bounds = localPlayer.getBoundingBox().inflate(RENDER_DISTANCE);
+        for (LivingEntity livingEntity : level.getEntitiesOfClass(LivingEntity.class, bounds)) {
+            if (livingEntity == localPlayer || !livingEntity.isAlive()) continue;
+            if (localPlayer.distanceToSqr(livingEntity) > RENDER_DISTANCE * RENDER_DISTANCE) continue;
+            if (frustum != null && !frustum.isVisible(livingEntity.getBoundingBox().inflate(1))) continue;
             if (livingEntity.isInvisibleTo(localPlayer)) {
                 continue;
             }
@@ -79,17 +65,22 @@ public class HealthBarRenderer {
             HealthBarStyle style = HealthBarStyleSelector.barStyle(livingEntity);
             ShieldBarStyle shieldStyle = HealthBarStyleSelector.shieldStyle(livingEntity);
             HealthBarBadgeStyle badgeStyle = HealthBarStyleSelector.badgeStyle(livingEntity);
-            HealthBarLayout layout = HealthBarLayout.create(livingEntity, style, shieldStyle, badgeStyle);
+            HealthBarLayout layout = HealthBarLayout.create(livingEntity, style, shieldStyle, badgeStyle, partialTick);
 
-            double x = Mth.lerp(partialTick, entity.xOld, entity.getX()) - cameraPos.x;
-            double y = Mth.lerp(partialTick, entity.yOld, entity.getY()) - cameraPos.y;
-            double z = Mth.lerp(partialTick, entity.zOld, entity.getZ()) - cameraPos.z;
+            if (!layout.showBars() && (!layout.showBadge() || livingEntity instanceof ArmorStand)) continue;
+            double x = Mth.lerp(partialTick, livingEntity.xOld, livingEntity.getX()) - cameraPos.x;
+            double y = Mth.lerp(partialTick, livingEntity.yOld, livingEntity.getY()) - cameraPos.y;
+            double z = Mth.lerp(partialTick, livingEntity.zOld, livingEntity.getZ()) - cameraPos.z;
             PoseStack poseStack = new PoseStack();
             layout.applyWorldTransform(poseStack, x, y, z, cameraOrientation);
             contexts.add(new HealthBarContext(
                     livingEntity, layout, style, shieldStyle, badgeStyle, poseStack, buffer, partialTick));
         }
 
+        if (contexts.isEmpty()) return;
+        // 远处的先交给顶点缓冲。重叠时，距离观察者最近的等级牌在最上面。
+        if (contexts.size() > 1) contexts.sort(java.util.Comparator.comparingDouble(
+                (HealthBarContext entry) -> entry.entity().distanceToSqr(cameraPos)).reversed());
         boolean drawBars = CRConfig.ENABLE_HEALTH_BAR.get();
         for (HealthBarLayer layer : HealthBarLayerRegistry.barLayers()) {
             if (drawBars) {

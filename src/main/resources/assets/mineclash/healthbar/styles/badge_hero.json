@@ -1,4 +1,5 @@
 {
+  "arena": true,
   "type": "badge",
   "priority": 0,
   "tower": false,
@@ -15,14 +16,14 @@
     "top": 4,
     "bottom": 4
   },
-  "paddingX": 3,
-  "paddingY": 4,
+  "paddingX": 2,
+  "paddingY": 6.0,
   "gap": 0,
-  "minWidth": 0,
+  "minWidth": 18.5,
   "colorMode": "team",
   "color": "#FFFFFF",
   "textColor": "#FFFFFF",
   "textShadow": true,
   "topTexture": "mineclash:textures/gui/healthbar/badge_hero_crown.png",
-  "topHeight": 6
+  "topHeight": 10
 }

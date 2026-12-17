@@ -2,269 +2,95 @@ package org.liziyowo.mineclash.client.healthbar;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.ChatFormatting;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.scores.PlayerTeam;
 import org.joml.Quaternionf;
 import org.liziyowo.mineclash.CRConfig;
 import org.liziyowo.mineclash.CRLeveled;
+import org.liziyowo.mineclash.client.healthbar.layer.BadgeGeometry;
 import org.liziyowo.mineclash.client.renderer.RageScale;
+import org.liziyowo.mineclash.entity.mob.ClashMob;
+import org.liziyowo.mineclash.entity.mob.Guard;
+import org.liziyowo.mineclash.entity.mob.SkeletonGeneral;
+import org.liziyowo.mineclash.api.LevelMode;
 import org.liziyowo.mineclash.entity.mob.ShieldedMob;
 
-/**
- * 血条、护盾条与等级牌共用的布局结果。
- */
-public final class HealthBarLayout {
-    private static final double ANCHOR_OFFSET = 0.4D;
-    private static final float BASE_SCALE = 0.025F;
+/** 每帧按单位计算一次。徽章、轨道和数字共用同一个锚点与动画采样。 */
+public record HealthBarLayout(
+        float anchorY, float scale, float barWidth, float hpTop, float shieldTop, float componentHeight,
+        BarMotion.Frame motion, boolean showBars, int level, int hpColor, int shieldColor, int badgeColor,
+        boolean overheal, boolean arenaBar, boolean arenaBadge, BadgeGeometry.Box badge) {
 
-    private static final int SHIELD_COLOR = 0xFFCCCCCC;
-    private static final int BADGE_BG_COLOR = 0xFF66AAFF;
-    private static final float GRADIENT_SATURATION = 0.8F;
-    private static final float GRADIENT_VALUE = 0.9F;
-
-    private final float anchorY;
-    private final float scale;
-    private final float barWidth;
-    private final float hpTop;
-    private final float shieldTop;
-    private final float componentHeight;
-    private final float healthRatio;
-    private final float healthTrail;
-    private final float shieldRatio;
-    private final float shieldTrail;
-    private final boolean hasShield;
-    private final boolean showBars;
-    private final float hitFlash;
-    private final int level;
-    private final int hpColor;
-    private final int shieldColor;
-    private final int badgeColor;
-
-    private HealthBarLayout(
-            float anchorY,
-            float scale,
-            float barWidth,
-            float hpTop,
-            float shieldTop,
-            float componentHeight,
-            float healthRatio,
-            float healthTrail,
-            float shieldRatio,
-            float shieldTrail,
-            boolean hasShield,
-            boolean showBars,
-            float hitFlash,
-            int level,
-            int hpColor,
-            int shieldColor,
-            int badgeColor
-    ) {
-        this.anchorY = anchorY;
-        this.scale = scale;
-        this.barWidth = barWidth;
-        this.hpTop = hpTop;
-        this.shieldTop = shieldTop;
-        this.componentHeight = componentHeight;
-        this.healthRatio = healthRatio;
-        this.healthTrail = healthTrail;
-        this.shieldRatio = shieldRatio;
-        this.shieldTrail = shieldTrail;
-        this.hasShield = hasShield;
-        this.showBars = showBars;
-        this.hitFlash = hitFlash;
-        this.level = level;
-        this.hpColor = hpColor;
-        this.shieldColor = shieldColor;
-        this.badgeColor = badgeColor;
+    public static HealthBarLayout create(LivingEntity entity, HealthBarStyle bar, ShieldBarStyle armor,
+                                         HealthBarBadgeStyle emblem) {
+        return create(entity, bar, armor, emblem, 0);
     }
 
-    public static HealthBarLayout create(LivingEntity entity, HealthBarStyle barStyle, ShieldBarStyle shieldStyle,
-                                         HealthBarBadgeStyle badgeStyle) {
-        float maxHealth = entity.getMaxHealth();
-        float actualHealthRatio = Mth.clamp(entity.getHealth() / maxHealth, 0.0F, 1.0F);
-        float actualShieldRatio = shieldRatioOf(entity, maxHealth);
-        boolean actualHasShield = actualShieldRatio > 0.0F;
-        HealthBarAnimation.Snapshot animation = HealthBarAnimation.update(
-                entity, actualHealthRatio, actualShieldRatio, actualHasShield);
-        float healthRatio = animation.healthRatio();
-        float shieldRatio = animation.shieldRatio();
-        boolean hasShield = animation.shieldVisible();
-
-        boolean showBars = CRConfig.ENABLE_HEALTH_BAR.get()
-                && (healthRatio < 1.0F
-                || animation.healthTrail() < 1.0F
-                || hasShield
-                || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get()
-                || barStyle.showWhenFull());
-
-        float barWidth = barStyle.width();
-        float hpHeight = barStyle.showAsShield() ? shieldStyle.height() : barStyle.barHeight();
-        float hpTop = -hpHeight;
-        float shieldTop = hasShield ? hpTop - shieldStyle.gap() - shieldStyle.height() : 0.0F;
-        float componentTop = hasShield ? shieldTop : hpTop;
-        float componentHeight = -componentTop;
-
-        float rageScale = RageScale.forEntity(entity);
-        float anchorY = (float) ((entity.getBbHeight() + ANCHOR_OFFSET) * rageScale);
-        float scale = BASE_SCALE * rageScale;
-
-        Integer teamColor = CRConfig.USE_TEAM_COLOR_FOR_BAR.get() ? getTeamColor(entity) : null;
-        int hpColor = teamColor != null ? teamColor : healthGradientColor(actualHealthRatio);
-        int shieldColor = teamColor != null ? teamColor : SHIELD_COLOR;
-        int badgeColor = badgeStyle.colorMode() == HealthBarBadgeStyle.BadgeColorMode.FIXED
-                ? badgeStyle.color()
-                : (teamColor != null ? teamColor : BADGE_BG_COLOR);
-
-        return new HealthBarLayout(
-                anchorY,
-                scale,
-                barWidth,
-                hpTop,
-                shieldTop,
-                componentHeight,
-                healthRatio,
-                animation.healthTrail(),
-                shieldRatio,
-                animation.shieldTrail(),
-                hasShield,
-                showBars,
-                animation.hitFlash(),
-                CRLeveled.of(entity),
-                hpColor,
-                shieldColor,
-                badgeColor
-        );
-    }
-
-    /** 把已平移到实体的 PoseStack 放到血条/等级牌的屏幕对齐空间中。 */
-    public void applyWorldTransform(PoseStack poseStack, double x, double y, double z, Quaternionf cameraOrientation) {
-        poseStack.translate(x, y + anchorY, z);
-        poseStack.mulPose(cameraOrientation);
-        poseStack.scale(scale, -scale, scale);
-    }
-
-    public float barLeft() {
-        return -barWidth / 2.0F;
-    }
-
-    public float barWidth() {
-        return barWidth;
-    }
-
-    public float hpTop() {
-        return hpTop;
-    }
-
-    public float shieldTop() {
-        return shieldTop;
-    }
-
-    public float componentHeight() {
-        return componentHeight;
-    }
-
-    public float healthRatio() {
-        return healthRatio;
-    }
-
-    public float healthTrail() {
-        return healthTrail;
-    }
-
-    public float shieldRatio() {
-        return shieldRatio;
-    }
-
-    public float shieldTrail() {
-        return shieldTrail;
-    }
-
-    public boolean hasShield() {
-        return hasShield;
-    }
-
-    public boolean showBars() {
-        return showBars;
-    }
-
-    public float hitFlash() {
-        return hitFlash;
-    }
-
-    public int level() {
-        return level;
-    }
-
-    public int hpColor() {
-        return hpColor;
-    }
-
-    public int shieldColor() {
-        return shieldColor;
-    }
-
-    public int badgeColor() {
-        return badgeColor;
-    }
-
-    private static float shieldRatioOf(LivingEntity livingEntity, float maxHealth) {
-        if (livingEntity instanceof ShieldedMob shieldedMob && !shieldedMob.isShieldBroken()) {
-            return Mth.clamp(shieldedMob.getShieldHealth() / maxHealth, 0.0F, 1.0F);
+    public static HealthBarLayout create(LivingEntity entity, HealthBarStyle bar, ShieldBarStyle armor,
+                                         HealthBarBadgeStyle emblem, float partialTick) {
+        float max = Math.max(.01f, entity.getMaxHealth());
+        float shield = 0;
+        float base = entity.getHealth();
+        boolean extra = false;
+        if (entity instanceof ShieldedMob unit) {
+            extra = unit.isOverheal();
+            float points = unit.isShieldBroken() ? 0 : Math.max(0, unit.getShieldHealth());
+            if (extra) base -= points;
+            float capacity = unit.shieldCapacity();
+            shield = points / (capacity > 0 ? capacity : max);
         }
-        return 0.0F;
+        BarMotion.Frame frame = HealthBarAnimation.sample(entity, base / max, shield, partialTick);
+        boolean visible = CRConfig.ENABLE_HEALTH_BAR.get() && (frame.health() < 1 || frame.shieldVisible()
+                || frame.pulse() > 0 || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get() || bar.showWhenFull());
+        float hpTop = -(bar.showAsShield() ? armor.height() : bar.barHeight());
+        float shieldTop = frame.shieldVisible() ? hpTop - armor.gap() - armor.height() : hpTop;
+        float rage = RageScale.forEntity(entity, partialTick);
+        int color = sideColor(entity);
+        int tint = emblem.colorMode() == HealthBarBadgeStyle.BadgeColorMode.FIXED ? emblem.color() : color;
+        int level = CRLeveled.of(entity);
+        boolean arena = HealthBarStyleManager.arena(bar) &&
+                (!frame.shieldVisible() && !bar.showAsShield() || HealthBarStyleManager.arena(armor));
+        BadgeGeometry.Box badge = BadgeGeometry.measure(emblem, level, visible, bar.width(), -shieldTop);
+        // 羽冠、角和旗尖超出碰撞箱。只抬高标牌，不改变模型或受击范围。
+        float clearance = entity instanceof Guard || entity instanceof SkeletonGeneral ? .96f
+                : entity instanceof ClashMob || CRLeveled.mode(entity) != LevelMode.NATIVE ? .68f : .46f;
+        return new HealthBarLayout((entity.getBbHeight() + clearance) * rage, .025f * rage,
+                bar.width(), hpTop, shieldTop, -shieldTop, frame, visible, level,
+                color, extra ? 0xFFB082FF : 0xFF86FAFF, tint, extra, arena,
+                HealthBarStyleManager.arena(emblem), badge);
     }
 
-    private static Integer getTeamColor(LivingEntity livingEntity) {
-        PlayerTeam team = livingEntity.getTeam();
-        if (team == null) {
-            return null;
+    private static int sideColor(LivingEntity entity) {
+        PlayerTeam team = entity.getTeam();
+        if (team != null && CRConfig.USE_TEAM_COLOR_FOR_BAR.get()) {
+            ChatFormatting color = team.getColor();
+            if (color == ChatFormatting.RED || color == ChatFormatting.DARK_RED) return 0xFFFF435E;
+            if (color == ChatFormatting.BLUE || color == ChatFormatting.DARK_BLUE) return 0xFF29BDFF;
+            if (color != null && color.getColor() != null) return color.getColor() | 0xFF000000;
         }
-        ChatFormatting formatting = team.getColor();
-        Integer color = formatting != null ? formatting.getColor() : null;
-        return color != null ? color | 0xFF000000 : null;
+        // 无队伍时，原版敌对怪物用红色。不要把星级、剩余血量误读为阵营变化。
+        return entity instanceof Enemy && !(entity instanceof ClashMob)
+                && CRLeveled.mode(entity) == LevelMode.NATIVE ? 0xFFFF435E : 0xFF29BDFF;
     }
 
-    private static int healthGradientColor(float ratio) {
-        float hue = 120.0F * Mth.clamp(ratio, 0.0F, 1.0F);
-        return hsvToRgb(hue, GRADIENT_SATURATION, GRADIENT_VALUE);
+    public void applyWorldTransform(PoseStack stack, double x, double y, double z, Quaternionf camera) {
+        stack.translate(x, y + anchorY, z);
+        stack.mulPose(camera);
+        stack.scale(scale, -scale, scale);
+        // 徽章占左侧空间。整组居中，避免高等级的十位数字把条推到一侧。
+        if (showBars && showBadge()) stack.translate((badge.width() + badge.gap()) / 2, 0, 0);
     }
 
-    private static int hsvToRgb(float hue, float sat, float val) {
-        float c = val * sat;
-        float x = c * (1.0F - Math.abs((hue / 60.0F) % 2.0F - 1.0F));
-        float m = val - c;
-        float r;
-        float g;
-        float b;
-        if (hue < 60.0F) {
-            r = c;
-            g = x;
-            b = 0.0F;
-        } else if (hue < 120.0F) {
-            r = x;
-            g = c;
-            b = 0.0F;
-        } else if (hue < 180.0F) {
-            r = 0.0F;
-            g = c;
-            b = x;
-        } else if (hue < 240.0F) {
-            r = 0.0F;
-            g = x;
-            b = c;
-        } else if (hue < 300.0F) {
-            r = x;
-            g = 0.0F;
-            b = c;
-        } else {
-            r = c;
-            g = 0.0F;
-            b = x;
-        }
-        return 0xFF000000
-                | (int) ((r + m) * 255.0F + 0.5F) << 16
-                | (int) ((g + m) * 255.0F + 0.5F) << 8
-                | (int) ((b + m) * 255.0F + 0.5F);
+    public boolean showBadge() {
+        return CRConfig.ENABLE_LEVEL_BADGE.get() && (level > 1 || CRConfig.ALWAYS_RENDER_LEVEL.get());
     }
+
+    public float barLeft() { return -barWidth / 2; }
+    public float healthRatio() { return motion.health(); }
+    public float healthTrail() { return motion.trail(); }
+    public float shieldRatio() { return motion.shield(); }
+    public float shieldTrail() { return motion.shieldTrail(); }
+    public boolean hasShield() { return motion.shieldVisible(); }
+    public float hitFlash() { return motion.hit(); }
 }

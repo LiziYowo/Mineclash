@@ -149,6 +149,9 @@ public class RoyalRecruits extends ClashMeleeMob implements ShieldedMob {
     }
 
     @Override
+    public float shieldCapacity() { return DEFAULT_SHIELD_HEALTH; }
+
+    @Override
     public float getShieldHealth() {
         return entityData.get(SHIELD_HEALTH);
     }

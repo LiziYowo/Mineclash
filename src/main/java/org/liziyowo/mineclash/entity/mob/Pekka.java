@@ -25,7 +25,7 @@ public class Pekka extends ClashMeleeMob implements ShieldedMob {
 
     private static final EntityDataAccessor<Float> EXTRA_HEALTH = SynchedEntityData.defineId(Pekka.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Integer> GLOW_TICKS = SynchedEntityData.defineId(Pekka.class, EntityDataSerializers.INT);
-    private static final Float EXTRA_HEALTH_CAP = 0.5f;
+    private static final float EXTRA_HEALTH_CAP = 0.5f;
     /**
      * 被蝴蝶治疗时的强光总时长（tick）= 爬升 + 峰值维持 + 回落，之后回到常态微光。
      */
@@ -151,6 +151,12 @@ public class Pekka extends ClashMeleeMob implements ShieldedMob {
     public float getHealth() {
         return super.getHealth() + this.getShieldHealth();
     }
+
+    @Override
+    public float shieldCapacity() { return getMaxHealth() * EXTRA_HEALTH_CAP; }
+
+    @Override
+    public boolean isOverheal() { return true; }
 
     public float getShieldHealth() {
         return entityData.get(EXTRA_HEALTH);

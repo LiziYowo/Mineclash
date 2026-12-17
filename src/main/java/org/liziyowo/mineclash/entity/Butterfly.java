@@ -1,6 +1,7 @@
 package org.liziyowo.mineclash.entity;
 
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.DustColorTransitionOptions;
+import org.joml.Vector3f;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -43,10 +44,13 @@ public class Butterfly extends HealingOrb implements GeoEntity {
         this.init(owner, spawnPos, healAmount);
     }
 
+    private static final DustColorTransitionOptions HEAL_MOTE = new DustColorTransitionOptions(
+            new Vector3f(.54f, 1, .94f), new Vector3f(.57f, .28f, 1), .82f);
+
     @Override
     protected void onClientTick() {
         if (this.tickCount % 3 == 0) {
-            this.level().addParticle(ParticleTypes.HAPPY_VILLAGER,
+            this.level().addParticle(HEAL_MOTE,
                     this.getRandomX(0.3D), this.getRandomY(), this.getRandomZ(0.3D),
                     0.0D, 0.02D, 0.0D);
         }
@@ -84,17 +88,19 @@ public class Butterfly extends HealingOrb implements GeoEntity {
         entity.heal(amount);
         this.playSound(CRSoundEvents.EVOLVED_PEKKA_HEAL.get(), 1.0F, 1.0F);
         if (this.level() instanceof ServerLevel serverLevel) {
-            serverLevel.sendParticles(ParticleTypes.HEART,
-                    entity.getX(), entity.getY() + entity.getBbHeight() + 0.3D, entity.getZ(),
-                    3, 0.4D, 0.3D, 0.4D, 0.0D);
+            // 蝴蝶在护甲附近收束，给头顶的回血闪光和剩余生命留出空间。
+            serverLevel.sendParticles(HEAL_MOTE, entity.getX(), entity.getY(.65), entity.getZ(),
+                    8, .36, .17, .36, .035);
         }
         this.discard();
     }
 
+    private static final RawAnimation FLY = RawAnimation.begin().thenLoop("fly");
+
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "main", state -> {
-            state.setAnimation(RawAnimation.begin().thenLoop("fly"));
+            state.setAnimation(FLY);
             return PlayState.CONTINUE;
         }));
     }

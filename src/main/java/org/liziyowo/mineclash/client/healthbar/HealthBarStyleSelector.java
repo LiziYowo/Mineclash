@@ -1,5 +1,8 @@
 package org.liziyowo.mineclash.client.healthbar;
 
+import org.liziyowo.mineclash.CRLeveled;
+import org.liziyowo.mineclash.api.LevelMode;
+
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -36,8 +39,10 @@ public final class HealthBarStyleSelector {
         }
 
         float maxHealth = entity.getMaxHealth();
+        boolean hero = isHero(entity);
         for (HealthBarStyle style : styles) {
-            if (!style.tower() && style.minMaxHealth() <= maxHealth) {
+            if (!style.tower() && (style.minMaxHealth() <= maxHealth
+                    || hero && HealthBarStyleManager.arena(style) && style.segments() == 1)) {
                 return style;
             }
         }
@@ -65,61 +70,26 @@ public final class HealthBarStyleSelector {
             }
         }
         boolean tower = isTower(entity);
-        boolean hero = entity instanceof ClashMob clashMob && clashMob.heroic();
+        boolean hero = isHero(entity);
         boolean evolved = isEvolved(entity);
         // 护盾风格只在该实体当前仍有护盾时生效；护盾破碎后自动回落到
         // 勇者/觉醒/强化/普通中与该实体身份对应的等级牌。
-        boolean shield = entity instanceof ShieldedMob shieldedMob && !shieldedMob.isShieldBroken();
+        boolean shield = entity instanceof ShieldedMob shieldedMob && !shieldedMob.isOverheal() && !shieldedMob.isShieldBroken();
         boolean boosted = HealthBarOverrides.isBoosted(entity)
                 || (entity instanceof ClashMob clashMob && clashMob.boosted());
         List<HealthBarBadgeStyle> styles = HealthBarStyleManager.badgeStyles();
 
-        // 被技能升级的非护盾单位优先使用强化等级牌（覆盖勇者/觉醒外观）。
-        if (boosted && !tower && !shield) {
-            HealthBarBadgeStyle boostedStyle = find(styles, false, false, false, false, true);
-            if (boostedStyle != null) {
-                return boostedStyle;
-            }
+        // 每个候选只看一次，英雄/觉醒的识别优先于短时强化。资源包可提供精确组合。
+        HealthBarBadgeStyle exact = find(styles, tower, hero, evolved, shield, boosted);
+        if (exact != null) return exact;
+        if (hero || evolved) {
+            HealthBarBadgeStyle special = find(styles, tower, hero, !hero && evolved, shield, false);
+            if (special == null) special = find(styles, tower, hero, !hero && evolved, false, false);
+            if (special != null) return special;
         }
-        HealthBarBadgeStyle style = find(styles, tower, hero, evolved, shield, boosted);
-        if (style != null) {
-            return style;
-        }
-        if (boosted) {
-            style = find(styles, tower, hero, evolved, shield, false);
-            if (style != null) {
-                return style;
-            }
-        }
-        if (hero && shield) {
-            style = find(styles, tower, true, false, false, false);
-            if (style != null) {
-                return style;
-            }
-            style = find(styles, tower, false, false, true, false);
-            if (style != null) {
-                return style;
-            }
-        }
-        if (evolved && shield) {
-            style = find(styles, tower, false, true, false, false);
-            if (style != null) {
-                return style;
-            }
-            style = find(styles, tower, false, false, true, false);
-            if (style != null) {
-                return style;
-            }
-        }
-        style = find(styles, tower, false, false, false, false);
-        if (style != null) {
-            return style;
-        }
-        style = find(styles, false, false, false, false, false);
-        if (style != null) {
-            return style;
-        }
-        return styles.isEmpty() ? HealthBarBadgeStyle.DEFAULT : styles.get(0);
+        HealthBarBadgeStyle plain = find(styles, tower, false, false, shield, false);
+        if (plain == null) plain = find(styles, false, false, false, false, false);
+        return plain != null ? plain : HealthBarBadgeStyle.DEFAULT;
     }
 
     private static HealthBarBadgeStyle find(List<HealthBarBadgeStyle> styles, boolean tower, boolean hero,
@@ -132,8 +102,13 @@ public final class HealthBarStyleSelector {
         return null;
     }
 
+    // 英雄默认用长血槽。显式资源包覆写比这条规则优先。
+    private static boolean isHero(Entity entity) {
+        return CRLeveled.mode(entity) == LevelMode.HERO || entity instanceof ClashMob mob && mob.heroic();
+    }
+
     public static boolean isEvolved(Entity entity) {
-        return entity instanceof ClashMob clashMob && clashMob.evolved();
+        return CRLeveled.mode(entity) == LevelMode.EVOLVED || entity instanceof ClashMob clashMob && clashMob.evolved();
     }
 
     /** 目前只有真正的防御塔使用塔样式；Wall 等建筑仍走普通血条。 */

@@ -52,7 +52,7 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements ShieldedMo
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
-        builder.define(SHIELD_HEALTH,3.0f);
+        builder.define(SHIELD_HEALTH, shieldCapacity());
     }
 
     @Override
@@ -132,6 +132,9 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements ShieldedMo
     protected int getPostAttackTicks() {
         return 5;
     }
+
+    @Override
+    public float shieldCapacity() { return 3.0F; }
 
     @Override
     public float getShieldHealth() {

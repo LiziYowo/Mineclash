@@ -1,5 +1,7 @@
 package org.liziyowo.mineclash.client.healthbar;
 
+import org.liziyowo.mineclash.client.healthbar.layer.ArenaBadgeLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ArenaBarLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BadgeTrimLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BadgeTopLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BarFillLayer;
@@ -29,24 +31,25 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * 追加自定义图层。</p>
  */
 public final class HealthBarLayerRegistry {
+    // 同一单位只进一个绘制路径。第三方追加的图层仍然绘制在内建层之后。
     private static final List<HealthBarLayer> BAR_LAYERS = new CopyOnWriteArrayList<>(List.of(
-            new BarTrackLayer(),
-            new BarFillLayer(),
-            new ShieldTrackLayer(),
-            new ShieldFillLayer(),
-            new HealthDamageTrailLayer(),
-            new ShieldDamageTrailLayer(),
-            new SegmentDividerLayer(),
-            new HealthHitFlashLayer(),
-            new ShieldHitFlashLayer()
+            new ArenaBarLayer(),
+            textured(false, new BarTrackLayer(), new BarFillLayer(), new ShieldTrackLayer(), new ShieldFillLayer(),
+                    new HealthDamageTrailLayer(), new ShieldDamageTrailLayer(), new SegmentDividerLayer(),
+                    new HealthHitFlashLayer(), new ShieldHitFlashLayer())
     ));
     private static final List<HealthBarLayer> BADGE_LAYERS = new CopyOnWriteArrayList<>(List.of(
-            new LevelBadgeLayer(),
-            new BadgeTrimLayer(),
-            new BadgeTopLayer(),
-            new LevelTextLayer(),
-            new HealthNumberLayer()
+            new ArenaBadgeLayer(), textured(true, new LevelBadgeLayer(), new BadgeTrimLayer(), new BadgeTopLayer()),
+            new LevelTextLayer(), new HealthNumberLayer()
     ));
+
+    private static HealthBarLayer textured(boolean badge, HealthBarLayer... layers) {
+        return context -> {
+            if (badge ? context.layout().arenaBadge() : context.layout().arenaBar()) return;
+            for (HealthBarLayer layer : layers) layer.render(context);
+        };
+    }
+
     private static final List<HealthBarLayer> BAR_LAYER_VIEW = Collections.unmodifiableList(BAR_LAYERS);
     private static final List<HealthBarLayer> BADGE_LAYER_VIEW = Collections.unmodifiableList(BADGE_LAYERS);
 

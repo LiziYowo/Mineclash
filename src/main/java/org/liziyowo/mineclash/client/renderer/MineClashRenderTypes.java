@@ -15,7 +15,17 @@ public final class MineClashRenderTypes extends RenderStateShard {
     private static final ShaderStateShard HEALTH_BAR_SHADER =
             new ShaderStateShard(GameRenderer::getPositionTexColorShader);
 
-    /** 血条使用的带贴图渲染类型；每种贴图各缓存一个 RenderType。 */
+    // 数字、等级牌、血槽和动态色块共用同一张图集。线性采样只用于内置标牌。
+    public static final RenderType ARENA_UI = RenderType.create("mineclash_arena_ui",
+            DefaultVertexFormat.POSITION_TEX_COLOR, VertexFormat.Mode.QUADS, 65536,
+            RenderType.CompositeState.builder()
+                    .setShaderState(HEALTH_BAR_SHADER)
+                    .setTextureState(new TextureStateShard(ResourceLocation.fromNamespaceAndPath(
+                            "mineclash", "textures/gui/healthbar/arena.png"), true, false))
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY).setCullState(NO_CULL)
+                    .setDepthTestState(NO_DEPTH_TEST).setWriteMaskState(COLOR_WRITE).createCompositeState(false));
+
+    /** 兼容旧资源包。每种贴图只创建一个 RenderType。 */
     private static final Function<ResourceLocation, RenderType> HEALTH_BAR = Util.memoize(texture ->
             RenderType.create(
                     "mineclash_health_bar_" + texture.getNamespace() + "_" + texture.getPath(),

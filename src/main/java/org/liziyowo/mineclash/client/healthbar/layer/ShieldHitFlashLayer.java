@@ -18,10 +18,10 @@ public final class ShieldHitFlashLayer implements HealthBarLayer {
     public void render(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
         if (!layout.showBars() || !layout.hasShield() || layout.shieldRatio() <= 0.0F
-                || layout.hitFlash() <= 0.0F) {
+                || layout.motion().shieldHit() <= 0.0F) {
             return;
         }
-        int alpha = (int) (Math.min(1.0F, layout.hitFlash()) * MAX_ALPHA);
+        int alpha = (int) (Math.min(1.0F, layout.motion().shieldHit()) * MAX_ALPHA);
         if (alpha <= 0) {
             return;
         }

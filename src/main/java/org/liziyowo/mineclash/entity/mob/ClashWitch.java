@@ -301,6 +301,12 @@ public class ClashWitch extends ClashMob implements ShieldedMob {
     }
 
     @Override
+    public float shieldCapacity() { return getMaxHealth() * EXTRA_HEALTH_CAP; }
+
+    @Override
+    public boolean isOverheal() { return true; }
+
+    @Override
     public float getShieldHealth() {
         return this.entityData.get(EXTRA_HEALTH);
     }
