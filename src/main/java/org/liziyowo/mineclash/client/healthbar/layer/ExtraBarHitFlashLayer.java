@@ -9,26 +9,36 @@ import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
 /**
- * 护盾条填充。
+ * 附加生命层的受击白色闪光。
  */
-public final class ShieldFillLayer implements HealthBarLayer {
+public final class ExtraBarHitFlashLayer implements HealthBarLayer {
+    private static final float MAX_ALPHA = 160.0F;
+
     @Override
     public void render(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
-        if (!layout.showBars() || !layout.hasShield() || layout.shieldRatio() <= 0.0F) {
+        if (!layout.showBars() || layout.layerBars().isEmpty()) {
             return;
         }
         ShieldBarStyle style = context.shieldStyle();
         float inset = style.fillInset();
         float innerX = layout.barLeft() + inset;
-        float innerY = layout.shieldTop() + inset;
         float innerWidth = layout.barWidth() - inset * 2.0F;
         float innerHeight = style.height() - inset * 2.0F;
-        float fillWidth = innerWidth * layout.shieldRatio();
         VertexConsumer consumer = context.buffer().getBuffer(
                 MineClashRenderTypes.healthBar(style.fillTexture()));
-        HealthBarDraw.quad(consumer, context.matrix(),
-                innerX, innerY, fillWidth, innerHeight,
-                0.0F, 0.0F, 1.0F, 1.0F, layout.shieldColor());
+        for (HealthBarLayout.LayerBar bar : layout.layerBars()) {
+            if (bar.ratio() <= 0.0F || bar.hitFlash() <= 0.0F) {
+                continue;
+            }
+            int alpha = (int) (Math.min(1.0F, bar.hitFlash()) * MAX_ALPHA);
+            if (alpha <= 0) {
+                continue;
+            }
+            int color = (alpha << 24) | 0xFFFFFF;
+            HealthBarDraw.quad(consumer, context.matrix(),
+                    innerX, bar.top() + inset, innerWidth * bar.ratio(), innerHeight,
+                    0.0F, 0.0F, 1.0F, 1.0F, color);
+        }
     }
 }

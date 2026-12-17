@@ -81,7 +81,7 @@ public class Butterfly extends HealingOrb implements GeoEntity {
         if (entity instanceof Pekka pekka) {
             float postHealth = pekka.getHealth() + amount;
             if (postHealth > pekka.getMaxHealth()) {
-                pekka.setShieldHealth(postHealth - pekka.getMaxHealth());
+                pekka.setExtraHealth(postHealth - pekka.getMaxHealth());
             }
             pekka.triggerBladeGlow();
         }

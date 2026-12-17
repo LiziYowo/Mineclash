@@ -22,6 +22,8 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import org.liziyowo.mineclash.entity.ai.WitchTargeting;
 import org.liziyowo.mineclash.entity.ai.SquadCombat;
 import org.liziyowo.mineclash.entity.ai.SquadRelations;
+import org.liziyowo.mineclash.entity.health.HealthLayers;
+import org.liziyowo.mineclash.entity.health.HealthLayerHost;
 import org.liziyowo.mineclash.entity.mob.*;
 
 @EventBusSubscriber(modid = MineClash.MODID/*,bus = EventBusSubscriber.Bus.MOD*/)
@@ -78,12 +80,8 @@ public class CREntityEvents {
         // 卡牌的生命和盾都以 1 级值保存。先把本次伤害换回 1 级，再扣盾、扣血。
         // 老刷怪蛋保留原来的顺序，已经由外部模组缩放的单位倍率恒为 1。
         if (fromCard) damage /= multiplier;
-        if (damage > 0 && entity instanceof ShieldedMob shield
-                && shield.canShieldBlock(source) && !shield.isShieldBroken()) {
-            float before = shield.getShieldHealth();
-            boolean carry = damage >= before && shield.damagePassOn(source);
-            shield.shieldDamage(damage, source);
-            damage = carry ? damage - before : 0;
+        if (damage > 0 && entity instanceof HealthLayerHost host) {
+            damage = HealthLayers.absorb(host, source, damage);
         }
         event.setNewDamage(fromCard ? damage : (float) (damage / multiplier));
     }

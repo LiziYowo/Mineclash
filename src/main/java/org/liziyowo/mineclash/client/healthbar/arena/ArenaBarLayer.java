@@ -21,23 +21,36 @@ public final class ArenaBarLayer implements HealthBarLayer {
             default -> bar.hpColor();
         };
         float inset = bar.showBadge() && bar.arenaBadge() ? (context.badgeStyle().evolved() ? 5 : 2.8f) : 0;
-        float pulse = motion.pulse();
-        gauge(p,l,r,bar.hpTop(),0,inset,row,tint,motion.health(),motion.trail(),motion.hit(),
-                context.style().segments(),pulse,motion.progress());
-        if (bar.hasShield()) {
-            gauge(p,l,r,bar.shieldTop(),bar.shieldTop()+context.shieldStyle().height(),inset,row,
-                    bar.shieldColor(),motion.shield(),motion.shieldTrail(),motion.shieldHit(),1,
-                    bar.overheal() ? pulse : 0,motion.progress());
+        // 主槽和溢出生命共用外框。内部分隔线始终留在主槽满血位置。
+        float end = r + bar.overflowTrackWidth();
+        p.track(row,l-inset,bar.hpTop(),end,0);
+        float edge = bar.hasOverflowExtension() ? .5f : -bar.hpTop()*.14f;
+        gauge(p,l,r-edge,bar.hpTop(),0,inset,tint,motion.health(),motion.trail(),motion.hit(),
+                context.style().segments(),motion.pulse(),motion.progress());
+        if (bar.hasOverflowExtension()) {
+            float top = bar.hpTop()*.875f, bottom = bar.hpTop()*.235f;
+            float x = r+.5f;
+            float tail = end+bar.hpTop()*.14f;
+            float fill = Math.min(tail,r+bar.overflowFillWidth()+bar.hpTop()*.14f);
+            p.band(x,top,tail,bottom,bar.overflowTrailColor());
+            p.band(x,top,fill,bottom,mix(bar.overflowColor(),WHITE,motion.hit()*.62f));
+            p.band(r-.5f,top,r+.5f,bottom,0xFF14172E);
+            if (motion.pulse() > 0 && fill > x) heal(p,x,fill,top,bottom,motion.pulse(),motion.progress());
+        }
+        for (var shield : bar.layerBars()) {
+            float top = shield.top(), height = context.shieldStyle().height();
+            p.track(row,l-inset,top,r,top+height);
+            gauge(p,l,r-height*.14f,top,top+height,inset,shield.color(),
+                    shield.ratio(),shield.trail(),shield.hitFlash(),1,0,1);
         }
     }
 
-    private static void gauge(PlatePainter p, float l, float r, float t, float b, float inset, int row,
+    private static void gauge(PlatePainter p, float l, float r, float t, float b, float inset,
                               int tint, float ratio, float trail, float hit, int segments, float pulse, float phase) {
-        p.track(row,l-inset,t,r,b);
         float height = b-t;
         float left = inset == 0 ? l+height*.14f : l;
         float start = inset == 0 ? left : l-inset+height*.14f;
-        r -= height*.14f;
+        if (r <= left) return;
         t += height*.125f;
         b -= height*.235f;
         if (height < 8) p.band(start,t,r,b,0xFF211823);

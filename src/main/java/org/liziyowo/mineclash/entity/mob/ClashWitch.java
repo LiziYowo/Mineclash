@@ -11,7 +11,6 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -24,14 +23,21 @@ import org.liziyowo.mineclash.combat.AimMode;
 import org.liziyowo.mineclash.combat.RangedAttackProfile;
 import org.liziyowo.mineclash.combat.RangedAttackService;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
+import org.liziyowo.mineclash.entity.health.HealthLayer;
+import org.liziyowo.mineclash.entity.health.HealthLayerHost;
+import org.liziyowo.mineclash.entity.health.SimpleHealthLayer;
 import org.liziyowo.mineclash.entity.projectile.MagicBall;
 import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
 
-public class ClashWitch extends ClashMob implements ShieldedMob {
+import java.util.List;
+
+public class ClashWitch extends ClashMob implements HealthLayerHost {
 
     private static final EntityDataAccessor<Float> EXTRA_HEALTH = SynchedEntityData.defineId(ClashWitch.class, EntityDataSerializers.FLOAT);
     private static final float EXTRA_HEALTH_CAP = 0.75F;
+    private final HealthLayer overflowLayer = SimpleHealthLayer.overflow(this::getExtraHealth, this::setExtraHealth);
+    private final List<HealthLayer> healthLayers = List.of(overflowLayer);
 
     private static final EntityDataAccessor<Integer> ATTACK_TICK = SynchedEntityData.defineId(ClashWitch.class, EntityDataSerializers.INT);
 
@@ -136,14 +142,14 @@ public class ClashWitch extends ClashMob implements ShieldedMob {
     @Override
     public void addAdditionalSaveData(CompoundTag compound) {
         super.addAdditionalSaveData(compound);
-        compound.putFloat("ExtraHealth",getShieldHealth());
+        compound.putFloat("ExtraHealth",getExtraHealth());
         compound.putInt("SpawnCount",this.spawnCount);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag compound) {
         super.readAdditionalSaveData(compound);
-        this.setShieldHealth(compound.getFloat("ExtraHealth"));
+        this.setExtraHealth(compound.getFloat("ExtraHealth"));
         this.spawnCount = compound.getInt("SpawnCount");
     }
 
@@ -290,45 +296,27 @@ public class ClashWitch extends ClashMob implements ShieldedMob {
         }
         float postHealth = this.getHealth() + healAmount;
         if (postHealth > this.getMaxHealth()){
-            setShieldHealth(postHealth-getMaxHealth());
+            setExtraHealth(postHealth-getMaxHealth());
         }
         super.heal(healAmount);
     }
 
     @Override
     public float getHealth() {
-        return super.getHealth()+getShieldHealth();
+        return super.getHealth()+getExtraHealth();
     }
 
-    @Override
-    public float shieldCapacity() { return getMaxHealth() * EXTRA_HEALTH_CAP; }
-
-    @Override
-    public boolean isOverheal() { return true; }
-
-    @Override
-    public float getShieldHealth() {
+    public float getExtraHealth() {
         return this.entityData.get(EXTRA_HEALTH);
     }
 
-    @Override
-    public void setShieldHealth(float amount) {
+    public void setExtraHealth(float amount) {
         this.entityData.set(EXTRA_HEALTH,Math.min(amount,getMaxHealth()*EXTRA_HEALTH_CAP));
     }
 
     @Override
-    public void onShieldBlock(DamageSource source) {
-
-    }
-
-    @Override
-    public void onShieldBreak(DamageSource source) {
-
-    }
-
-    @Override
-    public boolean canShieldBlock(DamageSource source) {
-        return true;
+    public List<HealthLayer> healthLayers() {
+        return healthLayers;
     }
 
     @Override

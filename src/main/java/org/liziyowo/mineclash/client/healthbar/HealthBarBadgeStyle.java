@@ -16,7 +16,6 @@ public record HealthBarBadgeStyle(
         boolean hero,
         boolean evolved,
         boolean shield,
-        boolean boosted,
         ResourceLocation texture,
         ResourceLocation trimTexture,
         ResourceLocation topTexture,
@@ -47,17 +46,15 @@ public record HealthBarBadgeStyle(
         FIXED
     }
 
-    public boolean matches(boolean tower, boolean hero, boolean evolved, boolean shield, boolean boosted) {
+    public boolean matches(boolean tower, boolean hero, boolean evolved, boolean shield) {
         return this.tower == tower
                 && this.hero == hero
                 && this.evolved == evolved
-                && this.shield == shield
-                && this.boosted == boosted;
+                && this.shield == shield;
     }
 
     public static final HealthBarBadgeStyle DEFAULT = new HealthBarBadgeStyle(
             0,
-            false,
             false,
             false,
             false,

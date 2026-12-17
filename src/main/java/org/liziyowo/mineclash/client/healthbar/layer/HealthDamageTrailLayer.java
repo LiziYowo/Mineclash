@@ -35,7 +35,7 @@ public final class HealthDamageTrailLayer implements HealthBarLayer {
         float barHeight = asShield ? shieldStyle.height() : style.barHeight();
         float innerX = layout.barLeft() + inset;
         float innerY = layout.hpTop() + inset;
-        float innerWidth = layout.barWidth() - inset * 2.0F;
+        float innerWidth = layout.mainFillWidth(inset);
         float innerHeight = barHeight - inset * 2.0F;
         ResourceLocation texture = asShield ? shieldStyle.fillTexture() : style.fillTexture();
         VertexConsumer consumer = context.buffer().getBuffer(MineClashRenderTypes.healthBar(texture));

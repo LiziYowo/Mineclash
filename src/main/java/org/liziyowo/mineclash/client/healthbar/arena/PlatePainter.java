@@ -18,7 +18,13 @@ final class PlatePainter {
     private final Matrix4f pose;
 
     PlatePainter(HealthBarContext context) {
-        vertices = context.buffer().getBuffer(MineClashRenderTypes.ARENA_UI);
+        this(context, false);
+    }
+
+    PlatePainter(HealthBarContext context, boolean silhouette) {
+        vertices = context.buffer().getBuffer(silhouette
+                ? MineClashRenderTypes.badgeSilhouette(MineClashRenderTypes.ARENA_ATLAS)
+                : MineClashRenderTypes.ARENA_UI);
         pose = context.matrix();
     }
 

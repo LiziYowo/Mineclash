@@ -21,4 +21,8 @@ public record HealthBarContext(
     public Matrix4f matrix() {
         return poseStack.last().pose();
     }
+
+    public HealthBarContext withBuffer(MultiBufferSource replacement) {
+        return new HealthBarContext(entity, layout, style, shieldStyle, badgeStyle, poseStack, replacement, partialTick);
+    }
 }

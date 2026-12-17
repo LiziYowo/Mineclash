@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.client.healthbar.arena;
 
+import org.liziyowo.mineclash.client.healthbar.BadgeBoostRenderer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
 
@@ -11,18 +12,25 @@ public final class ArenaBadgeLayer implements HealthBarLayer {
         if (!layout.arenaBadge() || !layout.showBadge()) return;
         var style = context.badgeStyle();
         var box = layout.badge();
-        var p = new PlatePainter(context);
         int row = PlatePainter.row(layout.badgeColor());
         int color = row == 2 ? layout.badgeColor() : PlatePainter.WHITE;
         float x = box.textX(), y = box.textY();
         int cell = style.shield() ? (style.evolved() ? 5 : 2)
-                : style.evolved() ? 1 : style.boosted() ? 4 : 0;
+                : style.evolved() ? 1 : 0;
+        float w = box.width()+2, h = box.bodyHeight()+2;
+        // 强化只增加外轮廓，不覆盖英雄、觉醒或持盾身份。
+        if (layout.boosted() && BadgeBoostRenderer.shader() != null) {
+            var boost = new PlatePainter(context, true);
+            boost.icon(cell,row,w*2,h*2,x,y,w+2,h+2,0xFFFFCA45);
+            if (style.hero()) boost.icon(3,0,48,24,x,box.bodyTop()-box.topHeight()*.47f,
+                    26,box.topHeight()*1.2f+2,0xFFFFCA45);
+        }
+        var p = new PlatePainter(context);
         if (style.hero()) {
             p.icon(3,0,48,24,x,box.bodyTop()-box.topHeight()*.47f,
                     24,box.topHeight()*1.2f,PlatePainter.WHITE);
         }
         // 牌体四周多取 2 像素透明边，保留抗锯齿边缘。
-        float w = box.width()+2, h = box.bodyHeight()+2;
         p.icon(cell,row,w*2,h*2,x,y,w,h,color);
         // 画面里数字略向左上压。窄的「11」空白最多，宽字组合收一点，防止墨线碰边。
         float shift = style.hero() ? .2f : style.shield() ? .65f : 1.15f;

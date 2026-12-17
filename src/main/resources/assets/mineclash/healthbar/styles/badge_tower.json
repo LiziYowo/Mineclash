@@ -5,7 +5,6 @@
   "hero": false,
   "evolved": false,
   "shield": false,
-  "boosted": false,
   "texture": "mineclash:textures/gui/healthbar/tower_badge.png",
   "slice": {
     "textureWidth": 24,

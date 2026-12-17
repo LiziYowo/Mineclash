@@ -1,21 +1,26 @@
 package org.liziyowo.mineclash.client.healthbar;
 
-import org.liziyowo.mineclash.client.healthbar.arena.ArenaBadgeLayer;
-import org.liziyowo.mineclash.client.healthbar.arena.ArenaBarLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BadgeTrimLayer;
+import org.liziyowo.mineclash.client.healthbar.arena.ArenaBarLayer;
+import org.liziyowo.mineclash.client.healthbar.arena.ArenaBadgeLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.BadgeBoostLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BadgeTopLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BarFillLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BarTrackLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ExtraBarDamageTrailLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ExtraBarFillLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ExtraBarHitFlashLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ExtraBarTrackLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.HealthDamageTrailLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.HealthHitFlashLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.HealthNumberLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.LevelBadgeLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.LevelTextLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.OverflowDamageTrailLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.OverflowDividerLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.OverflowFillLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.OverflowHitFlashLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.SegmentDividerLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ShieldDamageTrailLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ShieldFillLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ShieldHitFlashLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ShieldTrackLayer;
 
 import java.util.Collections;
 import java.util.List;
@@ -31,16 +36,18 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * 追加自定义图层。</p>
  */
 public final class HealthBarLayerRegistry {
-    // arena 子包负责内置队色图集。layer 中原有的公开类继续供旧资源包和附属使用。
-    // 一个样式仅进入其中一条路径。扩展回调始终排在内建图层之后。
+    // 内置图集与资源包分开绘制。二者都使用同一份生命层和动画数据。
     private static final List<HealthBarLayer> BAR_LAYERS = new CopyOnWriteArrayList<>(List.of(
             new ArenaBarLayer(),
-            textured(false, new BarTrackLayer(), new BarFillLayer(), new ShieldTrackLayer(), new ShieldFillLayer(),
-                    new HealthDamageTrailLayer(), new ShieldDamageTrailLayer(), new SegmentDividerLayer(),
-                    new HealthHitFlashLayer(), new ShieldHitFlashLayer())
+            textured(false, new BarTrackLayer(), new BarFillLayer(), new OverflowFillLayer(),
+                    new ExtraBarTrackLayer(), new ExtraBarFillLayer(), new HealthDamageTrailLayer(),
+                    new OverflowDamageTrailLayer(), new ExtraBarDamageTrailLayer(), new SegmentDividerLayer(),
+                    new OverflowDividerLayer(), new HealthHitFlashLayer(), new OverflowHitFlashLayer(),
+                    new ExtraBarHitFlashLayer())
     ));
     private static final List<HealthBarLayer> BADGE_LAYERS = new CopyOnWriteArrayList<>(List.of(
-            new ArenaBadgeLayer(), textured(true, new LevelBadgeLayer(), new BadgeTrimLayer(), new BadgeTopLayer()),
+            new ArenaBadgeLayer(),
+            textured(true, new BadgeBoostLayer(), new LevelBadgeLayer(), new BadgeTrimLayer(), new BadgeTopLayer()),
             new LevelTextLayer(), new HealthNumberLayer()
     ));
 

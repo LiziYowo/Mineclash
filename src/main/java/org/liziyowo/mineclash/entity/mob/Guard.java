@@ -15,10 +15,16 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import org.liziyowo.mineclash.CRSoundEvents;
+import org.liziyowo.mineclash.entity.health.HealthLayer;
+import org.liziyowo.mineclash.entity.health.HealthLayerHost;
+import org.liziyowo.mineclash.entity.health.HealthLayers;
+import org.liziyowo.mineclash.entity.health.SimpleHealthLayer;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
 
-public class Guard extends AbstractClashSkeleton implements ShieldedMob{
+import java.util.List;
+
+public class Guard extends AbstractClashSkeleton implements HealthLayerHost{
     private static final RawAnimation SHIELD_BREAK = RawAnimation.begin()
             .then("shield.break", Animation.LoopType.PLAY_ONCE).thenLoop("shield.broken");
 
@@ -27,6 +33,17 @@ public class Guard extends AbstractClashSkeleton implements ShieldedMob{
     private static final AttributeModifier SHIELD_MODIFIER = new AttributeModifier(ResourceLocation.withDefaultNamespace("shield"), 0.5, AttributeModifier.Operation.ADD_VALUE);
 
     private static final EntityDataAccessor<Float> SHIELD_HEALTH = SynchedEntityData.defineId(Guard.class, EntityDataSerializers.FLOAT);
+
+    private final HealthLayer shieldLayer = SimpleHealthLayer.shield(
+            this::getShieldHealth,
+            this::setShieldHealth,
+            () -> !this.isShieldBroken(),
+            () -> true,
+            HealthLayers::defaultCanBlock,
+            this::onShieldBlock,
+            this::onShieldBreak
+    );
+    private final List<HealthLayer> healthLayers = List.of(shieldLayer);
 
     public Guard(EntityType<? extends AbstractClashSkeleton> entityType, Level level) {
         super(entityType, level);
@@ -81,31 +98,33 @@ public class Guard extends AbstractClashSkeleton implements ShieldedMob{
     }
 
     @Override
-    public float shieldCapacity() { return DEFAULT_SHIELD_HEALTH; }
+    public float layerCapacity(HealthLayer layer) {
+        return layer == shieldLayer ? DEFAULT_SHIELD_HEALTH : 0;
+    }
 
-    @Override
     public float getShieldHealth() {
         return entityData.get(SHIELD_HEALTH);
     }
 
-    @Override
     public void setShieldHealth(float amount) {
         entityData.set(SHIELD_HEALTH, amount);
     }
 
-    @Override
     public void onShieldBlock(DamageSource source) {
         playSound(SoundEvents.SHIELD_BLOCK, 1.0F, 0.8F+random.nextFloat()*0.4F);
     }
 
-    @Override
     public void onShieldBreak(DamageSource source) {
         playSound(CRSoundEvents.GUARD_SHIELD_BREAK.get());
     }
 
+    public boolean isShieldBroken() {
+        return getShieldHealth() <= 0.0F;
+    }
+
     @Override
-    public boolean damagePassOn(DamageSource source) {
-        return false;
+    public List<HealthLayer> healthLayers() {
+        return healthLayers;
     }
 
     @Override
