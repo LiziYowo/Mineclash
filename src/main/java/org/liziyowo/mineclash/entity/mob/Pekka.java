@@ -16,9 +16,7 @@ import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.entity.Butterfly;
-import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
-import software.bernie.geckolib.animation.AnimationState;
 
 public class Pekka extends ClashMeleeMob implements ShieldedMob {
 
@@ -203,10 +201,9 @@ public class Pekka extends ClashMeleeMob implements ShieldedMob {
     }
 
     @Override
-    protected  <T extends GeoAnimatable> PlayState attackController(AnimationState<T> state) {
-        state.getController().triggerableAnim("attack_evo",RawAnimation.begin().thenPlay("attack"));
-        state.getController().triggerableAnim("attack_right",RawAnimation.begin().thenPlay("attack_1"));
-        state.getController().triggerableAnim("attack_left",RawAnimation.begin().thenPlay("attack_2"));
-        return PlayState.STOP;
+    protected void configureAttack(AnimationController<ClashMob> attack) {
+        attack.triggerableAnim("attack_evo", RawAnimation.begin().thenPlay("attack"));
+        attack.triggerableAnim("attack_right", RawAnimation.begin().thenPlay("attack_1"));
+        attack.triggerableAnim("attack_left", RawAnimation.begin().thenPlay("attack_2"));
     }
 }

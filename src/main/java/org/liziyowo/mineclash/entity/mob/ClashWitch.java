@@ -22,9 +22,7 @@ import org.liziyowo.mineclash.combat.RangedAttackService;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.projectile.MagicBall;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
 
 public class ClashWitch extends ClashMob implements ShieldedMob {
@@ -338,10 +336,10 @@ public class ClashWitch extends ClashMob implements ShieldedMob {
         return CRSoundEvents.WITCH_STEP.get();
     }
 
-    protected  <T extends GeoAnimatable> PlayState attackController(AnimationState<T> state) {
-        state.getController().triggerableAnim("attack",RawAnimation.begin().thenPlay("attack"));
-        state.getController().triggerableAnim("summon_1",RawAnimation.begin().thenPlay("summon_1"));
-        state.getController().triggerableAnim("summon_2",RawAnimation.begin().thenPlay("summon_2"));
-        return PlayState.STOP;
+    @Override
+    protected void configureAttack(AnimationController<ClashMob> attack) {
+        super.configureAttack(attack);
+        attack.triggerableAnim("summon_1", RawAnimation.begin().thenPlay("summon_1"));
+        attack.triggerableAnim("summon_2", RawAnimation.begin().thenPlay("summon_2"));
     }
 }

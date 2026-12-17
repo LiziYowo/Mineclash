@@ -23,9 +23,7 @@ import org.liziyowo.mineclash.entity.Soulmote;
 import org.liziyowo.mineclash.entity.ai.FollowSummonerGoal;
 import org.liziyowo.mineclash.entity.ai.SummonOrders;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.animation.PlayState;
+import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
 
 import java.util.UUID;
@@ -257,9 +255,9 @@ public class SkeletonServant extends AbstractClashSkeleton {
     }
 
     @Override
-    protected  <T extends GeoAnimatable> PlayState attackController(AnimationState<T> state) {
-        state.getController().triggerableAnim("attack_1", RawAnimation.begin().thenPlay("attack_1"));
-        state.getController().triggerableAnim("attack_2",RawAnimation.begin().thenPlay("attack_2"));
-        return super.attackController(state);
+    protected void configureAttack(AnimationController<ClashMob> attack) {
+        super.configureAttack(attack);
+        attack.triggerableAnim("attack_1", RawAnimation.begin().thenPlay("attack_1"));
+        attack.triggerableAnim("attack_2", RawAnimation.begin().thenPlay("attack_2"));
     }
 }

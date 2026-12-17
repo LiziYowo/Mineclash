@@ -27,16 +27,12 @@ import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.projectile.MusketBullet;
 import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.util.GeckoLibUtil;
 
 public class EliteMusketeer extends ClashMob {
-    /**
-     * <a href="https://clashroyale.fandom.com/wiki/Three_Musketeers">...</a>
-     */
-    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+    private static final RawAnimation PREPARED_IDLE = RawAnimation.begin().thenLoop("fireidle");
+
     private static final EntityDataAccessor<Integer> MUSKETEER_TYPE = SynchedEntityData.defineId(EliteMusketeer.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> PREPARED = SynchedEntityData.defineId(EliteMusketeer.class, EntityDataSerializers.BOOLEAN);
     private static final RangedAttackProfile RANGED_PROFILE = RangedAttackProfile.builder(TrajectoryMode.STRAIGHT)
@@ -206,37 +202,27 @@ public class EliteMusketeer extends ClashMob {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this,"main",5,this::mainController));
-        controllers.add(new AnimationController<>(this,"attack",this::attackController));
-        controllers.add(new AnimationController<>(this,"eyes",5,this::eyesController));
+        super.registerControllers(controllers);
+        controllers.add(new AnimationController<>(this, "eyes", 5, state -> PlayState.STOP)
+                .triggerableAnim("blink", RawAnimation.begin().thenPlay("blink")));
     }
 
+    @Override
+    protected void configureMain(AnimationController<ClashMob> main) {
+        main.triggerableAnim("death", RawAnimation.begin().thenPlayAndHold("death"));
+    }
+
+    @Override
     protected <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
-        if (state.isMoving()) {
-            state.setAnimation(RawAnimation.begin().thenLoop("walk"));
-        }
-        else  {
-            if (this.isPrepared()) {
-                state.setAnimation(RawAnimation.begin().thenLoop("fireidle"));
-            }
-            else {
-                state.setAnimation(RawAnimation.begin().thenLoop("idle"));
-            }
-        }
-        state.getController().triggerableAnim("death",RawAnimation.begin().thenPlayAndHold("death"));
-        return PlayState.CONTINUE;
+        if (!state.isMoving() && isPrepared()) return state.setAndContinue(PREPARED_IDLE);
+        return super.mainController(state);
     }
 
-    protected <T extends GeoAnimatable> PlayState attackController (AnimationState<T> state) {
-        state.getController().setAnimationSpeed(2.0d);
-        state.getController().triggerableAnim("prepare",RawAnimation.begin().thenPlay("startattack"));
-        state.getController().triggerableAnim("attack",RawAnimation.begin().thenPlay("attack"));
-        state.getController().triggerableAnim("fire",RawAnimation.begin().thenPlay("fire"));
-        return PlayState.STOP;
-    }
-
-    private <T extends EliteMusketeer> PlayState eyesController (AnimationState<T> state) {
-        state.getController().triggerableAnim("blink",RawAnimation.begin().thenPlay("blink"));
-        return PlayState.STOP;
+    @Override
+    protected void configureAttack(AnimationController<ClashMob> attack) {
+        super.configureAttack(attack);
+        attack.setAnimationSpeed(2.0D);
+        attack.triggerableAnim("prepare", RawAnimation.begin().thenPlay("startattack"));
+        attack.triggerableAnim("fire", RawAnimation.begin().thenPlay("fire"));
     }
 }

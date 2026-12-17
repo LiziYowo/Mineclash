@@ -15,9 +15,7 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
-import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
-import software.bernie.geckolib.animation.AnimationState;
 
 import java.util.EnumSet;
 
@@ -142,10 +140,10 @@ public class MiniPekka extends ClashMeleeMob {
         return CRSoundEvents.PEKKA_DEATH.get();
     }
 
-    protected  <T extends GeoAnimatable> PlayState attackController(AnimationState<T> state) {
-        super.attackController(state);
-        state.getController().triggerableAnim("skill",RawAnimation.begin().thenPlay("skill"));
-        return PlayState.STOP;
+    @Override
+    protected void configureAttack(AnimationController<ClashMob> attack) {
+        super.configureAttack(attack);
+        attack.triggerableAnim("skill", RawAnimation.begin().thenPlay("skill"));
     }
 
     static class PancakeGoal extends Goal {

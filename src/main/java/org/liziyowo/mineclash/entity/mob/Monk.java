@@ -28,6 +28,18 @@ import software.bernie.geckolib.animation.*;
 import java.util.EnumSet;
 
 public class Monk extends ClashMob {
+    private static final RawAnimation SKILL_IDLE = RawAnimation.begin().thenLoop("idle_skill");
+    private static final RawAnimation[] COMBO_WALKS = comboLoops("walk");
+    private static final RawAnimation[] COMBO_IDLES = comboLoops("idle");
+
+    private static RawAnimation[] comboLoops(String name) {
+        return new RawAnimation[] {
+                RawAnimation.begin().thenLoop(name + 1),
+                RawAnimation.begin().thenLoop(name + 2),
+                RawAnimation.begin().thenLoop(name + 3)
+        };
+    }
+
     private static final EntityDataAccessor<Integer> COMBO = SynchedEntityData.defineId(Monk.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> SKILL_ACTIVE = SynchedEntityData.defineId(Monk.class, EntityDataSerializers.BOOLEAN);
     private final float COMBO_DAMAGE_MODIFIER = 3.0f;
@@ -179,7 +191,7 @@ public class Monk extends ClashMob {
     }
 
     private int getCombo(){
-        return this.getEntityData().get(COMBO) % 3 + 1;
+        return Math.floorMod(this.getEntityData().get(COMBO), 3) + 1;
     }
 
     public boolean isSkillActive(){
@@ -260,28 +272,23 @@ public class Monk extends ClashMob {
     }
 
     @Override
-    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this,"main",5,this::mainController));
-        controllers.add(new AnimationController<>(this,"attack",this::attackController));
+    protected void configureMain(AnimationController<ClashMob> main) {
+        main.triggerableAnim("skill_start", RawAnimation.begin().thenPlay("skill_start"));
+        main.triggerableAnim("skill_out", RawAnimation.begin().thenPlay("skill_out"));
     }
 
-    protected  <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
-        if (this.isSkillActive()){
-            state.setAnimation(RawAnimation.begin().thenLoop("idle_skill"));
-        }else if (state.isMoving()){
-            state.setAnimation(RawAnimation.begin().thenLoop("walk"+this.getCombo()));
-        } else {
-            state.setAnimation(RawAnimation.begin().thenLoop("idle"+this.getCombo()));
-        }
-        state.getController().triggerableAnim("skill_start",RawAnimation.begin().thenPlay("skill_start"));
-        state.getController().triggerableAnim("skill_out",RawAnimation.begin().thenPlay("skill_out"));
-        return PlayState.CONTINUE;
+    @Override
+    protected <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
+        if (isSkillActive()) return state.setAndContinue(SKILL_IDLE);
+        RawAnimation[] loops = state.isMoving() ? COMBO_WALKS : COMBO_IDLES;
+        return state.setAndContinue(loops[getCombo() - 1]);
     }
 
-    protected  <T extends GeoAnimatable> PlayState attackController(AnimationState<T> state) {
-        for (int i=1;i<=3;i++){
-            state.getController().triggerableAnim("attack"+i,RawAnimation.begin().thenPlay("attack"+i));
+    @Override
+    protected void configureAttack(AnimationController<ClashMob> attack) {
+        for (int i = 1; i <= 3; i++) {
+            String name = "attack" + i;
+            attack.triggerableAnim(name, RawAnimation.begin().thenPlay(name));
         }
-        return PlayState.STOP;
     }
 }

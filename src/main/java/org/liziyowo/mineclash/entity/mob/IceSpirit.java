@@ -33,10 +33,7 @@ import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.IceBlast;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.util.SplashUtils;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
-import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.List;
 
@@ -57,8 +54,6 @@ public class IceSpirit extends ClashMob {
                     1
             ))
             .build();
-
-    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     public IceSpirit(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -136,26 +131,11 @@ public class IceSpirit extends ClashMob {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this,"main",this::mainController));
-    }
-
-    @Override
-    protected <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
-        if (state.isMoving()){
-            state.setAnimation(RawAnimation.begin().thenLoop("walk"));
-        }
-        else state.setAnimation(RawAnimation.begin().thenLoop("idle"));
-
-        state.getController().triggerableAnim("launch",RawAnimation.begin().thenPlay("jump"))
-                .triggerableAnim("explode",RawAnimation.begin().thenPlayAndHold("explode"))
-                .triggerableAnim("death",RawAnimation.begin().thenPlayAndHold("death"));
-
-        return PlayState.CONTINUE;
-    }
-
-    @Override
-    public AnimatableInstanceCache getAnimatableInstanceCache() {
-        return cache;
+        // 冰精灵只有一条动作轨道，起跳和爆炸都覆盖全身。
+        controllers.add(new AnimationController<ClashMob>(this, "main", this::mainController)
+                .triggerableAnim("launch", RawAnimation.begin().thenPlay("jump"))
+                .triggerableAnim("explode", RawAnimation.begin().thenPlayAndHold("explode"))
+                .triggerableAnim("death", RawAnimation.begin().thenPlayAndHold("death")));
     }
 
     private void explode(LivingEntity target) {

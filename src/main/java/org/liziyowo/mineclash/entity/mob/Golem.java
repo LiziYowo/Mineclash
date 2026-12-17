@@ -37,6 +37,9 @@ import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 public class Golem extends PathfinderMob implements GeoEntity {
+    private static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
+    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
+
     AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     private static final EntityDataAccessor<Integer> SIZE = SynchedEntityData.defineId(Golem.class, EntityDataSerializers.INT);
@@ -234,24 +237,14 @@ public class Golem extends PathfinderMob implements GeoEntity {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this,"main",5,this::mainController));
-        controllers.add(new AnimationController<>(this,"attack",this::attackController));
+        controllers.add(new AnimationController<>(this, "main", 5, this::mainController));
+        controllers.add(new AnimationController<>(this, "attack", state -> PlayState.STOP)
+                .triggerableAnim("attack_right", RawAnimation.begin().thenPlay("attack_1"))
+                .triggerableAnim("attack_left", RawAnimation.begin().thenPlay("attack_2")));
     }
 
     private <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
-        if (state.isMoving()){
-            state.setAnimation(RawAnimation.begin().thenLoop("walk"));
-        }
-        else {
-            state.setAnimation(RawAnimation.begin().thenLoop("idle"));
-        }
-        return PlayState.CONTINUE;
-    }
-
-    private <T extends GeoAnimatable> PlayState attackController(AnimationState<T> state) {
-        state.getController().triggerableAnim("attack_right",RawAnimation.begin().thenPlay("attack_1"));
-        state.getController().triggerableAnim("attack_left",RawAnimation.begin().thenPlay("attack_2"));
-        return PlayState.STOP;
+        return state.setAndContinue(state.isMoving() ? WALK : IDLE);
     }
 
     @Override

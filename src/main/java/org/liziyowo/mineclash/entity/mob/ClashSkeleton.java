@@ -19,6 +19,8 @@ import software.bernie.geckolib.animation.*;
 import java.util.List;
 
 public class ClashSkeleton extends AbstractClashSkeleton{
+    private static final RawAnimation EMERGE_ANIMATION = RawAnimation.begin().then("emerge", Animation.LoopType.PLAY_ONCE);
+
     /*
     https://clashroyale.fandom.com/wiki/Skeletons
     https://clashroyale.fandom.com/wiki/Skeletons/Evolution
@@ -130,19 +132,13 @@ public class ClashSkeleton extends AbstractClashSkeleton{
     }
 
     @Override
-    protected  <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
-        if (isEmerging()) {
-            state.setAnimation(RawAnimation.begin()
-                    .then("emerge", Animation.LoopType.PLAY_ONCE));
-        }else super.mainController(state);
-        return PlayState.CONTINUE;
+    protected <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
+        return isEmerging() ? state.setAndContinue(EMERGE_ANIMATION) : super.mainController(state);
     }
 
     @Override
-    protected  <T extends GeoAnimatable> PlayState attackController(AnimationState<T> state) {
-        state.getController().triggerableAnim("attack_1",RawAnimation.begin().thenPlay("attack_1"));
-        state.getController().triggerableAnim("attack_2",RawAnimation.begin().thenPlay("attack_2"));
-        return PlayState.STOP;
+    protected void configureAttack(AnimationController<ClashMob> attack) {
+        attack.triggerableAnim("attack_1", RawAnimation.begin().thenPlay("attack_1"));
+        attack.triggerableAnim("attack_2", RawAnimation.begin().thenPlay("attack_2"));
     }
 }
-

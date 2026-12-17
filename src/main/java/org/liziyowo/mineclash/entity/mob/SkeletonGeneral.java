@@ -23,6 +23,8 @@ import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
 
 public class SkeletonGeneral extends AbstractClashSkeleton implements ShieldedMob{
+    private static final RawAnimation SHIELD_BREAK = RawAnimation.begin()
+            .then("shield.break", Animation.LoopType.PLAY_ONCE).thenLoop("shield.broken");
 
     private static final AttributeModifier SHIELD_MODIFIER = new AttributeModifier(ResourceLocation.withDefaultNamespace("shield"), 0.5, AttributeModifier.Operation.ADD_VALUE);
 
@@ -182,17 +184,14 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements ShieldedMo
         controllers.add(new AnimationController<>(this,"shield",this::shieldController));
     }
     @Override
-    protected  <T extends GeoAnimatable> PlayState attackController(AnimationState<T> state) {
-        state.getController().triggerableAnim("evo_attack", RawAnimation.begin().thenPlay("attack"));
-        state.getController().triggerableAnim("attack_1", RawAnimation.begin().thenPlay("attack_1"));
-        state.getController().triggerableAnim("attack_2",RawAnimation.begin().thenPlay("attack_2"));
-        return super.attackController(state);
+    protected void configureAttack(AnimationController<ClashMob> attack) {
+        super.configureAttack(attack);
+        attack.triggerableAnim("evo_attack", RawAnimation.begin().thenPlay("attack"));
+        attack.triggerableAnim("attack_1", RawAnimation.begin().thenPlay("attack_1"));
+        attack.triggerableAnim("attack_2", RawAnimation.begin().thenPlay("attack_2"));
     }
 
     private <T extends GeoAnimatable> PlayState shieldController(AnimationState<T> state) {
-        if (isShieldBroken()){
-            state.setAnimation(RawAnimation.begin().then("shield.break", Animation.LoopType.PLAY_ONCE).thenLoop("shield.broken"));
-        }
-        return PlayState.CONTINUE;
+        return isShieldBroken() ? state.setAndContinue(SHIELD_BREAK) : PlayState.STOP;
     }
 }

@@ -25,6 +25,10 @@ import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.AnimationState;
 
 public class RoyalRecruits extends ClashMeleeMob implements ShieldedMob {
+    private static final RawAnimation CHARGE_ANIMATION = RawAnimation.begin().thenLoop("charge");
+
+    private static final RawAnimation SHIELD_BREAK = RawAnimation.begin()
+            .then("break", Animation.LoopType.PLAY_ONCE).thenLoop("broken");
 
     /*
     https://clashroyale.fandom.com/wiki/Royal_Recruits
@@ -232,19 +236,13 @@ public class RoyalRecruits extends ClashMeleeMob implements ShieldedMob {
         controllers.add(new AnimationController<>(this, "shield",  this::shieldController));
     }
 
-    protected  <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
-        if (state.isMoving() && this.isCharging()) {
-            state.setAnimation(RawAnimation.begin().thenLoop("charge"));
-        } else
-            super.mainController(state);
-
-        return PlayState.CONTINUE;
+    @Override
+    protected <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
+        if (state.isMoving() && isCharging()) return state.setAndContinue(CHARGE_ANIMATION);
+        return super.mainController(state);
     }
 
     private <T extends GeoAnimatable> PlayState shieldController(AnimationState<T> state) {
-        if (isShieldBroken()){
-            state.setAnimation(RawAnimation.begin().then("break", Animation.LoopType.PLAY_ONCE).thenLoop("broken"));
-        }
-        return PlayState.CONTINUE;
+        return isShieldBroken() ? state.setAndContinue(SHIELD_BREAK) : PlayState.STOP;
     }
 }

@@ -42,6 +42,8 @@ import java.util.EnumSet;
 import java.util.List;
 
 public class MegaKnight extends ClashMob{
+    private static final RawAnimation JUMP_ANIMATION = RawAnimation.begin().thenPlay("jump_ready").thenLoop("jump");
+
     private GenericAttackGoal meleeGoal;
     private static final EntityDataAccessor<Boolean> JUMPING = SynchedEntityData.defineId(MegaKnight.class, EntityDataSerializers.BOOLEAN);
     private int attackCounts = 0;
@@ -139,18 +141,16 @@ public class MegaKnight extends ClashMob{
         return this.evolved() ? CRSoundEvents.EVOLVED_MEGA_KNIGHT_HIT.get() : CRSoundEvents.MEGA_KNIGHT_HIT.get();
     }
 
-    protected  <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
-        if (this.entityData.get(JUMPING)) {
-            state.setAnimation(RawAnimation.begin().thenPlay("jump_ready").thenLoop("jump"));
-        }else super.mainController(state);
-        return PlayState.CONTINUE;
+    @Override
+    protected <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
+        return entityData.get(JUMPING) ? state.setAndContinue(JUMP_ANIMATION) : super.mainController(state);
     }
 
-    protected  <T extends GeoAnimatable> PlayState attackController(AnimationState<T> state) {
-        state.getController().triggerableAnim("attack",RawAnimation.begin().thenPlay("attack"));
-        state.getController().triggerableAnim("uppercut",RawAnimation.begin().thenPlay("uppercut"));
-        state.getController().triggerableAnim("jump_end",RawAnimation.begin().thenPlay("jump_end"));
-        return PlayState.STOP;
+    @Override
+    protected void configureAttack(AnimationController<ClashMob> attack) {
+        super.configureAttack(attack);
+        attack.triggerableAnim("uppercut", RawAnimation.begin().thenPlay("uppercut"));
+        attack.triggerableAnim("jump_end", RawAnimation.begin().thenPlay("jump_end"));
     }
 
     static class JumpAttackGoal extends Goal {

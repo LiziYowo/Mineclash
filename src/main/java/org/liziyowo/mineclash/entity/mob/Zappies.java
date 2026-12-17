@@ -15,17 +15,9 @@ import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.network.ZapBoltPayload;
 import org.liziyowo.mineclash.network.ZapImpactPayload;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
-import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.util.GeckoLibUtil;
 
 public class Zappies extends ClashMob {
-    /**
-    * <a href="https://clashroyale.fandom.com/wiki/Zappies">...</a>
-    */
-    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     public Zappies(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -113,34 +105,18 @@ public class Zappies extends ClashMob {
     }
 
     @Override
-    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this,"main",5,this::mainController));
-        controllers.add(new AnimationController<>(this,"attack",this::attackController));
+    protected void configureMain(AnimationController<ClashMob> main) {
+        main.triggerableAnim("death", RawAnimation.begin().thenPlayAndHold("death"));
     }
 
-    protected <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state){
-        if (state.isMoving()){
-            state.setAnimation(RawAnimation.begin().thenLoop("walk"));
-        }
-        else state.setAnimation(RawAnimation.begin().thenLoop("idle"));
-
-        state.getController().triggerableAnim("death",RawAnimation.begin().thenPlayAndHold("death"));
-        return PlayState.CONTINUE;
-    }
-
-    protected <T extends GeoAnimatable> PlayState attackController(AnimationState<T> state){
-        state.getController().setAnimationSpeed(1.5d);
-        state.getController().triggerableAnim("attack",RawAnimation.begin().thenPlay("attack"));
-        return PlayState.STOP;
+    @Override
+    protected void configureAttack(AnimationController<ClashMob> attack) {
+        super.configureAttack(attack);
+        attack.setAnimationSpeed(1.5D);
     }
 
     @Override
     protected @Nullable SoundEvent getDeathSound() {
         return CRSoundEvents.ZAPPIES_DEATH.get();
-    }
-
-    @Override
-    public AnimatableInstanceCache getAnimatableInstanceCache() {
-        return cache;
     }
 }

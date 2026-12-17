@@ -19,6 +19,8 @@ import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
 
 public class Guard extends AbstractClashSkeleton implements ShieldedMob{
+    private static final RawAnimation SHIELD_BREAK = RawAnimation.begin()
+            .then("shield.break", Animation.LoopType.PLAY_ONCE).thenLoop("shield.broken");
 
     private static final float DEFAULT_SHIELD_HEALTH = 10.0F;
 
@@ -121,9 +123,6 @@ public class Guard extends AbstractClashSkeleton implements ShieldedMob{
     }
 
     private <T extends GeoAnimatable> PlayState shieldController(AnimationState<T> state) {
-        if (isShieldBroken()){
-            state.setAnimation(RawAnimation.begin().then("shield.break", Animation.LoopType.PLAY_ONCE).thenLoop("shield.broken"));
-        }
-        return PlayState.CONTINUE;
+        return isShieldBroken() ? state.setAndContinue(SHIELD_BREAK) : PlayState.STOP;
     }
 }

@@ -28,7 +28,10 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 public abstract class ClashMob extends PathfinderMob implements GeoEntity {
 
-    AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
+    // 只复用只读的动作定义。控制器和播放进度必须由每个实体自己的缓存持有。
+    protected static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
+    protected static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
+    private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     private static final EntityDataAccessor<Boolean> EVOLVED = SynchedEntityData.defineId(ClashMob.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> HEROIC = SynchedEntityData.defineId(ClashMob.class, EntityDataSerializers.BOOLEAN);
@@ -196,23 +199,29 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity {
 
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "main",5, this::mainController));
-        controllers.add(new AnimationController<>(this,"attack",this::attackController));
+        AnimationController<ClashMob> main = new AnimationController<>(this, "main", 5, this::mainController);
+        AnimationController<ClashMob> attack = new AnimationController<>(this, "attack", this::attackController);
+        configureMain(main);
+        configureAttack(attack);
+        controllers.add(main);
+        controllers.add(attack);
     }
 
-    protected  <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
-        if (state.isMoving()) {
-            state.setAnimation(RawAnimation.begin()
-                    .thenLoop("walk"));
-        } else {
-            state.setAnimation(RawAnimation.begin()
-                    .thenLoop("idle"));
-        }
-        return PlayState.CONTINUE;
+    /** 每个控制器创建时只调用一次。死亡等特殊动作应在这里登记，避免漏掉首帧之前的事件。 */
+    protected void configureMain(AnimationController<ClashMob> main) {
     }
 
-    protected  <T extends GeoAnimatable> PlayState attackController(AnimationState<T> state) {
-        state.getController().triggerableAnim("attack",RawAnimation.begin().thenPlay("attack"));
+    /** 有独立招式的兵种覆写此方法。保留默认攻击时，先调用 super.configureAttack。 */
+    protected void configureAttack(AnimationController<ClashMob> attack) {
+        attack.triggerableAnim("attack", RawAnimation.begin().thenPlay("attack"));
+    }
+
+    /** 每帧只选取要播放的循环。 */
+    protected <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
+        return state.setAndContinue(state.isMoving() ? WALK : IDLE);
+    }
+
+    protected <T extends GeoAnimatable> PlayState attackController(AnimationState<T> state) {
         return PlayState.STOP;
     }
 
