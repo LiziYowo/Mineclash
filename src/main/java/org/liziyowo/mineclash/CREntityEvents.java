@@ -66,7 +66,9 @@ public class CREntityEvents {
         Entity attacker = event.getSource().getEntity();
         Entity entity = event.getEntity();
         DamageSource source = event.getSource();
-        float damage = event.getNewDamage();
+        // 受击者等级减伤必须先于生命层吸收，否则护盾/额外生命会按原始伤害扣除，
+        // 而本体生命最后才除以等级倍率，导致两类生命受到的等级保护不一致。
+        float damage = (float) (event.getNewDamage() / CRLeveled.multiplier(entity));
         if (entity instanceof HealthLayerHost host) {
             float remaining = damage;
             for (HealthLayer layer : host.healthLayers()) {
@@ -95,8 +97,9 @@ public class CREntityEvents {
                 remaining -= amount;
             }
             event.setNewDamage(remaining);
+        } else {
+            event.setNewDamage(damage);
         }
-        event.setNewDamage((float) (event.getNewDamage() / CRLeveled.multiplier(entity)));
     }
 
     /**
