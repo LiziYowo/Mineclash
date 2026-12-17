@@ -36,7 +36,11 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
 
     private static final EntityDataAccessor<Float> EXTRA_HEALTH = SynchedEntityData.defineId(ClashWitch.class, EntityDataSerializers.FLOAT);
     private static final float EXTRA_HEALTH_CAP = 0.75F;
-    private final HealthLayer overflowLayer = SimpleHealthLayer.overflow(this::getExtraHealth, this::setExtraHealth);
+    private final HealthLayer overflowLayer = SimpleHealthLayer.overflow(
+            this::getExtraHealth,
+            () -> this.getMaxHealth() * EXTRA_HEALTH_CAP,
+            this::setExtraHealth
+    );
     private final List<HealthLayer> healthLayers = List.of(overflowLayer);
 
     private static final EntityDataAccessor<Integer> ATTACK_TICK = SynchedEntityData.defineId(ClashWitch.class, EntityDataSerializers.INT);

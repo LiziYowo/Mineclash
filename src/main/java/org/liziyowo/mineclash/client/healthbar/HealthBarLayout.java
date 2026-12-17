@@ -43,16 +43,19 @@ public record HealthBarLayout(
         float base = entity.getHealth();
         // 女巫和皮卡的 getHealth 已经包含额外生命，先扣除，避免在两段中重复显示。
         for (var layer : layers) if (layer.type() == HealthLayerType.OVERFLOW) base -= layer.amount();
-        var frame = HealthBarAnimation.sample(entity, base / max, layers, max, partialTick);
+        var frame = HealthBarAnimation.sample(entity, base / max, layers, partialTick);
 
         float hpTop = -(bar.showAsShield() ? armor.height() : bar.barHeight());
         float top = hpTop, extra = 0, trail = 0;
         List<LayerBar> shields = new ArrayList<>();
-        for (var layer : frame.layers()) {
+        for (int i = 0; i < layers.size(); i++) {
+            var layer = frame.layers().get(i);
             if (!layer.visible()) continue;
             if (layer.type() == HealthLayerType.OVERFLOW) {
-                extra += layer.ratio();
-                trail += layer.trail();
+                // 层内按独立上限归一化，右侧长度再换回主血条的比例。
+                float capacity = Math.max(0, layers.get(i).maxAmount()) / max;
+                extra += layer.ratio() * capacity;
+                trail += layer.trail() * capacity;
             } else {
                 top -= armor.gap() + armor.height();
                 shields.add(new LayerBar(layer.type(), top, layer.ratio(), layer.trail(), 0xFF86FAFF, layer.hit()));

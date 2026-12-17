@@ -40,7 +40,11 @@ public class Pekka extends ClashMeleeMob implements HealthLayerHost {
     /** 峰值维持时长 tick（渲染层用，不参与同步） */
     public static final float GLOW_HOLD_TICKS = 10.0F;
     private boolean attackAnim = true;
-    private final HealthLayer overflowLayer = SimpleHealthLayer.overflow(this::getExtraHealth, this::setExtraHealth);
+    private final HealthLayer overflowLayer = SimpleHealthLayer.overflow(
+            this::getExtraHealth,
+            () -> this.getMaxHealth() * EXTRA_HEALTH_CAP,
+            this::setExtraHealth
+    );
     private final List<HealthLayer> healthLayers = List.of(overflowLayer);
 
     public Pekka(EntityType<? extends PathfinderMob> entityType, Level level) {

@@ -1,6 +1,6 @@
 # MineClash 联动分支开发指南
 
-本分支从 [LiziYowo/Mineclash 的 0e64126](https://github.com/LiziYowo/Mineclash/tree/0e641261da5c6f397b9dfa7cd76b741f56ba57e4) 分出。运行环境为 Minecraft 1.21.1、NeoForge 21.1.268、GeckoLib 4.9.6 和 Java 21。ClashSpell 是可选联动。原版和本分支占用同一个模组 ID，实例里只保留一份。
+本次联动适配了 [MineClash 的独立生命层接口](../src/main/java/org/liziyowo/mineclash/entity/health/HealthLayer.java)。运行环境为 Minecraft 1.21.1、NeoForge 21.1.268、GeckoLib 4.9.6 和 Java 21。ClashSpell 是可选联动。原版和本分支占用同一个模组 ID，实例里只保留一份。
 
 ## 一个等级只计算一次
 
@@ -55,9 +55,11 @@ CardLevelApi.inherit(unit, child);
 
 ## 客户端与美术
 
-血条按可见实体采样。时间用游戏刻加帧内插值。近处单位后绘制，护盾和生命分别有各自的受击时间。觉醒皮卡的生命或额外生命**实际增加**时才触发 12 刻的闪光衰减，刷出和单纯改变比例不触发。
+血量动画按可见实体采样，使用游戏刻加帧内插值。近处单位后绘制，护盾和生命分别有各自的受击时间。觉醒皮卡的生命或额外生命**实际增加**时才触发 12 刻的闪光衰减，刷出和单纯改变比例不触发。
 
-- [arena](../src/main/java/org/liziyowo/mineclash/client/healthbar/arena) 是默认显示路径。修改血量、护盾、受击、溢出和治疗的显示看 ArenaBarLayer。修改等级牌、皇冠和数字位置看 ArenaBadgeLayer。PlatePainter 只提交顶点。旧 layer 包保留原公开类名，供外部扩展和旧贴图样式继续调用。
+- [HealthLayers.absorb](../src/main/java/org/liziyowo/mineclash/entity/health/HealthLayers.java) 按宿主声明的顺序扣减每一层。真盾能挡住击碎它的那一击，溢出生命只抵扣实际剩余量。卡牌模式在扣盾前先把伤害换算回 1 级。原生模式保持原先的结算顺序。
+- 盾条按 `amount() / maxAmount()` 填充。本体生命分母为实体生命上限。溢出段用自己上限计算比例，再按容量扩展主槽。比如 156 点生命、78 点溢出上限的皮卡，满溢时右侧多半根血条。一击打穿时先收完溢出拖尾，再降主槽。强化只加描边，保留原来的觉醒或英雄牌型。
+- [arena](../src/main/java/org/liziyowo/mineclash/client/healthbar/arena) 是默认显示路径。修改血量、护盾、受击、溢出和治疗的显示看 ArenaBarLayer。修改等级牌、皇冠和数字位置看 ArenaBadgeLayer。PlatePainter 只提交顶点。layer 包保留上游图层，支持附属和九宫格贴图样式。
 - [BarMotion](../src/main/java/org/liziyowo/mineclash/client/healthbar/BarMotion.java) 只处理时间和比例。可以直接在普通 JVM 中测试。
 - [ArenaAtlas.java](../tools/ArenaAtlas.java) 是可编辑的队色图形和数字轮廓。用 JDK 21 在项目根运行 `java tools/ArenaAtlas.java` 重建 PNG。模组运行时只加载图集，不需要系统字体。前 3 行依次为蓝色、红色和可着色底图，最后两行是数字。
 - [样式目录](../src/main/resources/assets/mineclash/healthbar/styles) 里 `arena` 为 true 才走内置图集。自定义 JSON 省略该字段即可使用九宫格贴图。等级牌、血槽、护盾可独立覆写。塔仍使用原贴图。内置队色支持记分板，未分队的普通 MineClash 单位默认蓝色。

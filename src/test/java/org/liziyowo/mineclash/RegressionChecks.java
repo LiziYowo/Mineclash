@@ -109,11 +109,13 @@ public final class RegressionChecks {
             boolean canBlock = true;
         }
         Pools pools = new Pools();
-        var overflow = SimpleHealthLayer.overflow(() -> pools.extra, value -> pools.extra = value);
-        var shield = SimpleHealthLayer.shield(() -> pools.armor, value -> pools.armor = value,
+        var overflow = SimpleHealthLayer.overflow(() -> pools.extra, () -> 10, value -> pools.extra = value);
+        var shield = SimpleHealthLayer.shield(() -> pools.armor, () -> 5, value -> pools.armor = value,
                 () -> pools.armor > 0, () -> true, source -> pools.canBlock,
                 source -> pools.blocks++, source -> pools.breaks++);
         HealthLayerHost stack = () -> List.of(overflow, shield);
+        close(overflow.amount() / overflow.maxAmount(), 1, "full extra");
+        close(shield.amount() / shield.maxAmount(), 1, "full shield");
         close(HealthLayers.absorb(stack, null, 7), 0, "extra first");
         check(pools.extra == 3 && pools.armor == 5 && pools.blocks == 0, "only extra changed");
         close(HealthLayers.absorb(stack, null, 4), 0, "one hit crosses layers");
@@ -133,19 +135,19 @@ public final class RegressionChecks {
     private static void chainedHealing() {
         var hp = new BarMotion();
         hp.advance(0, 1, extra(0), 156, true);
-        var full = hp.advance(1, 1, extra(.5f), 234, true);
+        var full = hp.advance(1, 1, extra(1), 234, true);
         check(full.pulse() > 0, "full health can still gain overflow");
-        var capped = hp.advance(2, 1, extra(.5f), 234, true);
+        var capped = hp.advance(2, 1, extra(1), 234, true);
         check(capped.progress() > 0, "heal at cap does not restart pulse");
-        var partial = hp.advance(3, 1, extra(.25f), 195, true);
+        var partial = hp.advance(3, 1, extra(.5f), 195, true);
         check(partial.pulse() == 0 && partial.hit() == 1 && partial.health() == 1,
                 "damage to overflow cancels pulse and flashes without changing base");
         var held = hp.advance(4, .5f, extra(0), 78, true);
         check(held.health() == 1 && held.layers().getFirst().visible(), "hold after crossing zero");
-        var healed = hp.advance(5, 1, extra(.05f), 163.8f, true);
+        var healed = hp.advance(5, 1, extra(.1f), 163.8f, true);
         check(healed.health() == 1 && healed.pulse() > 0, "another heal during drain");
-        check(healed.equals(hp.advance(5, 1, extra(.05f), 163.8f, true)), "paused during drain");
-        var late = hp.advance(19, 1, extra(.05f), 163.8f, true);
+        check(healed.equals(hp.advance(5, 1, extra(.1f), 163.8f, true)), "paused during drain");
+        var late = hp.advance(19, 1, extra(.1f), 163.8f, true);
         check(late.health() == 1 && late.pulse() == 0, "no stale damage or late flash");
     }
 

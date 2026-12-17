@@ -36,6 +36,7 @@ public class Guard extends AbstractClashSkeleton implements HealthLayerHost{
 
     private final HealthLayer shieldLayer = SimpleHealthLayer.shield(
             this::getShieldHealth,
+            () -> DEFAULT_SHIELD_HEALTH,
             this::setShieldHealth,
             () -> !this.isShieldBroken(),
             () -> true,
@@ -95,11 +96,6 @@ public class Guard extends AbstractClashSkeleton implements HealthLayerHost{
     @Override
     protected int getPostAttackTicks() {
         return 5;
-    }
-
-    @Override
-    public float layerCapacity(HealthLayer layer) {
-        return layer == shieldLayer ? DEFAULT_SHIELD_HEALTH : 0;
     }
 
     public float getShieldHealth() {

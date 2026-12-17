@@ -30,16 +30,17 @@ import software.bernie.geckolib.animation.*;
 import java.util.List;
 
 public class SkeletonGeneral extends AbstractClashSkeleton implements HealthLayerHost{
-    private static final float DEFAULT_SHIELD_HEALTH = 3.0F;
     private static final RawAnimation SHIELD_BREAK = RawAnimation.begin()
             .then("shield.break", Animation.LoopType.PLAY_ONCE).thenLoop("shield.broken");
 
     private static final AttributeModifier SHIELD_MODIFIER = new AttributeModifier(ResourceLocation.withDefaultNamespace("shield"), 0.5, AttributeModifier.Operation.ADD_VALUE);
 
     private static final EntityDataAccessor<Float> SHIELD_HEALTH = SynchedEntityData.defineId(SkeletonGeneral.class, EntityDataSerializers.FLOAT);
+    private static final float DEFAULT_SHIELD_HEALTH = 3.0F;
 
     private final HealthLayer shieldLayer = SimpleHealthLayer.shield(
             this::getShieldHealth,
+            () -> DEFAULT_SHIELD_HEALTH,
             this::setShieldHealth,
             () -> this.evolved() && !this.isShieldBroken(),
             this::evolved,
@@ -149,11 +150,6 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements HealthLaye
     @Override
     protected int getPostAttackTicks() {
         return 5;
-    }
-
-    @Override
-    public float layerCapacity(HealthLayer layer) {
-        return layer == shieldLayer ? DEFAULT_SHIELD_HEALTH : 0;
     }
 
     public float getShieldHealth() {
