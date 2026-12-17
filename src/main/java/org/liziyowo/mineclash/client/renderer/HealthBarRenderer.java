@@ -38,8 +38,6 @@ import java.util.List;
  * <p>等级牌和数字使用原版 MC 字体；底图/装饰层/文字层同样按注册顺序分批绘制。</p>
  */
 public class HealthBarRenderer {
-    private static final double RENDER_DISTANCE = 32.0D;
-
     public static void renderAll(
             ClientLevel level,
             Frustum frustum,
@@ -133,7 +131,8 @@ public class HealthBarRenderer {
         if (!entity.isAlive()) {
             return false;
         }
-        if (localPlayer.distanceToSqr(entity) > RENDER_DISTANCE * RENDER_DISTANCE) {
+        double renderDistance = CRConfig.HUD_RENDER_DISTANCE.get();
+        if (localPlayer.distanceToSqr(entity) > renderDistance * renderDistance) {
             return false;
         }
         return !entity.isInvisibleTo(localPlayer);

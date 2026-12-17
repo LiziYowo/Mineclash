@@ -42,5 +42,9 @@ public class CRConfig {
                     "When true,the bar will use the entity's team color.")
             .define("barsFollowTeamColor", true);
 
+    public static final ModConfigSpec.IntValue HUD_RENDER_DISTANCE = CLIENT_BUILDER
+            .comment("Maximum distance in blocks at which the overhead HUD is rendered.")
+            .defineInRange("hudRenderDistance", 32, 1, 512);
+
     static final ModConfigSpec CLIENT_SPEC = CLIENT_BUILDER.build();
 }
