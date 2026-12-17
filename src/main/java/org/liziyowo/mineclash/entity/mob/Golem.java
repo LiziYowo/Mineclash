@@ -1,5 +1,8 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.CRLeveled;
+import org.liziyowo.mineclash.api.LevelMode;
+import org.liziyowo.mineclash.api.CardLevelApi;
 import org.liziyowo.mineclash.util.SplashUtils;
 import org.liziyowo.mineclash.util.TeamUtils;
 import net.minecraft.core.BlockPos;
@@ -163,6 +166,7 @@ public class Golem extends PathfinderMob implements GeoEntity {
                             TeamUtils.addEntityToTeam(golem,this);
                             golem.setSize(getSize()/2, true);
                             golem.moveTo(this.getX() + (double)f2, this.getY() + 0.5, this.getZ() + (double)f3, this.random.nextFloat() * 360.0F, 0.0F);
+                            if (CRLeveled.mode(this) == LevelMode.CARD) CardLevelApi.inherit(this, golem);
                             children.add(golem);
                         }
                     }

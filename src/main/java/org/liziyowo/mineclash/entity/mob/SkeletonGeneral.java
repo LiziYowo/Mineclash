@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.api.CardLevelApi;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -88,7 +89,7 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements ShieldedMo
                 servant.setPos(x, y, z);
                 servant.setOwner(this);
                 servant.setEvolved(false);
-                servant.setLevel(this.getLevel());
+                CardLevelApi.inherit(this, servant);
                 servant.setPersistenceRequired();
                 level.addFreshEntity(servant);
             }

@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.api.CardLevelApi;
 import org.liziyowo.mineclash.util.TargetUtils;
 import org.liziyowo.mineclash.util.TeamUtils;
 import net.minecraft.core.BlockPos;
@@ -117,9 +118,9 @@ public class ClashSkeleton extends AbstractClashSkeleton{
                     if (this.getTeam() != null){
                         TeamUtils.addEntityToTeam(child,this);
                     }
-                    level().addFreshEntity(child);
                     child.setEvolved(true);
-                    child.setLevel(this.getLevel());
+                    CardLevelApi.inherit(this, child);
+                    level().addFreshEntity(child);
                     break;
                 }
             }

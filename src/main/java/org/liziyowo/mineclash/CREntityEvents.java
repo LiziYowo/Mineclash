@@ -9,6 +9,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.liziyowo.mineclash.datagen.CRDamageTypeTagsProvider;
 import org.liziyowo.mineclash.datagen.CREntityTypesProvider;
 import net.minecraft.tags.DamageTypeTags;
+import org.liziyowo.mineclash.api.LevelMode;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -33,7 +34,7 @@ public class CREntityEvents {
         Entity direct = event.getSource().getDirectEntity();
         Entity entity = event.getEntity();
         // 武器在前摇中换队，或法球在半路遇上己方新一波小骷髅，也不能结算友伤。
-        if (causer instanceof ClashMob && entity instanceof ClashMob && causer != entity
+        if (causer != null && causer != entity && (causer instanceof ClashMob || CRLeveled.controller(causer) != null)
                 && SquadRelations.sameSide(causer, entity)) {
             event.setCanceled(true);
             return;
@@ -68,23 +69,23 @@ public class CREntityEvents {
     }
 
     @SubscribeEvent
-    public static void preLivingDamage(LivingDamageEvent.Pre event){
-        Entity attacker = event.getSource().getEntity();
-        Entity entity = event.getEntity();
+    public static void preLivingDamage(LivingDamageEvent.Pre event) {
+        LivingEntity entity = event.getEntity();
         DamageSource source = event.getSource();
         float damage = event.getNewDamage();
-        if (entity instanceof ShieldedMob shieldMob){
-            if (shieldMob.canShieldBlock(source) && !shieldMob.isShieldBroken()){
-                if (damage < shieldMob.getShieldHealth()){
-                    shieldMob.shieldDamage(damage,source);
-                    event.setNewDamage(0);
-                }else {
-                    event.setNewDamage(shieldMob.damagePassOn(source) ? damage - shieldMob.getShieldHealth() : 0.0f);
-                    shieldMob.shieldDamage(damage,source);
-                }
-            }
+        double multiplier = CRLeveled.multiplier(entity);
+        boolean fromCard = CRLeveled.mode(entity) == LevelMode.CARD;
+        // 卡牌的生命和盾都以 1 级值保存。先把本次伤害换回 1 级，再扣盾、扣血。
+        // 老刷怪蛋保留原来的顺序，已经由外部模组缩放的单位倍率恒为 1。
+        if (fromCard) damage /= multiplier;
+        if (damage > 0 && entity instanceof ShieldedMob shield
+                && shield.canShieldBlock(source) && !shield.isShieldBroken()) {
+            float before = shield.getShieldHealth();
+            boolean carry = damage >= before && shield.damagePassOn(source);
+            shield.shieldDamage(damage, source);
+            damage = carry ? damage - before : 0;
         }
-        event.setNewDamage((float) (event.getNewDamage() / CRLeveled.multiplier(entity)));
+        event.setNewDamage(fromCard ? damage : (float) (damage / multiplier));
     }
 
     /**

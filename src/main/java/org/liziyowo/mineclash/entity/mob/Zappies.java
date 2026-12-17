@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.entity.ai.RangedAttackGoal;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -12,7 +13,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.effect.CREffects;
-import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.network.ZapBoltPayload;
 import org.liziyowo.mineclash.network.ZapImpactPayload;
 import software.bernie.geckolib.animation.*;
@@ -39,7 +39,7 @@ public class Zappies extends ClashMob {
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1,new GenericAttackGoal<>(this,9.0D,16,14,14,1.2D){
+        goalSelector.addGoal(1,new RangedAttackGoal<>(this, 9.0D, 16,14,14,1.2D){
             @Override
             public void onAttackStart() {
                 mob.triggerAnim("attack","attack");

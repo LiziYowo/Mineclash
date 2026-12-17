@@ -1,20 +1,40 @@
 package org.liziyowo.mineclash;
 
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.TraceableEntity;
+import org.liziyowo.mineclash.api.LevelMode;
+import org.jetbrains.annotations.Nullable;
+import java.util.UUID;
+import org.liziyowo.mineclash.api.LevelScale;
 
 public interface CRLeveled {
 
-    int MIN_LEVEL = 1;
+    int MIN_LEVEL = LevelScale.MIN;
 
-    int MAX_LEVEL = 99;
+    int MAX_LEVEL = LevelScale.MAX;
 
     int crLevel();
 
     void setCrLevel(int level);
 
+    // 非生物投射物等原有实现仍可沿用原生模式。
+    default LevelMode crMode() { return LevelMode.NATIVE; }
+
+    default void setCrMode(LevelMode mode) {}
+
+    // 玩家与直接召唤者分别记录。骷髅认女巫为队长，也能认出打出此牌的玩家。
+    default @Nullable UUID crController() { return null; }
+    default void setCrController(@Nullable UUID id) {}
+
+    static @Nullable UUID controller(Entity entity) {
+        return entity instanceof CRLeveled leveled ? leveled.crController() : null;
+    }
+
     default double crLevelMultiplier() {
-        return Math.pow(1.1d, crLevel() - 1);
+        return crMode().multiplier(crLevel());
+    }
+
+    static LevelMode mode(Entity entity) {
+        return entity instanceof CRLeveled leveled ? leveled.crMode() : LevelMode.NATIVE;
     }
 
     static int of(Entity entity) {

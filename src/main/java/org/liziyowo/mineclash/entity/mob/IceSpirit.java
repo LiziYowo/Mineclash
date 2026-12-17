@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.entity.ai.RangedAttackGoal;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -31,7 +32,6 @@ import org.liziyowo.mineclash.combat.RangedAttackService;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.IceBlast;
-import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.util.SplashUtils;
 import software.bernie.geckolib.animation.*;
 
@@ -168,7 +168,7 @@ public class IceSpirit extends ClashMob {
         return SoundEvents.SNOW_GOLEM_HURT;
     }
 
-    public static class IceSpiritGoal extends GenericAttackGoal<IceSpirit> {
+    public static class IceSpiritGoal extends RangedAttackGoal<IceSpirit> {
 
         public IceSpiritGoal(IceSpirit mob) {
             super(mob, 8.0D, 8, 0, 0, 1.5D);

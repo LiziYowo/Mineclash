@@ -1,5 +1,8 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.api.CardLevelApi;
+import org.liziyowo.mineclash.entity.ai.RangedAttackGoal;
+import org.liziyowo.mineclash.api.TroopStats;
 import org.liziyowo.mineclash.entity.ai.SummonOrders;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -21,7 +24,6 @@ import org.liziyowo.mineclash.combat.AimMode;
 import org.liziyowo.mineclash.combat.RangedAttackProfile;
 import org.liziyowo.mineclash.combat.RangedAttackService;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
-import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.projectile.MagicBall;
 import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
@@ -70,9 +72,9 @@ public class ClashWitch extends ClashMob implements ShieldedMob {
 
     public static AttributeSupplier.Builder createAttributes() {
         return ClashMob.createAttributes()
-                .add(Attributes.MAX_HEALTH,32.0D)
+                .add(Attributes.MAX_HEALTH, TroopStats.WITCH.health())
                 .add(Attributes.MOVEMENT_SPEED,0.2D)
-                .add(Attributes.ATTACK_DAMAGE,5.5D)
+                .add(Attributes.ATTACK_DAMAGE, TroopStats.WITCH.damage())
                 .add(Attributes.KNOCKBACK_RESISTANCE,0.5D)
                 .add(Attributes.STEP_HEIGHT,1.0D);
     }
@@ -89,7 +91,7 @@ public class ClashWitch extends ClashMob implements ShieldedMob {
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1,new GenericAttackGoal<ClashWitch>(this,11.0d,14,4,4,1.2d){
+        goalSelector.addGoal(1,new RangedAttackGoal<ClashWitch>(this, TroopStats.WITCH.range(), 14,4,4,1.2d){
             @Override
             public boolean canUse() {
                 return super.canUse() && preSpawnTicks<=0;
@@ -227,6 +229,7 @@ public class ClashWitch extends ClashMob implements ShieldedMob {
                         Vec3 pos = skeletonSpawnPos(i);
                         SkeletonServant skeleton = new SkeletonServant(level(), this, pos.x, pos.y, pos.z);
                         if (this.evolved() && spawnCount < 1) skeleton.setHealer();
+                        CardLevelApi.inherit(this, skeleton);
                         skeleton.playAmbientSound();
                         level().addFreshEntity(skeleton);
                     }

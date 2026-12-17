@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.entity.ai.RangedAttackGoal;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -99,7 +100,7 @@ public class EliteMusketeer extends ClashMob {
                 mob.triggerAnim("attack","attack");
             }
         });
-        goalSelector.addGoal(1,new GenericAttackGoal<>(this,12.0D,10,8,8,1.2D){
+        goalSelector.addGoal(1,new RangedAttackGoal<>(this, 12.0D, 10,8,8,1.2D){
             @Override
             protected void performAttack(LivingEntity target) {
                 mob.triggerAnim("attack","fire");

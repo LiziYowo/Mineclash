@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.api.TroopStats;
 import org.liziyowo.mineclash.util.MobUtils;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -35,7 +36,7 @@ public class RoyalRecruits extends ClashMeleeMob implements ShieldedMob {
     https://clashroyale.fandom.com/wiki/Royal_Recruits/Evolution
     */
 
-    private static final float DEFAULT_SHIELD_HEALTH = 10;
+    private static final float DEFAULT_SHIELD_HEALTH = (float) TroopStats.RECRUIT.shield();
     private static final AttributeModifier SHIELD_MODIFIER = new AttributeModifier(ResourceLocation.withDefaultNamespace("shield"), -0.5, AttributeModifier.Operation.ADD_VALUE);
     private static final AttributeModifier CHARGE_MODIFIER = new AttributeModifier(ResourceLocation.withDefaultNamespace("charge"), 0.8, AttributeModifier.Operation.ADD_VALUE);
     private static final EntityDataAccessor<Float> SHIELD_HEALTH = SynchedEntityData.defineId(RoyalRecruits.class, EntityDataSerializers.FLOAT);
@@ -49,8 +50,8 @@ public class RoyalRecruits extends ClashMeleeMob implements ShieldedMob {
 
     public static AttributeSupplier.Builder createAttributes() {
         return ClashMob.createAttributes()
-                .add(Attributes.MAX_HEALTH, 22.0D)
-                .add(Attributes.ATTACK_DAMAGE, 5.5D)
+                .add(Attributes.MAX_HEALTH, TroopStats.RECRUIT.health())
+                .add(Attributes.ATTACK_DAMAGE, TroopStats.RECRUIT.damage())
                 .add(Attributes.MOVEMENT_SPEED, 0.20D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D);
     }

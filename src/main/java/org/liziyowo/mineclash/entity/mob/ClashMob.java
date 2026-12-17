@@ -98,6 +98,7 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity {
     @Override
     public void readAdditionalSaveData(CompoundTag compound) {
         super.readAdditionalSaveData(compound);
+        if (!compound.contains("MineClashLevel") && compound.contains("Level")) setLevel(compound.getInt("Level"));
         if (compound.contains("Evolved")) this.setEvolved(compound.getBoolean("Evolved"));
         if (compound.contains("Heroic")) this.setHeroic(compound.getBoolean("Heroic"));
         if (compound.contains("Boosted")) this.setBoosted(compound.getBoolean("Boosted"));

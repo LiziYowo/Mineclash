@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.api.TroopStats;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -21,8 +22,8 @@ public class Barbarian extends AbstractBarbarian{
 
     public static AttributeSupplier.Builder createAttributes() {
         return ClashMob.createAttributes()
-                .add(Attributes.MAX_HEALTH, 29.0D)
-                .add(Attributes.ATTACK_DAMAGE, 7.5D)
+                .add(Attributes.MAX_HEALTH, TroopStats.BARBARIAN.health())
+                .add(Attributes.ATTACK_DAMAGE, TroopStats.BARBARIAN.damage())
                 .add(Attributes.MOVEMENT_SPEED, 0.20D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.5D);
     }

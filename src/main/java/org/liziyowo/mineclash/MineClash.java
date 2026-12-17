@@ -1,5 +1,7 @@
 package org.liziyowo.mineclash;
 
+import org.liziyowo.mineclash.api.CardLevelApi;
+
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -35,6 +37,7 @@ public class MineClash
         modContainer.registerConfig(ModConfig.Type.CLIENT, CRConfig.CLIENT_SPEC);
 
         modEventBus.addListener(CRPayloads::register);
+        modEventBus.addListener(CardLevelApi::advertise);
 
         CRItems.ITEMS.register(modEventBus);
         CREntities.SPAWN_EGGS.register(modEventBus);

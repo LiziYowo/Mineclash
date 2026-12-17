@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.api.TroopStats;
 import net.minecraft.client.resources.sounds.Sound;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -48,8 +49,8 @@ public abstract class AbstractClashSkeleton extends ClashMeleeMob {
 
     public static AttributeSupplier.Builder createSkeletonAttributes() {
         return ClashMob.createAttributes()
-                .add(Attributes.ATTACK_DAMAGE, 3.0D)
-                .add(Attributes.MAX_HEALTH, 3.0D)
+                .add(Attributes.ATTACK_DAMAGE, TroopStats.SKELETON.damage())
+                .add(Attributes.MAX_HEALTH, TroopStats.SKELETON.health())
                 .add(Attributes.MOVEMENT_SPEED,0.25D);
     }
 

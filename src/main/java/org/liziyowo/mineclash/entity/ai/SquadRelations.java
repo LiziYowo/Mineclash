@@ -5,6 +5,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Projectile;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.entity.mob.ClashWitch;
+import org.liziyowo.mineclash.CRLeveled;
 import org.liziyowo.mineclash.entity.mob.SkeletonGeneral;
 import org.liziyowo.mineclash.entity.mob.SkeletonServant;
 
@@ -40,7 +41,11 @@ public final class SquadRelations {
         if (first == null || second == null) return false;
         Entity a = source(first);
         Entity b = source(second);
-        return a == b || sameFormation(a, b) || sameFormation(b, a);
+        if (a == b || sameFormation(a, b) || sameFormation(b, a)) return true;
+        UUID firstPlayer = CRLeveled.controller(a);
+        UUID secondPlayer = CRLeveled.controller(b);
+        return firstPlayer != null && (firstPlayer.equals(b.getUUID()) || firstPlayer.equals(secondPlayer))
+                || secondPlayer != null && secondPlayer.equals(a.getUUID());
     }
 
     public static boolean shadow(@Nullable Object unit) {
