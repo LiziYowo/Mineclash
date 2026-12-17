@@ -11,6 +11,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRSoundEvents;
+import org.liziyowo.mineclash.entity.health.HealthLayers;
 import org.liziyowo.mineclash.entity.mob.Pekka;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -75,13 +76,9 @@ public class Butterfly extends HealingOrb implements GeoEntity {
         }
         float amount = this.getHealAmount();
         if (entity instanceof Pekka pekka) {
-            float postHealth = pekka.getHealth() + amount;
-            if (postHealth > pekka.getMaxHealth()) {
-                pekka.setExtraHealth(postHealth - pekka.getMaxHealth());
-            }
             pekka.triggerBladeGlow();
         }
-        entity.heal(amount);
+        HealthLayers.healWithOverflow(entity, amount);
         this.playSound(CRSoundEvents.EVOLVED_PEKKA_HEAL.get(), 1.0F, 1.0F);
         if (this.level() instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.HEART,

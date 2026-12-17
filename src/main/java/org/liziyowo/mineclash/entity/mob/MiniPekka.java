@@ -8,8 +8,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
@@ -30,22 +28,14 @@ public class MiniPekka extends ClashMeleeMob {
         super(entityType, level);
     }
 
-    public static AttributeSupplier.Builder createAttributes() {
-        return ClashMob.createAttributes()
-                .add(Attributes.MAX_HEALTH, 57.0D)
-                .add(Attributes.ATTACK_DAMAGE, 30.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.25D)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 0.5D);
+    @Override
+    protected int getPreAttackTicks() {
+        return 10;
     }
 
     @Override
-    public Rarity getRarity() {
-        return Rarity.RARE;
-    }
-
-    @Override
-    public boolean enableHeroic() {
-        return true;
+    protected int getPostAttackTicks() {
+        return 11;
     }
 
     @Override
@@ -82,21 +72,6 @@ public class MiniPekka extends ClashMeleeMob {
             this.pancakeProgress += 100;
         }
         super.onSuccessfulAttack();
-    }
-
-    @Override
-    protected int getPreAttackTicks() {
-        return 10;
-    }
-
-    @Override
-    protected int getPostAttackTicks() {
-        return 11;
-    }
-
-    @Override
-    protected double getAttackRange() {
-        return 0.8D;
     }
 
     @Override

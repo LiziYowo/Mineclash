@@ -3,7 +3,6 @@ package org.liziyowo.mineclash.entity.mob;
 import org.liziyowo.mineclash.util.SplashUtils;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -26,24 +25,6 @@ public class Valkyrie extends ClashMob {
 
     public Valkyrie(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
-    }
-
-    public static AttributeSupplier.Builder createAttributes() {
-        return ClashMob.createAttributes()
-                .add(Attributes.MAX_HEALTH,76.0D)
-                .add(Attributes.MOVEMENT_SPEED,0.2D)
-                .add(Attributes.ATTACK_DAMAGE,10.5D)
-                .add(Attributes.KNOCKBACK_RESISTANCE,0.75D);
-    }
-
-    @Override
-    public Rarity getRarity() {
-        return Rarity.RARE;
-    }
-
-    @Override
-    public boolean evolvable() {
-        return true;
     }
 
     @Override
@@ -75,7 +56,7 @@ public class Valkyrie extends ClashMob {
     private static class ValkyrieAttackGoal extends GenericAttackGoal<Valkyrie> {
 
         public ValkyrieAttackGoal(Valkyrie mob) {
-            super(mob, 1.2D, 2, 14, 14, 1.2D);
+            super(mob, mob::interactionRange, 2, 14, 14, 1.2D);
         }
 
         @Override

@@ -22,6 +22,7 @@ import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.liziyowo.mineclash.entity.Soulmote;
 import org.liziyowo.mineclash.entity.ai.FollowSummonerGoal;
 import org.liziyowo.mineclash.entity.ai.SummonOrders;
+import org.liziyowo.mineclash.unit.ClashUnit;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.AnimationState;
@@ -43,11 +44,11 @@ public class SkeletonServant extends AbstractClashSkeleton {
     }
 
     @Override
-    public Rarity getRarity() {
-        if (getOwner() != null && getOwner() instanceof ClashMob mob){
+    public ClashUnit.Rarity getRarity() {
+        if (getOwner() != null && getOwner() instanceof ClashUnit mob){
             return mob.getRarity();
         }
-        return Rarity.UNDEFINED;
+        return ClashUnit.Rarity.UNDEFINED;
     }
 
     public SkeletonServant(Level level,Entity owner,double x,double y,double z){
@@ -188,17 +189,7 @@ public class SkeletonServant extends AbstractClashSkeleton {
     }
 
     /** 骷髅随从不能自行觉醒，是否表现出觉醒状态完全取决于所属的骷髅将军。 */
-    @Override
-    public boolean evolvable() {
-        return false;
-    }
-
     /** 骷髅随从没有英雄形态，不能成为 Heroic。 */
-    @Override
-    public boolean enableHeroic() {
-        return false;
-    }
-
     public boolean isShadow() {return entityData.get(SHADOW);}
 
     public boolean isEvoArmy(){

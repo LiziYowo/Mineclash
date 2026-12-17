@@ -4,7 +4,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
@@ -31,23 +30,9 @@ public class Zappies extends ClashMob {
         super(entityType, level);
     }
 
-    public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH,21.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.22D)
-                .add(Attributes.ATTACK_DAMAGE,4.5D)
-                .add(Attributes.KNOCKBACK_RESISTANCE,1.0D)
-                .add(Attributes.FOLLOW_RANGE,64.0D);
-    }
-
-    @Override
-    public Rarity getRarity() {
-        return null;
-    }
-
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1,new GenericAttackGoal<>(this,9.0D,16,14,14,1.2D){
+        goalSelector.addGoal(1,new GenericAttackGoal<>(this, this::interactionRange, 16, 14, 14, 1.2D){
             @Override
             public void onAttackStart() {
                 mob.triggerAnim("attack","attack");

@@ -53,12 +53,11 @@ public final class HealthBarAnimation {
 
         List<LayerSnapshot> layerSnapshots = new ArrayList<>(layers.size());
         boolean overflowVisualActive = false;
-        for (int i = 0; i < layers.size(); i++) {
-            HealthLayer layer = layers.get(i);
+        for (HealthLayer layer : layers) {
             float layerMax = Math.max(0.0F, layer.maxAmount());
             float ratio = layerMax > 0.0F ? clamp01(layer.amount() / layerMax) : 0.0F;
-            // 用类型 + 层序号作键，避免把持有实体引用的 HealthLayer 对象放进弱键 Map 的值里。
-            LayerKey key = new LayerKey(layer.type(), i);
+            // 层会按需创建/移除，用稳定类型作键，避免前面的层消失导致后续层动画状态错位。
+            HealthLayerType key = layer.type();
             LayerState layerState = state.layerStates.computeIfAbsent(key, ignored -> new LayerState(ratio));
             if (layer.type() == HealthLayerType.OVERFLOW) {
                 // 溢出生命与本体生命共用“血条受击/回复”闪烁。
@@ -143,9 +142,6 @@ public final class HealthBarAnimation {
         return Math.max(0.0F, Math.min(1.0F, value));
     }
 
-    private record LayerKey(HealthLayerType type, int index) {
-    }
-
     /**
      * 当前帧用于渲染的快照。healthRatio 为平滑后的显示比例，healthTrail 为拖尾层的目标比例。
      */
@@ -191,7 +187,7 @@ public final class HealthBarAnimation {
         float lastHealthInput;
         float healthHitFlash;
         long lastUpdateNanos;
-        final Map<LayerKey, LayerState> layerStates = new HashMap<>();
+        final Map<HealthLayerType, LayerState> layerStates = new HashMap<>();
 
         State(float health, long now) {
             this.displayHealth = health;

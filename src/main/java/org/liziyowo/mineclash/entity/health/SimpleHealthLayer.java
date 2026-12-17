@@ -89,13 +89,23 @@ public final class SimpleHealthLayer implements HealthLayer {
             FloatSupplier maxAmount,
             FloatConsumer setter
     ) {
+        return overflow(amount, maxAmount, setter, () -> amount.get() > 0.0F, () -> true);
+    }
+
+    public static SimpleHealthLayer overflow(
+            FloatSupplier amount,
+            FloatSupplier maxAmount,
+            FloatConsumer setter,
+            BooleanSupplier active,
+            BooleanSupplier hudVisible
+    ) {
         return new SimpleHealthLayer(
                 HealthLayerType.OVERFLOW,
                 amount,
                 maxAmount,
                 setter,
-                () -> amount.get() > 0.0F,
-                () -> true,
+                active,
+                hudVisible,
                 source -> true,
                 true,
                 source -> {

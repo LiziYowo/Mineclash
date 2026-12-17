@@ -7,7 +7,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.liziyowo.mineclash.CRSoundEvents;
-import org.liziyowo.mineclash.entity.mob.ClashMob;
+import org.liziyowo.mineclash.unit.ClashUnit;
 
 public class WildShard extends Item {
     public WildShard(Properties properties) {
@@ -16,7 +16,7 @@ public class WildShard extends Item {
 
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand usedHand) {
-        if (target instanceof ClashMob evolvable){
+        if (target instanceof ClashUnit evolvable){
             if (!player.level().isClientSide) {
                 // 不可觉醒的生物不接受觉醒碎片
                 if (!evolvable.evolvable() || evolvable.evolved()){

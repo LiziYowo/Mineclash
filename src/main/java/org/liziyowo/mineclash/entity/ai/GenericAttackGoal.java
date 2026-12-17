@@ -8,6 +8,7 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.pathfinder.Path;
 
 import java.util.EnumSet;
+import java.util.function.DoubleSupplier;
 
 import static org.liziyowo.mineclash.util.TargetUtils.isInRange;
 import static org.liziyowo.mineclash.util.TargetUtils.isPlayerInCreativeOrSpectator;
@@ -21,6 +22,7 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
     protected LivingEntity currentTarget;
 
     protected double attackRange;
+    protected DoubleSupplier attackRangeSupplier;
     protected final int windupTicks;
     protected final int postAttackTicks;
     protected final int cooldownTicksMax;
@@ -55,6 +57,15 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
         this.moveSpeedModifier = moveSpeedModifier;
 
         this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+    }
+
+    /**
+     * 攻击距离由供应商每 tick 读取（例如绑定 {@code player.entity_interaction_range} 属性）。
+     */
+    public GenericAttackGoal(T mob, DoubleSupplier attackRangeSupplier, int windupTicks,
+                             int postAttackTicks, int cooldownTicks, double moveSpeedModifier) {
+        this(mob, attackRangeSupplier.getAsDouble(), windupTicks, postAttackTicks, cooldownTicks, moveSpeedModifier);
+        this.attackRangeSupplier = attackRangeSupplier;
     }
 
     public enum AttackState {
@@ -103,6 +114,9 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
 
     @Override
     public void tick() {
+        if (this.attackRangeSupplier != null) {
+            this.attackRange = this.attackRangeSupplier.getAsDouble();
+        }
 
         LivingEntity target = mob.getTarget();
         if (target == null) {

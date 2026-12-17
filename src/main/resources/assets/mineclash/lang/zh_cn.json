@@ -80,5 +80,7 @@
   "screen.mineclash.editor.level": "等级: %s",
   "screen.mineclash.editor.off": "关闭",
   "screen.mineclash.editor.on": "开启",
-  "screen.mineclash.editor.title": "正在编辑: %s"
+  "screen.mineclash.editor.title": "正在编辑: %s",
+  "attribute.name.mineclash.shield_health": "护盾生命值",
+  "attribute.name.mineclash.overflow_health_ratio": "溢出生命比例"
 }

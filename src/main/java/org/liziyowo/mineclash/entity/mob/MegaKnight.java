@@ -10,7 +10,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
@@ -59,28 +58,9 @@ public class MegaKnight extends ClashMob{
         super(entityType, level);
     }
 
-    public static AttributeSupplier.Builder createAttributes() {
-        return ClashMob.createAttributes()
-                .add(Attributes.MAX_HEALTH, 160.0D)
-                .add(Attributes.ATTACK_DAMAGE, 10.5D)
-                .add(Attributes.MOVEMENT_SPEED, 0.20D)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D)
-                .add(Attributes.FOLLOW_RANGE, 64.0D);
-    }
-
-    @Override
-    public Rarity getRarity() {
-        return Rarity.LEGENDARY;
-    }
-
-    @Override
-    public boolean evolvable() {
-        return true;
-    }
-
     @Override
     protected void registerGoals() {
-        meleeGoal = new GenericAttackGoal<>(this,1.2D,10,12,12,1.2D){
+        meleeGoal = new GenericAttackGoal<>(this, this::interactionRange, 10, 12, 12, 1.2D){
             @Override
             public boolean canUse() {
                 return super.canUse() && !mob.entityData.get(MegaKnight.JUMPING);

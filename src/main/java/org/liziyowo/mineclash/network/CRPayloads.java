@@ -29,6 +29,8 @@ public final class CRPayloads {
                 (payload, context) -> ClientPayloadHandler.handleZapImpact(payload));
         registrar.playToClient(ShockwavePayload.TYPE, ShockwavePayload.STREAM_CODEC,
                 (payload, context) -> ClientPayloadHandler.handleShockwave(payload));
+        registrar.playToClient(SyncClashMobDefinitionsPayload.TYPE, SyncClashMobDefinitionsPayload.STREAM_CODEC,
+                (payload, context) -> ClientPayloadHandler.handleSyncClashMobDefinitions(payload));
 
         registrar.playToServer(EditClashMobPayload.TYPE, EditClashMobPayload.STREAM_CODEC,
                 ServerPayloadHandler::handleEditClashMob);

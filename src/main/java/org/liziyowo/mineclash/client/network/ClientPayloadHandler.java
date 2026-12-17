@@ -11,8 +11,10 @@ import org.liziyowo.mineclash.client.renderer.ZapImpactRenderer;
 import org.liziyowo.mineclash.network.CameraShakePayload;
 import org.liziyowo.mineclash.network.OpenMobEditorPayload;
 import org.liziyowo.mineclash.network.ShockwavePayload;
+import org.liziyowo.mineclash.network.SyncClashMobDefinitionsPayload;
 import org.liziyowo.mineclash.network.ZapBoltPayload;
 import org.liziyowo.mineclash.network.ZapImpactPayload;
+import org.liziyowo.mineclash.unit.ClashMobDefinitions;
 
 /**
  * 客户端专用：处理服务端发来的网络包（打开界面、相机震动、视觉特效）。
@@ -47,5 +49,9 @@ public final class ClientPayloadHandler {
 
     public static void handleShockwave(ShockwavePayload payload) {
         ShockwaveRenderer.spawn(payload.x(), payload.y(), payload.z(), payload.maxRadius(), payload.lifeTicks());
+    }
+
+    public static void handleSyncClashMobDefinitions(SyncClashMobDefinitionsPayload payload) {
+        ClashMobDefinitions.applySync(payload.definitions());
     }
 }

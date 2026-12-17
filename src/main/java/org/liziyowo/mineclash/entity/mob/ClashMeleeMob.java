@@ -87,7 +87,9 @@ public abstract class ClashMeleeMob extends ClashMob {
 
     protected abstract int getPostAttackTicks();
 
-    protected abstract double getAttackRange();
+    protected double getAttackRange(){
+        return interactionRange();
+    }
 
     protected float getDamageMultiplier(){return 1.0f;}
 

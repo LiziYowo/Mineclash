@@ -6,6 +6,7 @@ import org.liziyowo.mineclash.entity.building.KingTower;
 import org.liziyowo.mineclash.entity.building.Wall;
 import org.liziyowo.mineclash.entity.mob.*;
 import org.liziyowo.mineclash.entity.projectile.*;
+import org.liziyowo.mineclash.unit.ClashMobRegister;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -45,25 +46,25 @@ public class CREntities {
     }
 
     public static final DeferredHolder<EntityType<?>, EntityType<KnightZombie>> KNIGHT_ZOMBIE_ENTITY = registerMobWithEgg("knight_zombie",KnightZombie::new,MobCategory.MONSTER,0.72f,2.35f,0xffffff,0xffffff);
-    public static final DeferredHolder<EntityType<?>,EntityType<ClashSkeleton>> SKELETON = registerMobWithEgg("skeleton", ClashSkeleton::new,MobCategory.MISC,0.48f,1.6f,12698049,4802889);
-    public static final DeferredHolder<EntityType<?>,EntityType<RoyalRecruits>> ROYAL_RECRUITS = registerMobWithEgg("royal_recruits",RoyalRecruits::new,MobCategory.MONSTER,0.7f,2.25f,0x808080,0xb35c44);
-    public static final DeferredHolder<EntityType<?>,EntityType<IceSpirit>> ICE_SPIRIT = registerMobWithEgg("ice_spirit",IceSpirit::new,MobCategory.MISC,1.0f,1.5f,14283506,8496292);
-    public static final DeferredHolder<EntityType<?>,EntityType<EliteMusketeer>> ELITE_MUSKETEER = registerMobWithEgg("elite_musketeer", EliteMusketeer::new,MobCategory.MISC,0.6f,2.05f,0x4e45ac,0xac5cd0);
-    public static final DeferredHolder<EntityType<?>,EntityType<Zappies>> ZAPPIES = registerMobWithEgg("zappies",Zappies::new,MobCategory.MISC,1.0f,1.3f,0xbdc3c7,0xe0f7fA);
-    public static final DeferredHolder<EntityType<?>,EntityType<Pekka>> PEKKA = registerMobWithEgg("pekka",Pekka::new,MobCategory.MISC,1.0f,2.55f,0x445073,0xab44d8);
-    public static final DeferredHolder<EntityType<?>,EntityType<MiniPekka>> MINI_PEKKA = registerMobWithEgg("mini_pekka",MiniPekka::new,MobCategory.MISC,0.9f,1.5f,0x445073,0x7beef8);
-    public static final DeferredHolder<EntityType<?>,EntityType<SuperMiniPekka>> SUPER_MINI_PEKKA = registerMobWithEgg("super_mini_pekka",SuperMiniPekka::new,MobCategory.MISC,0.9f,1.2f,0x445073,0x7beef8);
+    public static final DeferredHolder<EntityType<?>,EntityType<ClashSkeleton>> SKELETON = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "skeleton", ClashSkeleton::new, MobCategory.MISC, 0.48f, 1.6f, 12698049, 4802889);
+    public static final DeferredHolder<EntityType<?>,EntityType<RoyalRecruits>> ROYAL_RECRUITS = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "royal_recruits", RoyalRecruits::new, MobCategory.MONSTER, 0.7f, 2.25f, 0x808080, 0xb35c44);
+    public static final DeferredHolder<EntityType<?>,EntityType<IceSpirit>> ICE_SPIRIT = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "ice_spirit", IceSpirit::new, MobCategory.MISC, 1.0f, 1.5f, 14283506, 8496292);
+    public static final DeferredHolder<EntityType<?>,EntityType<EliteMusketeer>> ELITE_MUSKETEER = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "elite_musketeer", EliteMusketeer::new, MobCategory.MISC, 0.6f, 2.05f, 0x4e45ac, 0xac5cd0);
+    public static final DeferredHolder<EntityType<?>,EntityType<Zappies>> ZAPPIES = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "zappies", Zappies::new, MobCategory.MISC, 1.0f, 1.3f, 0xbdc3c7, 0xe0f7fA);
+    public static final DeferredHolder<EntityType<?>,EntityType<Pekka>> PEKKA = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "pekka", Pekka::new, MobCategory.MISC, 1.0f, 2.55f, 0x445073, 0xab44d8);
+    public static final DeferredHolder<EntityType<?>,EntityType<MiniPekka>> MINI_PEKKA = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "mini_pekka", MiniPekka::new, MobCategory.MISC, 0.9f, 1.5f, 0x445073, 0x7beef8);
+    public static final DeferredHolder<EntityType<?>,EntityType<SuperMiniPekka>> SUPER_MINI_PEKKA = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "super_mini_pekka", SuperMiniPekka::new, MobCategory.MISC, 0.9f, 1.2f, 0x445073, 0x7beef8);
     public static final DeferredHolder<EntityType<?>,EntityType<Golem>> GOLEM = registerMobWithEgg("golem",Golem::new,MobCategory.MISC,2.0f,2.5f,0xffffff,0xffffff);
-    public static final DeferredHolder<EntityType<?>,EntityType<Valkyrie>> VALKYRIE = registerMobWithEgg("valkyrie",Valkyrie::new,MobCategory.MISC,0.6f,1.95f,0x81443c,0xd73417);
-    public static final DeferredHolder<EntityType<?>,EntityType<Monk>> MONK = registerMobWithEgg("monk",Monk::new,MobCategory.MISC,0.6f,2.05f,0xf2be45,0x2add9c);
-    public static final DeferredHolder<EntityType<?>,EntityType<MegaKnight>> MEGA_KNIGHT = registerMobWithEgg("mega_knight",MegaKnight::new,MobCategory.MISC,1.25f,2.5f,0x808080,0x3d3b4f);
-    public static final DeferredHolder<EntityType<?>,EntityType<Guard>> GUARD = registerMobWithEgg("guard", Guard::new,MobCategory.MISC,0.48f,1.6f,12698049,4802889);
-    public static final DeferredHolder<EntityType<?>,EntityType<SkeletonServant>> SKELETON_SERVANT = registerEntity("skeleton_servant", SkeletonServant::new,MobCategory.MISC,0.48f,1.6f);
-    public static final DeferredHolder<EntityType<?>,EntityType<SkeletonGeneral>> SKELETON_GENERAL = registerMobWithEgg("skeleton_general", SkeletonGeneral::new,MobCategory.MISC,0.53f,1.76f,12698049,4802889);
-    public static final DeferredHolder<EntityType<?>,EntityType<ClashWitch>> WITCH = registerMobWithEgg("witch",ClashWitch::new,MobCategory.MISC,0.8f,2.4f,0xffffff,0xffffff);
-    public static final DeferredHolder<EntityType<?>,EntityType<Bomber>> BOMBER = registerMobWithEgg("bomber",Bomber::new,MobCategory.MISC,0.6f,1.6f,0x7a5cc4,0x3b3b3b);
-    public static final DeferredHolder<EntityType<?>,EntityType<Barbarian>> BARBARIAN = registerMobWithEgg("barbarian",Barbarian::new,MobCategory.MISC,0.6f,2.0f,0x8b4513,0xffd700);
-    public static final DeferredHolder<EntityType<?>,EntityType<EliteBarbarian>> ELITE_BARBARIAN = registerMobWithEgg("elite_barbarian",EliteBarbarian::new,MobCategory.MISC,0.6f,2.0f,0x8b4513,0xffd700);
+    public static final DeferredHolder<EntityType<?>,EntityType<Valkyrie>> VALKYRIE = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "valkyrie", Valkyrie::new, MobCategory.MISC, 0.6f, 1.95f, 0x81443c, 0xd73417);
+    public static final DeferredHolder<EntityType<?>,EntityType<Monk>> MONK = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "monk", Monk::new, MobCategory.MISC, 0.6f, 2.05f, 0xf2be45, 0x2add9c);
+    public static final DeferredHolder<EntityType<?>,EntityType<MegaKnight>> MEGA_KNIGHT = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "mega_knight", MegaKnight::new, MobCategory.MISC, 1.25f, 2.5f, 0x808080, 0x3d3b4f);
+    public static final DeferredHolder<EntityType<?>,EntityType<Guard>> GUARD = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "guard", Guard::new, MobCategory.MISC, 0.48f, 1.6f, 12698049, 4802889);
+    public static final DeferredHolder<EntityType<?>,EntityType<SkeletonServant>> SKELETON_SERVANT = ClashMobRegister.register(ENTITY_TYPES, "skeleton_servant", SkeletonServant::new, MobCategory.MISC, 0.48f, 1.6f);
+    public static final DeferredHolder<EntityType<?>,EntityType<SkeletonGeneral>> SKELETON_GENERAL = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "skeleton_general", SkeletonGeneral::new, MobCategory.MISC, 0.53f, 1.76f, 12698049, 4802889);
+    public static final DeferredHolder<EntityType<?>,EntityType<ClashWitch>> WITCH = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "witch", ClashWitch::new, MobCategory.MISC, 0.8f, 2.4f, 0xffffff, 0xffffff);
+    public static final DeferredHolder<EntityType<?>,EntityType<Bomber>> BOMBER = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "bomber", Bomber::new, MobCategory.MISC, 0.6f, 1.6f, 0x7a5cc4, 0x3b3b3b);
+    public static final DeferredHolder<EntityType<?>,EntityType<Barbarian>> BARBARIAN = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "barbarian", Barbarian::new, MobCategory.MISC, 0.6f, 2.0f, 0x8b4513, 0xffd700);
+    public static final DeferredHolder<EntityType<?>,EntityType<EliteBarbarian>> ELITE_BARBARIAN = ClashMobRegister.register(ENTITY_TYPES, SPAWN_EGGS, "elite_barbarian", EliteBarbarian::new, MobCategory.MISC, 0.6f, 2.0f, 0x8b4513, 0xffd700);
 
     public static final DeferredHolder<EntityType<?>,EntityType<HoglinRider>> HOGLIN_RIDER = ENTITY_TYPES.register("hoglin_rider",() -> EntityType.Builder.of(HoglinRider::new,MobCategory.MONSTER).sized(0.7f,2.25f).build("hoglin_rider"));
 
@@ -87,29 +88,11 @@ public class CREntities {
     @SubscribeEvent
     public static void registerEntityAttributes(EntityAttributeCreationEvent event) {
         event.put(KNIGHT_ZOMBIE_ENTITY.get(), KnightZombie.createAttributes().build());
-        event.put(SKELETON.get(), AbstractClashSkeleton.createSkeletonAttributes().build());
-        event.put(SKELETON_SERVANT.get(), AbstractClashSkeleton.createSkeletonAttributes().build());
-        event.put(ROYAL_RECRUITS.get(), RoyalRecruits.createAttributes().build());
         event.put(HOGLIN_RIDER.get(),HoglinRider.createAttributes().build());
         event.put(CROWN_TOWER.get(), CrownTower.createAttributes().build());
         event.put(TOWER_PRINCESS.get(), TowerPrincess.createAttributes().build());
         event.put(WALL.get(), Wall.createAttributes().build());
         event.put(KING_TOWER.get(), KingTower.createAttributes().build());
-        event.put(ICE_SPIRIT.get(), IceSpirit.createAttributes().build());
-        event.put(ELITE_MUSKETEER.get(), EliteMusketeer.createAttributes().build());
-        event.put(ZAPPIES.get(), Zappies.createAttributes().build());
-        event.put(PEKKA.get(), Pekka.createAttributes().build());
-        event.put(MINI_PEKKA.get(), MiniPekka.createAttributes().build());
         event.put(GOLEM.get(), Golem.createAttributes().build());
-        event.put(VALKYRIE.get(), Valkyrie.createAttributes().build());
-        event.put(MONK.get(), Monk.createAttributes().build());
-        event.put(MEGA_KNIGHT.get(), MegaKnight.createAttributes().build());
-        event.put(GUARD.get(),Guard.createAttributes().build());
-        event.put(SUPER_MINI_PEKKA.get(),SuperMiniPekka.createAttributes().build());
-        event.put(SKELETON_GENERAL.get(),AbstractClashSkeleton.createSkeletonAttributes().build());
-        event.put(WITCH.get(),ClashWitch.createAttributes().build());
-        event.put(BOMBER.get(), Bomber.createAttributes().build());
-        event.put(BARBARIAN.get(), Barbarian.createAttributes().build());
-        event.put(ELITE_BARBARIAN.get(), EliteBarbarian.createAttributes().build());
     }
 }

@@ -8,7 +8,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -20,27 +19,14 @@ import org.liziyowo.mineclash.combat.RangedAttackProfile;
 import org.liziyowo.mineclash.combat.RangedAttackService;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
-import org.liziyowo.mineclash.entity.health.HealthLayer;
-import org.liziyowo.mineclash.entity.health.HealthLayerHost;
-import org.liziyowo.mineclash.entity.health.SimpleHealthLayer;
+import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
 import org.liziyowo.mineclash.entity.projectile.MagicBall;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.RawAnimation;
 
-import java.util.List;
-
-public class ClashWitch extends ClashMob implements HealthLayerHost {
-
-    private static final EntityDataAccessor<Float> EXTRA_HEALTH = SynchedEntityData.defineId(ClashWitch.class, EntityDataSerializers.FLOAT);
-    private static final float EXTRA_HEALTH_CAP = 0.75F;
-    private final HealthLayer overflowLayer = SimpleHealthLayer.overflow(
-            this::getExtraHealth,
-            () -> this.getMaxHealth() * EXTRA_HEALTH_CAP,
-            this::setExtraHealth
-    );
-    private final List<HealthLayer> healthLayers = List.of(overflowLayer);
+public class ClashWitch extends ClashMob implements HealthLayerHooks {
 
     private static final EntityDataAccessor<Integer> ATTACK_TICK = SynchedEntityData.defineId(ClashWitch.class, EntityDataSerializers.INT);
 
@@ -79,28 +65,9 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
         super(entityType, level);
     }
 
-    public static AttributeSupplier.Builder createAttributes() {
-        return ClashMob.createAttributes()
-                .add(Attributes.MAX_HEALTH,32.0D)
-                .add(Attributes.MOVEMENT_SPEED,0.2D)
-                .add(Attributes.ATTACK_DAMAGE,5.5D)
-                .add(Attributes.KNOCKBACK_RESISTANCE,0.5D)
-                .add(Attributes.STEP_HEIGHT,1.0D);
-    }
-
-    @Override
-    public Rarity getRarity() {
-        return Rarity.EPIC;
-    }
-
-    @Override
-    public boolean evolvable() {
-        return true;
-    }
-
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1,new GenericAttackGoal<ClashWitch>(this,11.0d,14,4,4,1.2d){
+        goalSelector.addGoal(1,new GenericAttackGoal<ClashWitch>(this, this::interactionRange, 14, 4, 4, 1.2d){
             @Override
             public boolean canUse() {
                 return super.canUse() && preSpawnTicks<=0;
@@ -138,7 +105,6 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
-        builder.define(EXTRA_HEALTH,0f);
         builder.define(ATTACK_TICK,0);
         builder.define(HEAL_AURA,0);
     }
@@ -146,14 +112,12 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
     @Override
     public void addAdditionalSaveData(CompoundTag compound) {
         super.addAdditionalSaveData(compound);
-        compound.putFloat("ExtraHealth",getExtraHealth());
         compound.putInt("SpawnCount",this.spawnCount);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag compound) {
         super.readAdditionalSaveData(compound);
-        this.setExtraHealth(compound.getFloat("ExtraHealth"));
         this.spawnCount = compound.getInt("SpawnCount");
     }
 
@@ -291,34 +255,11 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
     }
 
     @Override
-    public void heal(float healAmount) {
+    public void onHealed(float amount) {
         // 受到治疗：触发身体周围的萦绕体积雾（20 tick，客户端淡入淡出）
-        if (healAmount > 0.0F && this.isAlive() && !this.level().isClientSide()) {
+        if (amount > 0.0F && this.isAlive() && !this.level().isClientSide()) {
             this.entityData.set(HEAL_AURA, HEAL_AURA_TICKS);
         }
-        float postHealth = this.getHealth() + healAmount;
-        if (postHealth > this.getMaxHealth()){
-            setExtraHealth(postHealth-getMaxHealth());
-        }
-        super.heal(healAmount);
-    }
-
-    @Override
-    public float getHealth() {
-        return super.getHealth()+getExtraHealth();
-    }
-
-    public float getExtraHealth() {
-        return this.entityData.get(EXTRA_HEALTH);
-    }
-
-    public void setExtraHealth(float amount) {
-        this.entityData.set(EXTRA_HEALTH,Math.min(amount,getMaxHealth()*EXTRA_HEALTH_CAP));
-    }
-
-    @Override
-    public List<HealthLayer> healthLayers() {
-        return healthLayers;
     }
 
     @Override

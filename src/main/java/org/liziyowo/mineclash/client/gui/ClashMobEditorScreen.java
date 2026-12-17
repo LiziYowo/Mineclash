@@ -9,12 +9,12 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.liziyowo.mineclash.CRLeveled;
-import org.liziyowo.mineclash.entity.mob.ClashMob;
 import org.liziyowo.mineclash.network.EditClashMobPayload;
+import org.liziyowo.mineclash.unit.ClashUnit;
 
 /**
  * 生物可视化编辑器（客户端界面）：
- * 可切换 Evolved / Heroic（ClashMob 专属，二者互斥）并调整生物等级，
+ * 可切换 Evolved / Heroic（ClashUnit 能力，二者互斥）并调整生物等级，
  * 每次操作立即通过 {@link EditClashMobPayload} 同步回服务端。
  *
  * 等级区域布局：左侧 [-]（减）、中间等级显示（点击后可直接键入数字）、右侧 [+]（加）。
@@ -29,13 +29,13 @@ public class ClashMobEditorScreen extends Screen {
     private static final int COLOR_HEROIC = 0xFFAA00;
     private static final int COLOR_EDITING = 0xFFFF55;
 
-    /** 编辑目标：任意生物；Evolved / Heroic 仅在目标是 ClashMob 时才有意义。 */
+    /** 编辑目标：任意生物；Evolved / Heroic 仅在目标是 ClashUnit 时才有意义。 */
     private final LivingEntity mob;
-    /** 目标对应的 ClashMob；非 ClashMob 时为 null。 */
-    private final ClashMob clashMob;
-    /** 目标是否能够觉醒：非 ClashMob 或 {@link ClashMob#evolvable()} 为 false 时不可觉醒。 */
+    /** 目标对应的 ClashUnit；非 ClashUnit 时为 null。 */
+    private final ClashUnit clashMob;
+    /** 目标是否能够觉醒：非 ClashUnit 或 {@link ClashUnit#evolvable()} 为 false 时不可觉醒。 */
     private final boolean canEvolve;
-    /** 目标是否能够成为英雄：非 ClashMob 或 {@link ClashMob#enableHeroic()} 为 false 时不可。 */
+    /** 目标是否能够成为英雄：非 ClashUnit 或 {@link ClashUnit#enableHeroic()} 为 false 时不可。 */
     private final boolean canBeHeroic;
     private boolean evolved;
     private boolean heroic;
@@ -54,7 +54,7 @@ public class ClashMobEditorScreen extends Screen {
     public ClashMobEditorScreen(LivingEntity mob) {
         super(Component.translatable("screen.mineclash.editor"));
         this.mob = mob;
-        this.clashMob = mob instanceof ClashMob c ? c : null;
+        this.clashMob = mob instanceof ClashUnit c ? c : null;
         this.canEvolve = this.clashMob != null && this.clashMob.evolvable();
         this.canBeHeroic = this.clashMob != null && this.clashMob.enableHeroic();
         this.evolved = this.clashMob != null && this.clashMob.evolved();
@@ -70,7 +70,7 @@ public class ClashMobEditorScreen extends Screen {
         int height = 20;
         int y = centerY - 60;
 
-        // 不可觉醒（包括非 ClashMob 的原版生物）时不提供「进化」开关
+        // 不可觉醒（包括非 ClashUnit 的生物）时不提供「进化」开关
         this.evolvedButton = null;
         if (this.canEvolve) {
             this.evolvedButton = addRenderableWidget(Button.builder(Component.literal("Evolved"), b -> toggleEvolved())

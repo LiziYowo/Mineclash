@@ -5,6 +5,7 @@
   "mixins": [
     "LivingEntityMixin",
     "LivingEntityLevelMixin",
+    "LivingEntityHealthLayerMixin",
     "AnimationControllerMixin",
     "MobMixin",
     "MobInvoker",

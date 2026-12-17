@@ -7,7 +7,7 @@ import org.liziyowo.mineclash.entity.building.CrownTower;
 import org.liziyowo.mineclash.entity.building.KingTower;
 import org.liziyowo.mineclash.entity.health.HealthLayerType;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
-import org.liziyowo.mineclash.entity.mob.ClashMob;
+import org.liziyowo.mineclash.unit.ClashUnit;
 
 import java.util.List;
 
@@ -66,7 +66,7 @@ public final class HealthBarStyleSelector {
             }
         }
         boolean tower = isTower(entity);
-        boolean hero = entity instanceof ClashMob clashMob && clashMob.heroic();
+        boolean hero = entity instanceof ClashUnit clashMob && clashMob.heroic();
         boolean evolved = isEvolved(entity);
         // 护盾风格只在该实体当前仍有护盾时生效；护盾破碎后自动回落到
         // 勇者/觉醒/护盾/普通中与该实体身份对应的等级牌。
@@ -119,12 +119,12 @@ public final class HealthBarStyleSelector {
     }
 
     public static boolean isEvolved(Entity entity) {
-        return entity instanceof ClashMob clashMob && clashMob.evolved();
+        return entity instanceof ClashUnit clashMob && clashMob.evolved();
     }
 
     public static boolean isBoosted(LivingEntity entity) {
         return HealthBarOverrides.isBoosted(entity)
-                || (entity instanceof ClashMob clashMob && clashMob.boosted());
+                || (entity instanceof ClashUnit clashMob && clashMob.boosted());
     }
 
     /** 目前只有真正的防御塔使用塔样式；Wall 等建筑仍走普通血条。 */

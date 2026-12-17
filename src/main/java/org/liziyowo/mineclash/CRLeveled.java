@@ -9,12 +9,15 @@ public interface CRLeveled {
 
     int MAX_LEVEL = 99;
 
+    /** 全模组统一的等级成长倍率。 */
+    double LEVEL_GROWTH = 1.1d;
+
     int crLevel();
 
     void setCrLevel(int level);
 
     default double crLevelMultiplier() {
-        return Math.pow(1.1d, crLevel() - 1);
+        return Math.pow(LEVEL_GROWTH, crLevel() - 1);
     }
 
     static int of(Entity entity) {

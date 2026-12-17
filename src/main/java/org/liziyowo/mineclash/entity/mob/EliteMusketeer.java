@@ -9,7 +9,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
@@ -47,20 +46,6 @@ public class EliteMusketeer extends ClashMob {
 
     public EliteMusketeer(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
-    }
-
-    public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH,35.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.20D)
-                .add(Attributes.ATTACK_DAMAGE,12.5D)
-                .add(Attributes.KNOCKBACK_RESISTANCE,0.5D)
-                .add(Attributes.FOLLOW_RANGE,64.0D);
-    }
-
-    @Override
-    public Rarity getRarity() {
-        return Rarity.EPIC;
     }
 
     @Override
@@ -103,7 +88,7 @@ public class EliteMusketeer extends ClashMob {
                 mob.triggerAnim("attack","attack");
             }
         });
-        goalSelector.addGoal(1,new GenericAttackGoal<>(this,12.0D,10,8,8,1.2D){
+        goalSelector.addGoal(1,new GenericAttackGoal<>(this, this::interactionRange, 10, 8, 8, 1.2D){
             @Override
             protected void performAttack(LivingEntity target) {
                 mob.triggerAnim("attack","fire");

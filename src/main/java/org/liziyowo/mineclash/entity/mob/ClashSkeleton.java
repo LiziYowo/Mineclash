@@ -34,11 +34,6 @@ public class ClashSkeleton extends AbstractClashSkeleton{
     }
 
     @Override
-    public boolean evolvable() {
-        return true;
-    }
-
-    @Override
     protected void triggerPreAnim() {
         this.triggerAnim("attack",attackAnim ? "attack_1" : "attack_2");
         this.attackAnim = !attackAnim;
@@ -125,11 +120,6 @@ public class ClashSkeleton extends AbstractClashSkeleton{
     }
 
     @Override
-    public Rarity getRarity() {
-        return Rarity.COMMON;
-    }
-
-    @Override
     protected  <T extends GeoAnimatable> PlayState mainController(AnimationState<T> state) {
         if (isEmerging()) {
             state.setAnimation(RawAnimation.begin()
@@ -145,4 +135,3 @@ public class ClashSkeleton extends AbstractClashSkeleton{
         return PlayState.STOP;
     }
 }
-

@@ -26,7 +26,7 @@ import org.liziyowo.mineclash.combat.RangedAttackProfile;
 import org.liziyowo.mineclash.combat.RangedAttackService;
 import org.liziyowo.mineclash.combat.RangedLaunch;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
-import org.liziyowo.mineclash.entity.mob.ClashMob;
+import org.liziyowo.mineclash.unit.ClashUnit;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
@@ -142,7 +142,7 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     }
 
     public boolean isEvolved(){
-        if (this.getOwner() instanceof ClashMob mob){
+        if (this.getOwner() instanceof ClashUnit mob){
             return mob.evolved();
         }
         return false;

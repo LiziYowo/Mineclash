@@ -14,8 +14,6 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.AvoidEntityGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
@@ -46,23 +44,6 @@ public abstract class AbstractClashSkeleton extends ClashMeleeMob {
         super(entityType, level);
     }
 
-    public static AttributeSupplier.Builder createSkeletonAttributes() {
-        return ClashMob.createAttributes()
-                .add(Attributes.ATTACK_DAMAGE, 3.0D)
-                .add(Attributes.MAX_HEALTH, 3.0D)
-                .add(Attributes.MOVEMENT_SPEED,0.25D);
-    }
-
-    @Override
-    protected DamageSource getSource() {
-        return CRDamageSources.skeletonAttack(this);
-    }
-
-    @Override
-    protected double getAttackRange() {
-        return 0.5D;
-    }
-
     @Override
     protected int getPreAttackTicks() {
         return 10;
@@ -71,6 +52,11 @@ public abstract class AbstractClashSkeleton extends ClashMeleeMob {
     @Override
     protected int getPostAttackTicks() {
         return 6;
+    }
+
+    @Override
+    protected DamageSource getSource() {
+        return CRDamageSources.skeletonAttack(this);
     }
 
     @Override

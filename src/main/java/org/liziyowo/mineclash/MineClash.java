@@ -17,6 +17,8 @@ import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.item.CRItems;
 import org.liziyowo.mineclash.network.CRPayloads;
 import org.liziyowo.mineclash.network.OpenMobEditorPayload;
+import org.liziyowo.mineclash.unit.ClashMobDefinitionEvents;
+import org.liziyowo.mineclash.unit.ClashMobRegister;
 
 import java.util.Locale;
 
@@ -31,11 +33,17 @@ public class MineClash
 
     public MineClash(IEventBus modEventBus, ModContainer modContainer) {
         NeoForge.EVENT_BUS.register(this);
+        NeoForge.EVENT_BUS.addListener(ClashMobDefinitionEvents::onAddReloadListener);
+        NeoForge.EVENT_BUS.addListener(ClashMobDefinitionEvents::onDatapackSync);
+        NeoForge.EVENT_BUS.addListener(ClashMobDefinitionEvents::onEntityTick);
 
         modContainer.registerConfig(ModConfig.Type.CLIENT, CRConfig.CLIENT_SPEC);
 
         modEventBus.addListener(CRPayloads::register);
+        modEventBus.addListener(ClashMobRegister::onEntityAttributeCreation);
+        modEventBus.addListener(CRAttributes::onAttributeModification);
 
+        CRAttributes.ATTRIBUTES.register(modEventBus);
         CRItems.ITEMS.register(modEventBus);
         CREntities.SPAWN_EGGS.register(modEventBus);
         CRSoundEvents.SOUND_EVENTS.register(modEventBus);
