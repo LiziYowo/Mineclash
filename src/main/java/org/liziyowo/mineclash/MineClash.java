@@ -14,11 +14,10 @@ import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.item.CRItems;
 import org.liziyowo.mineclash.network.CRPayloads;
-import org.liziyowo.mineclash.network.OpenMobEditorPayload;
+import org.liziyowo.mineclash.network.ServerPayloadHandler;
 
 import java.util.Locale;
 
@@ -77,7 +76,7 @@ public class MineClash
         }
         event.setCanceled(true);
         if (!event.getEntity().level().isClientSide() && event.getEntity() instanceof ServerPlayer serverPlayer) {
-            PacketDistributor.sendToPlayer(serverPlayer, new OpenMobEditorPayload(mob.getId()));
+            ServerPayloadHandler.openEditor(serverPlayer, mob);
         }
     }
 }
