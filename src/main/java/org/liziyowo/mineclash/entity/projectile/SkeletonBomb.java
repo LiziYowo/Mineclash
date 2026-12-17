@@ -272,10 +272,12 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
                 (1.0F + (this.random.nextFloat() - this.random.nextFloat()) * 0.2F) * 0.85F);
     }
 
+    private static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
+
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "main", 0, (state)->{
-            state.setAnimation(RawAnimation.begin().thenLoop("idle"));
+            state.setAnimation(IDLE);
             return PlayState.CONTINUE;
         }));
     }

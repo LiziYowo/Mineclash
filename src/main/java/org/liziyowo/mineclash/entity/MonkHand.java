@@ -54,10 +54,12 @@ public class MonkHand extends Entity implements GeoEntity {
 
     }
 
+    private static final RawAnimation SPAWN = RawAnimation.begin().thenPlayAndHold("spawn");
+
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this,"main",state -> {
-            state.setAnimation(RawAnimation.begin().thenPlayAndHold("spawn"));
+            state.setAnimation(SPAWN);
             return PlayState.CONTINUE;
         }));
     }
