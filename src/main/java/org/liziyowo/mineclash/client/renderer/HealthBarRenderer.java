@@ -57,7 +57,7 @@ public class HealthBarRenderer {
         }
 
         Quaternionf cameraOrientation = minecraft.getEntityRenderDispatcher().cameraOrientation();
-        List<RenderContext> renderContexts = new ArrayList<>();
+        List<HealthBarContext> renderContexts = new ArrayList<>();
         for (Entity entity : level.entitiesForRendering()) {
             if (!(entity instanceof LivingEntity livingEntity)) {
                 continue;
@@ -73,6 +73,7 @@ public class HealthBarRenderer {
             if (!visible && !HealthBarFade.isPresenceActive(livingEntity)) {
                 continue;
             }
+            HealthBarFade.updatePresence(livingEntity, visible);
 
             HealthBarStyle style = HealthBarStyleSelector.barStyle(livingEntity);
             ShieldBarStyle shieldStyle = HealthBarStyleSelector.shieldStyle(livingEntity);
@@ -86,17 +87,12 @@ public class HealthBarRenderer {
             layout.applyWorldTransform(poseStack, x, y, z, cameraOrientation);
             HealthBarContext context = new HealthBarContext(
                     livingEntity, layout, style, shieldStyle, badgeStyle, poseStack, buffer, partialTick);
-            renderContexts.add(new RenderContext(context, visible));
-        }
-
-        for (RenderContext renderContext : renderContexts) {
-            HealthBarFade.updatePresence(renderContext.context().entity(), renderContext.visible());
+            renderContexts.add(context);
         }
 
         List<HealthBarContext> barContexts = new ArrayList<>();
         List<HealthBarContext> badgeContexts = new ArrayList<>();
-        for (RenderContext renderContext : renderContexts) {
-            HealthBarContext context = renderContext.context();
+        for (HealthBarContext context : renderContexts) {
             float presence = HealthBarFade.presenceAlpha(context.entity());
             if (presence <= 0.0F) {
                 continue;
@@ -150,6 +146,4 @@ public class HealthBarRenderer {
         return context.withBuffer(new HealthBarAlphaBuffer(context.buffer(), alpha));
     }
 
-    private record RenderContext(HealthBarContext context, boolean visible) {
-    }
 }

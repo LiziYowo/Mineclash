@@ -33,6 +33,7 @@ public final class HealthBarLayout {
 
     private final float anchorY;
     private final float scale;
+    private final float barLeft;
     private final float barWidth;
     private final float hpTop;
     private final float componentHeight;
@@ -44,6 +45,7 @@ public final class HealthBarLayout {
     private final int overflowColor;
     private final int overflowTrailColor;
     private final float barAlpha;
+    private final float reveal;
     private final boolean showBars;
     private final float hitFlash;
     private final int level;
@@ -54,6 +56,7 @@ public final class HealthBarLayout {
     private HealthBarLayout(
             float anchorY,
             float scale,
+            float barLeft,
             float barWidth,
             float hpTop,
             float componentHeight,
@@ -65,6 +68,7 @@ public final class HealthBarLayout {
             int overflowColor,
             int overflowTrailColor,
             float barAlpha,
+            float reveal,
             boolean showBars,
             float hitFlash,
             int level,
@@ -74,6 +78,7 @@ public final class HealthBarLayout {
     ) {
         this.anchorY = anchorY;
         this.scale = scale;
+        this.barLeft = barLeft;
         this.barWidth = barWidth;
         this.hpTop = hpTop;
         this.componentHeight = componentHeight;
@@ -85,6 +90,7 @@ public final class HealthBarLayout {
         this.overflowColor = overflowColor;
         this.overflowTrailColor = overflowTrailColor;
         this.barAlpha = barAlpha;
+        this.reveal = reveal;
         this.showBars = showBars;
         this.hitFlash = hitFlash;
         this.level = level;
@@ -115,7 +121,7 @@ public final class HealthBarLayout {
         int overflowColor = brightenColor(hpColor, 0.32F);
         int overflowTrailColor = withAlpha(brightenColor(overflowColor, 0.45F), 0xC8);
 
-        float barWidth = barStyle.width();
+        float fullBarWidth = barStyle.width();
         float hpHeight = barStyle.showAsShield() ? shieldStyle.height() : barStyle.barHeight();
         float hpTop = -hpHeight;
 
@@ -150,11 +156,11 @@ public final class HealthBarLayout {
 
         // 溢出条外接在主血条右侧，宽度随溢出量伸缩；使用至少一个血条高度保证小数值也可见。
         float overflowFillWidth = overflowDisplayRatio > 0.0F
-                ? Math.max(barWidth * overflowDisplayRatio, hpHeight)
+                ? Math.max(fullBarWidth * overflowDisplayRatio, hpHeight)
                 : 0.0F;
         float overflowTrackRatio = Math.max(overflowTrailRatio, overflowDisplayRatio);
         float overflowTrackWidth = overflowTrackRatio > 0.0F
-                ? Math.max(barWidth * overflowTrackRatio, hpHeight)
+                ? Math.max(fullBarWidth * overflowTrackRatio, hpHeight)
                 : 0.0F;
         overflowFillWidth = Math.min(overflowFillWidth, overflowTrackWidth);
         boolean hasOverflow = overflowTrackWidth > 0.0F;
@@ -169,6 +175,16 @@ public final class HealthBarLayout {
         float barAlpha = HealthBarFade.updateBar(entity, barsWanted);
         boolean showBars = barsWanted || barAlpha > 0.0F;
 
+        int level = CRLeveled.of(entity);
+        float reveal = barAlpha * HealthBarFade.presenceAlpha(entity);
+        float badgeWidth = HealthBarBadgeMetrics.badgeWidth(level, badgeStyle);
+        float centeredBarLeft = badgeWidth / 2.0F + badgeStyle.gap();
+        float finalBarLeft = -fullBarWidth / 2.0F;
+        float barLeft = Mth.lerp(reveal, centeredBarLeft, finalBarLeft);
+        float barWidth = fullBarWidth * reveal;
+        overflowTrackWidth *= reveal;
+        overflowFillWidth *= reveal;
+
         float rageScale = RageScale.forEntity(entity);
         float anchorY = (float) ((entity.getBbHeight() + ANCHOR_OFFSET) * rageScale);
         float scale = BASE_SCALE * rageScale;
@@ -181,6 +197,7 @@ public final class HealthBarLayout {
         return new HealthBarLayout(
                 anchorY,
                 scale,
+                barLeft,
                 barWidth,
                 hpTop,
                 componentHeight,
@@ -192,9 +209,10 @@ public final class HealthBarLayout {
                 overflowColor,
                 overflowTrailColor,
                 barAlpha,
+                reveal,
                 showBars,
                 animation.healthHitFlash(),
-                CRLeveled.of(entity),
+                level,
                 hpColor,
                 badgeColor,
                 boosted
@@ -209,7 +227,7 @@ public final class HealthBarLayout {
     }
 
     public float barLeft() {
-        return -barWidth / 2.0F;
+        return barLeft;
     }
 
     public float barWidth() {
@@ -268,6 +286,11 @@ public final class HealthBarLayout {
 
     public float barAlpha() {
         return barAlpha;
+    }
+
+    /** 血条展开进度：0 为收起在等级牌旁，1 为完全展开。 */
+    public float reveal() {
+        return reveal;
     }
 
     public boolean showBars() {
