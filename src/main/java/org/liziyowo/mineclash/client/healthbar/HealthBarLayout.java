@@ -64,8 +64,7 @@ public record HealthBarLayout(
         boolean arena = HealthBarStyleManager.arena(bar)
                 && (shields.isEmpty() && !bar.showAsShield() || HealthBarStyleManager.arena(armor));
 
-        boolean wanted = CRConfig.ENABLE_HEALTH_BAR.get() && (frame.health() < 1 || frame.trail() < 1
-                || !shields.isEmpty() || extra > 0 || trail > 0 || frame.pulse() > 0
+        boolean wanted = CRConfig.ENABLE_HEALTH_BAR.get() && (frame.incomplete() || frame.pulse() > 0
                 || CRConfig.ALWAYS_RENDER_HEALTH_BAR.get() || bar.showWhenFull());
         float alpha = HealthBarFade.updateBar(entity, wanted);
         float reveal = alpha * HealthBarFade.presenceAlpha(entity);

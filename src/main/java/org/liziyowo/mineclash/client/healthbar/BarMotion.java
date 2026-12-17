@@ -14,7 +14,18 @@ public final class BarMotion {
     public record Layer(HealthLayerType type, float ratio, float trail, boolean hudVisible, float hit) {
         public boolean visible() { return hudVisible && (ratio > EPS || trail > EPS); }
     }
-    public record Frame(float health, float trail, float hit, float pulse, float progress, List<Layer> layers) {}
+    public record Frame(float health, float trail, float hit, float pulse, float progress, List<Layer> layers) {
+        /** 只统计参与显示的层。全满后折回等级牌，零值且无拖尾的层不算残缺。 */
+        public boolean incomplete() {
+            if (health < FULL || trail < FULL) return true;
+            for (Layer layer : layers) {
+                if (layer.visible() && (layer.ratio() < FULL || layer.trail() < FULL)) return true;
+            }
+            return false;
+        }
+    }
+
+    private static final float FULL = 1 - .001f;
 
     private static final float EPS = .0001f;
     private static final double HEAL_TICKS = 12;

@@ -21,6 +21,7 @@ public final class RegressionChecks {
         overflow();
         absorb();
         chainedHealing();
+        visibility();
         frameRates();
         System.out.println("MineClash regression checks passed: " + checked);
     }
@@ -149,6 +150,17 @@ public final class RegressionChecks {
         check(healed.equals(hp.advance(5, 1, extra(.1f), 163.8f, true)), "paused during drain");
         var late = hp.advance(19, 1, extra(.1f), 163.8f, true);
         check(late.health() == 1 && late.pulse() == 0, "no stale damage or late flash");
+    }
+
+    private static void visibility() {
+        check(!new BarMotion().advance(0, 1, shield(1), 100, false).incomplete(), "full shield folds away");
+        check(!new BarMotion().advance(0, 1, extra(1), 234, true).incomplete(), "full overflow folds away");
+        check(!new BarMotion().advance(0, 1, extra(0), 156, true).incomplete(), "empty extra is inactive");
+        check(new BarMotion().advance(0, 1, shield(.5f), 100, false).incomplete(), "damaged shield shows");
+        check(new BarMotion().advance(0, 1, extra(.5f), 195, true).incomplete(), "incomplete overflow shows");
+        check(new BarMotion().advance(0, .6f, shield(1), 60, false).incomplete(), "damaged main shows");
+        var hidden = List.of(new BarMotion.Input(HealthLayerType.SHIELD, .2f, false));
+        check(!new BarMotion().advance(0, 1, hidden, 100, false).incomplete(), "hidden shield ignored");
     }
 
     private static void frameRates() {
