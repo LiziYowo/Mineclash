@@ -1,7 +1,7 @@
 package org.liziyowo.mineclash.client.healthbar;
 
-import org.liziyowo.mineclash.client.healthbar.layer.ArenaBadgeLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ArenaBarLayer;
+import org.liziyowo.mineclash.client.healthbar.arena.ArenaBadgeLayer;
+import org.liziyowo.mineclash.client.healthbar.arena.ArenaBarLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BadgeTrimLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BadgeTopLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.BarFillLayer;
@@ -31,7 +31,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * 追加自定义图层。</p>
  */
 public final class HealthBarLayerRegistry {
-    // 同一单位只进一个绘制路径。第三方追加的图层仍然绘制在内建层之后。
+    // arena 子包负责内置队色图集。layer 中原有的公开类继续供旧资源包和附属使用。
+    // 一个样式仅进入其中一条路径。扩展回调始终排在内建图层之后。
     private static final List<HealthBarLayer> BAR_LAYERS = new CopyOnWriteArrayList<>(List.of(
             new ArenaBarLayer(),
             textured(false, new BarTrackLayer(), new BarFillLayer(), new ShieldTrackLayer(), new ShieldFillLayer(),

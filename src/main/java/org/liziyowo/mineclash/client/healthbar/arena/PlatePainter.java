@@ -1,4 +1,4 @@
-package org.liziyowo.mineclash.client.healthbar.layer;
+package org.liziyowo.mineclash.client.healthbar.arena;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import org.joml.Matrix4f;

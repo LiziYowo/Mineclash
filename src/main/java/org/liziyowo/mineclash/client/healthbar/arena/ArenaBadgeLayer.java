@@ -1,4 +1,4 @@
-package org.liziyowo.mineclash.client.healthbar.layer;
+package org.liziyowo.mineclash.client.healthbar.arena;
 
 import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;

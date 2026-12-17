@@ -1,9 +1,9 @@
-package org.liziyowo.mineclash.client.healthbar.layer;
+package org.liziyowo.mineclash.client.healthbar.arena;
 
 import org.liziyowo.mineclash.client.healthbar.HealthBarContext;
 import org.liziyowo.mineclash.client.healthbar.HealthBarLayer;
 
-import static org.liziyowo.mineclash.client.healthbar.layer.PlatePainter.*;
+import static org.liziyowo.mineclash.client.healthbar.arena.PlatePainter.*;
 
 /** 同一条实色队伍血槽，左端嵌入等级牌。护盾有独立上槽、容量和受击时间。 */
 public final class ArenaBarLayer implements HealthBarLayer {
