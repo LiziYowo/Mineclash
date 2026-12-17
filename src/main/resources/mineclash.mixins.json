@@ -20,6 +20,7 @@
   "client": [
     "GeoEntityRendererMixin",
     "LivingEntityRendererMixin",
+    "ClientPoseHolderMixin",
     "VanillaPoseFreezeMixin",
     "AnimationStateMixin",
     "KeyboardInputMixin",
