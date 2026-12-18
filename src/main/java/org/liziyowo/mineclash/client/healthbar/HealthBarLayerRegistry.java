@@ -1,24 +1,8 @@
 package org.liziyowo.mineclash.client.healthbar;
 
-import org.liziyowo.mineclash.client.healthbar.layer.BadgeTrimLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.BadgeBoostLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.BadgeTopLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.BarFillLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.BarTrackLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ExtraBarDamageTrailLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ExtraBarFillLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ExtraBarHitFlashLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ExtraBarTrackLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.HealthDamageTrailLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.HealthHitFlashLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.HealthNumberLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.LevelBadgeLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.LevelTextLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ExcessDamageTrailLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ExcessDividerLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ExcessFillLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.ExcessHitFlashLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.SegmentDividerLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.BadgeLayers;
+import org.liziyowo.mineclash.client.healthbar.layer.BarLayers;
+import org.liziyowo.mineclash.client.healthbar.layer.StackedBarLayers;
 
 import java.util.Collections;
 import java.util.List;
@@ -32,30 +16,31 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * 因此图层叠放不再依赖贴图/RenderType 的批处理顺序。其它模组可在客户端初始化阶段调用
  * {@link #registerBarLayer(HealthBarLayer)} / {@link #registerBadgeLayer(HealthBarLayer)}
  * 追加自定义图层。</p>
+ *
+ * <p>内置图层的实现按用途集中在三个文件中：{@link BarLayers} 负责主血条和右侧溢出段，
+ * {@link StackedBarLayers} 负责堆叠在主血条上方的附加生命层条，{@link BadgeLayers}
+ * 负责等级牌与生命值数字。新增内置图层时优先扩展对应分组，而不是再新增一个单类文件。</p>
  */
 public final class HealthBarLayerRegistry {
     private static final List<HealthBarLayer> BAR_LAYERS = new CopyOnWriteArrayList<>(List.of(
-            new BarTrackLayer(),
-            new BarFillLayer(),
-            new ExcessFillLayer(),
-            new ExtraBarTrackLayer(),
-            new ExtraBarFillLayer(),
-            new HealthDamageTrailLayer(),
-            new ExcessDamageTrailLayer(),
-            new ExtraBarDamageTrailLayer(),
-            new SegmentDividerLayer(),
-            new ExcessDividerLayer(),
-            new HealthHitFlashLayer(),
-            new ExcessHitFlashLayer(),
-            new ExtraBarHitFlashLayer()
+            new BarLayers.Track(),
+            new BarLayers.Fill(),
+            new StackedBarLayers.Track(),
+            new StackedBarLayers.Fill(),
+            new BarLayers.Trail(),
+            new StackedBarLayers.Trail(),
+            new BarLayers.SegmentDivider(),
+            new BarLayers.ExcessDivider(),
+            new BarLayers.HitFlash(),
+            new StackedBarLayers.HitFlash()
     ));
     private static final List<HealthBarLayer> BADGE_LAYERS = new CopyOnWriteArrayList<>(List.of(
-            new BadgeBoostLayer(),
-            new LevelBadgeLayer(),
-            new BadgeTrimLayer(),
-            new BadgeTopLayer(),
-            new LevelTextLayer(),
-            new HealthNumberLayer()
+            new BadgeLayers.Boost(),
+            new BadgeLayers.Badge(),
+            new BadgeLayers.Trim(),
+            new BadgeLayers.Top(),
+            new BadgeLayers.Text(),
+            new BadgeLayers.HealthNumber()
     ));
     private static final List<HealthBarLayer> BAR_LAYER_VIEW = Collections.unmodifiableList(BAR_LAYERS);
     private static final List<HealthBarLayer> BADGE_LAYER_VIEW = Collections.unmodifiableList(BADGE_LAYERS);
