@@ -11,19 +11,13 @@ import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
 /**
- * 溢出条受击白色闪光。
+ * 过量血条掉血拖尾。
  */
-public final class OverflowHitFlashLayer implements HealthBarLayer {
-    private static final float MAX_ALPHA = 160.0F;
-
+public final class ExcessDamageTrailLayer implements HealthBarLayer {
     @Override
     public void render(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
-        if (!layout.showBars() || layout.overflowFillWidth() <= 0.0F || layout.hitFlash() <= 0.0F) {
-            return;
-        }
-        int alpha = (int) (Math.min(1.0F, layout.hitFlash()) * MAX_ALPHA);
-        if (alpha <= 0) {
+        if (!layout.showBars() || layout.excessTrackWidth() <= 0.0F) {
             return;
         }
         HealthBarStyle style = context.style();
@@ -31,20 +25,26 @@ public final class OverflowHitFlashLayer implements HealthBarLayer {
         boolean asShield = style.showAsShield();
         float inset = asShield ? shieldStyle.fillInset() : style.fillInset();
         float barHeight = asShield ? shieldStyle.height() : style.barHeight();
-        float halfDivider = HealthBarLayout.OVERFLOW_DIVIDER_WIDTH * 0.5F;
-        float innerWidth = layout.overflowFillWidth() - halfDivider - inset;
-        if (innerWidth <= 0.0F) {
+        float halfDivider = HealthBarLayout.EXCESS_DIVIDER_WIDTH * 0.5F;
+        float left = layout.barLeft() + layout.barWidth() + halfDivider;
+        float right = layout.barLeft() + layout.barWidth() + layout.excessTrackWidth() - inset;
+        float innerFillWidth = layout.excessFillWidth() > 0.0F
+                ? Math.max(0.0F, layout.excessFillWidth() - halfDivider - inset)
+                : 0.0F;
+        float trailStart = left + innerFillWidth;
+        float trailWidth = right - trailStart;
+        if (trailWidth <= 0.0F) {
             return;
         }
         ResourceLocation texture = asShield ? shieldStyle.fillTexture() : style.fillTexture();
         VertexConsumer consumer = context.buffer().getBuffer(
                 MineClashRenderTypes.healthBar(texture));
         HealthBarDraw.quad(consumer, context.matrix(),
-                layout.barLeft() + layout.barWidth() + halfDivider,
+                trailStart,
                 layout.hpTop() + inset,
-                innerWidth,
+                trailWidth,
                 barHeight - inset * 2.0F,
                 0.0F, 0.0F, 1.0F, 1.0F,
-                (alpha << 24) | 0xFFFFFF);
+                layout.excessTrailColor());
     }
 }

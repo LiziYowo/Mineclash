@@ -82,5 +82,5 @@
   "screen.mineclash.editor.on": "ON",
   "screen.mineclash.editor.title": "Editing: %s",
   "attribute.name.mineclash.shield_health": "Shield Health",
-  "attribute.name.mineclash.overflow_health_ratio": "Overflow Health Ratio"
+  "attribute.name.mineclash.excess_health_ratio": "Excess Health Ratio"
 }

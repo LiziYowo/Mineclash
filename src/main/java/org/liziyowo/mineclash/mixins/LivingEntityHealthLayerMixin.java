@@ -4,21 +4,22 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.level.Level;
 import org.liziyowo.mineclash.CRAttributes;
-import org.liziyowo.mineclash.entity.health.AttributeHealthLayerHost;
 import org.liziyowo.mineclash.entity.health.HealthLayer;
+import org.liziyowo.mineclash.entity.health.HealthLayerDefinition;
+import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
 import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
-import org.liziyowo.mineclash.entity.health.HealthLayerHost;
+import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
-import org.liziyowo.mineclash.entity.health.HealthLayerType;
-import org.liziyowo.mineclash.entity.health.SimpleHealthLayer;
+import org.liziyowo.mineclash.entity.health.HealthLayerHost;
+import org.liziyowo.mineclash.entity.health.HealthLayers.AttributeHealthLayer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -26,62 +27,44 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.EnumMap;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * 让所有 {@link LivingEntity} 都具备由属性驱动的按需生命层。
+ * 为所有 {@link LivingEntity} 提供按需、按 ID 区分的动态生命层集合。
  *
- * <p>基础生命仍由原版字段保存；护盾和溢出生命以层对象的形式存在，
- * 只有当前值大于 0 时才会创建层，降到 0 时移除层。护盾上限来自
- * {@code mineclash:shield_health}，溢出生命上限为
- * {@code 最大生命值 * mineclash:overflow_health_ratio}。</p>
+ * <p>基础生命仍由原版字段保存。层集合以 {@code ResourceLocation -> amount} 的形式同步和持久化；
+ * 当前值为 0 的层仍然存在，只有实体逻辑显式移除层时才会消失。</p>
  */
 @Mixin(LivingEntity.class)
-public abstract class LivingEntityHealthLayerMixin extends Entity implements HealthLayerHost, AttributeHealthLayerHost {
+public abstract class LivingEntityHealthLayerMixin extends Entity implements HealthLayerHost {
 
     @Unique
-    private static final EntityDataAccessor<Float> MINECLASH_GENERIC_SHIELD =
-            SynchedEntityData.defineId(LivingEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<CompoundTag> MINECLASH_LAYERS =
+            SynchedEntityData.defineId(LivingEntity.class, EntityDataSerializers.COMPOUND_TAG);
     @Unique
-    private static final EntityDataAccessor<Float> MINECLASH_GENERIC_OVERFLOW =
-            SynchedEntityData.defineId(LivingEntity.class, EntityDataSerializers.FLOAT);
+    private static final String TAG_LAYERS = "MineClashLayers";
 
     @Unique
-    private static final String TAG_GENERIC_SHIELD = "MineClashShield";
-    @Unique
-    private static final String TAG_GENERIC_OVERFLOW = "MineClashOverflow";
-
-    @Unique
-    private double mineclash$lastShieldCapacity;
-    @Unique
-    private Map<HealthLayerType, HealthLayer> mineclash$layers;
+    private Map<ResourceLocation, AttributeHealthLayer> mineclash$layerViews;
 
     protected LivingEntityHealthLayerMixin(EntityType<?> entityType, Level level) {
         super(entityType, level);
     }
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
-    private void mineclash$defineGenericHealth(SynchedEntityData.Builder builder, CallbackInfo ci) {
-        builder.define(MINECLASH_GENERIC_SHIELD, 0.0F);
-        builder.define(MINECLASH_GENERIC_OVERFLOW, 0.0F);
-    }
-
-    @Inject(method = "<init>", at = @At("RETURN"))
-    private void mineclash$initGenericHealth(CallbackInfo ci) {
-        float shieldCapacity = this.getShieldCapacity();
-        this.mineclash$lastShieldCapacity = shieldCapacity;
-        if (this.mineclash$shouldHaveShield() && shieldCapacity > 0.0F) {
-            this.setShieldAmount(shieldCapacity);
-        }
+    private void mineclash$defineLayers(SynchedEntityData.Builder builder, CallbackInfo ci) {
+        builder.define(MINECLASH_LAYERS, new CompoundTag());
     }
 
     @Inject(method = "getHealth", at = @At("RETURN"), cancellable = true)
-    private void mineclash$addGenericOverflowToHealth(CallbackInfoReturnable<Float> cir) {
-        float overflow = this.getOverflowAmount();
-        if (overflow > 0.0F) {
-            cir.setReturnValue(cir.getReturnValue() + overflow);
+    private void mineclash$addCountedLayerHealth(CallbackInfoReturnable<Float> cir) {
+        float counted = this.countedHealth();
+        if (counted > 0.0F) {
+            cir.setReturnValue(cir.getReturnValue() + counted);
         }
     }
 
@@ -97,190 +80,271 @@ public abstract class LivingEntityHealthLayerMixin extends Entity implements Hea
         if (self.getHealth() <= 0.0F) {
             return;
         }
-        float overflow = this.getOverflowAmount();
-        if (overflow <= 0.0F) {
+        float counted = this.countedHealth();
+        if (counted <= 0.0F) {
             return;
         }
-        // 标准治疗只恢复基础生命，不把溢出生命算进治疗结果；溢出只能由显式治疗 API 填充。
-        float baseHealth = Math.max(0.0F, self.getHealth() - overflow);
+        // 标准治疗只恢复基础生命，不把过量生命算进治疗结果；过量生命只能由显式治疗 API 填充。
+        float baseHealth = Math.max(0.0F, self.getHealth() - counted);
         self.setHealth(Math.min(self.getMaxHealth(), baseHealth + healAmount));
         ci.cancel();
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
-    private void mineclash$saveGenericHealth(CompoundTag compound, CallbackInfo ci) {
-        float shield = this.getShieldAmount();
-        if (shield > 0.0F) {
-            compound.putFloat(TAG_GENERIC_SHIELD, shield);
-        }
-        float overflow = this.getOverflowAmount();
-        if (overflow > 0.0F) {
-            compound.putFloat(TAG_GENERIC_OVERFLOW, overflow);
+    private void mineclash$saveLayers(CompoundTag compound, CallbackInfo ci) {
+        CompoundTag layers = this.mineclash$currentLayerTag();
+        if (!layers.isEmpty()) {
+            compound.put(TAG_LAYERS, layers.copy());
         }
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("HEAD"))
-    private void mineclash$clearGenericHealth(CompoundTag compound, CallbackInfo ci) {
-        // 层按需创建：读档前先清空构造阶段生成的默认层，再按存档恢复。
-        this.getEntityData().set(MINECLASH_GENERIC_SHIELD, 0.0F);
-        this.getEntityData().set(MINECLASH_GENERIC_OVERFLOW, 0.0F);
-        if (this.mineclash$layers != null) {
-            this.mineclash$layers.clear();
-        }
+    private void mineclash$clearLayersBeforeLoad(CompoundTag compound, CallbackInfo ci) {
+        this.mineclash$clearLayerState();
     }
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
-    private void mineclash$loadGenericHealth(CompoundTag compound, CallbackInfo ci) {
-        if (compound.contains(TAG_GENERIC_SHIELD)) {
-            this.setShieldAmount(compound.getFloat(TAG_GENERIC_SHIELD));
+    private void mineclash$loadLayers(CompoundTag compound, CallbackInfo ci) {
+        if (compound.contains(TAG_LAYERS)) {
+            this.getEntityData().set(MINECLASH_LAYERS, compound.getCompound(TAG_LAYERS).copy());
         }
-        if (compound.contains(TAG_GENERIC_OVERFLOW)) {
-            this.setOverflowAmount(compound.getFloat(TAG_GENERIC_OVERFLOW));
-        }
+        // 服务端读档后重建视图，触发层的 onAdded 特质（如护盾可用期间属性修改器）。
+        this.healthLayers();
     }
 
     @Inject(method = "tick", at = @At("TAIL"))
-    private void mineclash$syncGenericHealthOnTick(CallbackInfo ci) {
-        this.mineclash$syncAttributeHealthLayerState();
+    private void mineclash$tickLayers(CallbackInfo ci) {
+        if (this.level().isClientSide) {
+            return;
+        }
+        this.mineclash$syncShieldLayer();
+        for (HealthLayer layer : this.healthLayers()) {
+            float capacity = layer.capacity();
+            if (layer.amount() > capacity) {
+                layer.setAmount(capacity);
+            }
+        }
     }
 
     @Unique
-    private void mineclash$syncAttributeHealthLayerState() {
-        float shieldCapacity = this.getShieldCapacity();
-        float shield = this.getShieldAmount();
-        if (!this.mineclash$shouldHaveShield()) {
-            if (shield > 0.0F) {
-                this.setShieldAmount(0.0F);
-            }
-        } else if (shieldCapacity <= 0.0F) {
-            if (shield > 0.0F) {
-                this.setShieldAmount(0.0F);
-            }
-        } else if (!this.level().isClientSide()
-                && this.mineclash$lastShieldCapacity <= 0.0D
-                && shield <= 0.0F) {
-            // 护盾容量从无到有时授予满盾；护盾被打空后容量未变化时不会自动重建。
-            this.setShieldAmount(shieldCapacity);
-        } else if (shield > shieldCapacity) {
-            this.setShieldAmount(shieldCapacity);
+    private void mineclash$syncShieldLayer() {
+        ResourceLocation id;
+        boolean allowed;
+        if (this instanceof HealthLayerHooks hooks) {
+            id = hooks.shieldLayerId();
+            allowed = hooks.shouldHaveShield();
+        } else {
+            id = HealthLayerDefinitions.GENERIC_SHIELD;
+            allowed = true;
         }
-        this.mineclash$lastShieldCapacity = shieldCapacity;
-
-        float overflowCapacity = this.getOverflowCapacity();
-        if (this.getOverflowAmount() > overflowCapacity) {
-            this.setOverflowAmount(overflowCapacity);
+        HealthLayerDefinition definition = HealthLayerDefinitions.get(id);
+        float capacity = definition == null ? 0.0F : definition.capacity().get(this.mineclash$self());
+        if (!allowed || capacity <= 0.0F) {
+            if (this.hasLayer(id)) {
+                this.removeLayer(id);
+            }
+            return;
+        }
+        HealthLayer layer = this.getLayer(id);
+        if (layer == null) {
+            this.ensureLayer(id, capacity);
+        } else if (layer.amount() > capacity) {
+            layer.setAmount(capacity);
         }
     }
 
     @Override
     public List<HealthLayer> healthLayers() {
-        Map<HealthLayerType, HealthLayer> layers = this.mineclash$layerMap();
-        this.mineclash$reconcileLayer(layers, HealthLayerType.SHIELD, this.getShieldAmount());
-        this.mineclash$reconcileLayer(layers, HealthLayerType.OVERFLOW, this.getOverflowAmount());
-        return layers.isEmpty() ? List.of() : List.copyOf(layers.values());
-    }
+        Map<ResourceLocation, AttributeHealthLayer> views = this.mineclash$layerMap();
+        CompoundTag tag = this.mineclash$currentLayerTag();
 
-    @Unique
-    private Map<HealthLayerType, HealthLayer> mineclash$layerMap() {
-        if (this.mineclash$layers == null) {
-            this.mineclash$layers = new EnumMap<>(HealthLayerType.class);
+        if (!views.isEmpty()) {
+            List<ResourceLocation> stale = new ArrayList<>();
+            for (ResourceLocation id : views.keySet()) {
+                if (!tag.contains(id.toString())) {
+                    stale.add(id);
+                }
+            }
+            for (ResourceLocation id : stale) {
+                AttributeHealthLayer layer = views.remove(id);
+                if (layer != null) {
+                    layer.onRemoved();
+                }
+            }
         }
-        return this.mineclash$layers;
+
+        List<ResourceLocation> ids = new ArrayList<>();
+        for (String key : tag.getAllKeys()) {
+            ResourceLocation id = ResourceLocation.tryParse(key);
+            if (id != null && HealthLayerDefinitions.get(id) != null) {
+                ids.add(id);
+            }
+        }
+        ids.sort(Comparator.comparingInt((ResourceLocation id) -> HealthLayerDefinitions.get(id).priority())
+                .thenComparing(ResourceLocation::toString));
+
+        List<HealthLayer> layers = new ArrayList<>(ids.size());
+        for (ResourceLocation id : ids) {
+            AttributeHealthLayer layer = views.get(id);
+            if (layer == null) {
+                HealthLayerDefinition definition = HealthLayerDefinitions.get(id);
+                layer = new AttributeHealthLayer(this.mineclash$self(), definition);
+                views.put(id, layer);
+                layer.onAdded();
+            }
+            layers.add(layer);
+        }
+        return layers;
     }
 
-    @Unique
-    private void mineclash$reconcileLayer(Map<HealthLayerType, HealthLayer> layers, HealthLayerType type, float amount) {
-        if (amount <= 0.0F) {
-            layers.remove(type);
+    @Override
+    public boolean hasLayer(ResourceLocation id) {
+        return this.mineclash$currentLayerTag().contains(id.toString());
+    }
+
+    @Override
+    public HealthLayer getLayer(ResourceLocation id) {
+        if (!this.hasLayer(id)) {
+            return null;
+        }
+        AttributeHealthLayer layer = this.mineclash$layerMap().get(id);
+        if (layer != null) {
+            return layer;
+        }
+        HealthLayerDefinition definition = HealthLayerDefinitions.get(id);
+        if (definition == null) {
+            return null;
+        }
+        layer = new AttributeHealthLayer(this.mineclash$self(), definition);
+        this.mineclash$layerMap().put(id, layer);
+        layer.onAdded();
+        return layer;
+    }
+
+    @Override
+    public HealthLayer ensureLayer(ResourceLocation id, float initialAmount) {
+        if (this.level().isClientSide) {
+            return this.getLayer(id);
+        }
+        HealthLayerDefinition definition = HealthLayerDefinitions.get(id);
+        if (definition == null) {
+            return null;
+        }
+        if (this.hasLayer(id)) {
+            return this.getLayer(id);
+        }
+        AttributeHealthLayer layer = new AttributeHealthLayer(this.mineclash$self(), definition);
+        this.mineclash$layerMap().put(id, layer);
+        CompoundTag updated = this.mineclash$currentLayerTag().copy();
+        updated.putFloat(id.toString(), Mth.clamp(initialAmount, 0.0F, definition.capacity().get(this.mineclash$self())));
+        this.getEntityData().set(MINECLASH_LAYERS, updated);
+        layer.onAdded();
+        return layer;
+    }
+
+    @Override
+    public void setLayerAmount(ResourceLocation id, float amount) {
+        if (this.level().isClientSide) {
             return;
         }
-        if (!layers.containsKey(type)) {
-            layers.put(type, this.mineclash$createLayer(type));
+        HealthLayerDefinition definition = HealthLayerDefinitions.get(id);
+        if (definition == null) {
+            return;
+        }
+        if (!this.hasLayer(id)) {
+            if (amount > 0.0F) {
+                this.ensureLayer(id, amount);
+            }
+            return;
+        }
+        HealthLayer layer = this.getLayer(id);
+        if (layer == null) {
+            return;
+        }
+        float oldAmount = this.layerAmount(id);
+        float newAmount = Mth.clamp(amount, 0.0F, definition.capacity().get(this.mineclash$self()));
+        if (oldAmount == newAmount) {
+            return;
+        }
+        CompoundTag updated = this.mineclash$currentLayerTag().copy();
+        updated.putFloat(id.toString(), newAmount);
+        this.getEntityData().set(MINECLASH_LAYERS, updated);
+        boolean oldUsable = oldAmount > 0.0F;
+        boolean newUsable = newAmount > 0.0F;
+        if (oldUsable != newUsable) {
+            ((AttributeHealthLayer) layer).onUsabilityChanged(newUsable);
+        }
+    }
+
+    @Override
+    public void removeLayer(ResourceLocation id) {
+        if (this.level().isClientSide || !this.hasLayer(id)) {
+            return;
+        }
+        AttributeHealthLayer layer = this.mineclash$layerMap().get(id);
+        if (layer != null) {
+            layer.onRemoved();
+        }
+        this.mineclash$layerMap().remove(id);
+        CompoundTag updated = this.mineclash$currentLayerTag().copy();
+        updated.remove(id.toString());
+        this.getEntityData().set(MINECLASH_LAYERS, updated);
+    }
+
+    @Override
+    public float layerAmount(ResourceLocation id) {
+        CompoundTag tag = this.mineclash$currentLayerTag();
+        return tag.contains(id.toString()) ? tag.getFloat(id.toString()) : 0.0F;
+    }
+
+    @Override
+    public float countedHealth() {
+        float total = 0.0F;
+        CompoundTag tag = this.mineclash$currentLayerTag();
+        for (String key : tag.getAllKeys()) {
+            ResourceLocation id = ResourceLocation.tryParse(key);
+            if (id == null) {
+                continue;
+            }
+            HealthLayerDefinition definition = HealthLayerDefinitions.get(id);
+            if (definition != null && definition.countsAsHealth()) {
+                total += Math.max(0.0F, tag.getFloat(key));
+            }
+        }
+        return total;
+    }
+
+    @Override
+    public void syncHealthLayersOnAdded() {
+        if (!this.level().isClientSide) {
+            this.mineclash$syncShieldLayer();
         }
     }
 
     @Unique
-    private HealthLayer mineclash$createLayer(HealthLayerType type) {
-        if (type == HealthLayerType.SHIELD) {
-            return SimpleHealthLayer.shield(
-                    this::getShieldAmount,
-                    this::getShieldCapacity,
-                    this::setShieldAmount,
-                    () -> true,
-                    () -> true,
-                    HealthLayers::defaultCanBlock,
-                    this::mineclash$onShieldBlock,
-                    this::mineclash$onShieldBreak
-            );
+    private CompoundTag mineclash$currentLayerTag() {
+        return this.getEntityData().get(MINECLASH_LAYERS);
+    }
+
+    @Unique
+    private Map<ResourceLocation, AttributeHealthLayer> mineclash$layerMap() {
+        if (this.mineclash$layerViews == null) {
+            this.mineclash$layerViews = new LinkedHashMap<>();
         }
-        return SimpleHealthLayer.overflow(
-                this::getOverflowAmount,
-                this::getOverflowCapacity,
-                this::setOverflowAmount
-        );
+        return this.mineclash$layerViews;
     }
 
     @Unique
-    private void mineclash$onShieldBlock(DamageSource source) {
-        if (this instanceof HealthLayerHooks hooks) {
-            hooks.onShieldBlock(source);
+    private void mineclash$clearLayerState() {
+        if (this.mineclash$layerViews != null) {
+            if (!this.level().isClientSide) {
+                for (AttributeHealthLayer layer : this.mineclash$layerViews.values()) {
+                    layer.onRemoved();
+                }
+            }
+            this.mineclash$layerViews.clear();
         }
-    }
-
-    @Unique
-    private void mineclash$onShieldBreak(DamageSource source) {
-        if (this instanceof HealthLayerHooks hooks) {
-            hooks.onShieldBreak(source);
-        }
-    }
-
-    @Unique
-    private boolean mineclash$shouldHaveShield() {
-        return !(this instanceof HealthLayerHooks hooks) || hooks.shouldHaveShield();
-    }
-
-    @Override
-    public float getShieldAmount() {
-        return this.getEntityData().get(MINECLASH_GENERIC_SHIELD);
-    }
-
-    @Override
-    public void setShieldAmount(float amount) {
-        this.getEntityData().set(MINECLASH_GENERIC_SHIELD,
-                Mth.clamp(amount, 0.0F, this.getShieldCapacity()));
-    }
-
-    @Override
-    public float getShieldCapacity() {
-        return this.mineclash$shieldMaxAttribute();
-    }
-
-    @Override
-    public float getOverflowAmount() {
-        return this.getEntityData().get(MINECLASH_GENERIC_OVERFLOW);
-    }
-
-    @Override
-    public void setOverflowAmount(float amount) {
-        this.getEntityData().set(MINECLASH_GENERIC_OVERFLOW,
-                Mth.clamp(amount, 0.0F, this.getOverflowCapacity()));
-    }
-
-    @Override
-    public float getOverflowCapacity() {
-        return this.mineclash$self().getMaxHealth() * this.mineclash$overflowRatioAttribute();
-    }
-
-    @Unique
-    private float mineclash$shieldMaxAttribute() {
-        AttributeInstance instance = this.mineclash$self().getAttribute(CRAttributes.SHIELD_HEALTH);
-        return instance == null ? 0.0F : (float) instance.getValue();
-    }
-
-    @Unique
-    private float mineclash$overflowRatioAttribute() {
-        AttributeInstance instance = this.mineclash$self().getAttribute(CRAttributes.OVERFLOW_HEALTH_RATIO);
-        return instance == null ? 0.0F : Math.max(0.0F, (float) instance.getValue());
+        this.getEntityData().set(MINECLASH_LAYERS, new CompoundTag());
     }
 
     @Unique

@@ -3,6 +3,7 @@ package org.liziyowo.mineclash.entity.mob;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
@@ -13,11 +14,13 @@ import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.entity.Butterfly;
+import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
+import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.AnimationState;
 
-public class Pekka extends ClashMeleeMob {
+public class Pekka extends ClashMeleeMob implements HealthLayerHooks {
 
 //    https://clashroyale.fandom.com/wiki/P.E.K.K.A.
 //    https://clashroyale.fandom.com/wiki/P.E.K.K.A./Evolution
@@ -35,6 +38,11 @@ public class Pekka extends ClashMeleeMob {
 
     public Pekka(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
+    }
+
+    @Override
+    public ResourceLocation excessLayerId() {
+        return HealthLayerDefinitions.PEKKA_EXCESS;
     }
 
     @Override

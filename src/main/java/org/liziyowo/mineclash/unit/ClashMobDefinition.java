@@ -45,7 +45,7 @@ public record ClashMobDefinition(
     public static final double DEFAULT_KNOCKBACK_RESISTANCE = 0.5D;
     public static final double DEFAULT_ENTITY_INTERACTION_RANGE = 1.2D;
     public static final double DEFAULT_SHIELD_HEALTH = 0.0D;
-    public static final double DEFAULT_OVERFLOW_HEALTH_RATIO = 0.0D;
+    public static final double DEFAULT_EXCESS_HEALTH_RATIO = 0.0D;
 
     public static final ClashMobDefinition FALLBACK =
             new ClashMobDefinition(ClashUnit.Rarity.UNDEFINED, false, false, Map.of());
@@ -89,7 +89,7 @@ public record ClashMobDefinition(
                 .add(Attributes.ENTITY_INTERACTION_RANGE, DEFAULT_ENTITY_INTERACTION_RANGE)
                 .add(Attributes.STEP_HEIGHT, 0.6D)
                 .add(CRAttributes.SHIELD_HEALTH, DEFAULT_SHIELD_HEALTH)
-                .add(CRAttributes.OVERFLOW_HEALTH_RATIO, DEFAULT_OVERFLOW_HEALTH_RATIO);
+                .add(CRAttributes.EXCESS_HEALTH_RATIO, DEFAULT_EXCESS_HEALTH_RATIO);
         applyAttributes(builder);
         return builder;
     }
@@ -131,7 +131,7 @@ public record ClashMobDefinition(
         setBaseValue(entity, Attributes.ENTITY_INTERACTION_RANGE, DEFAULT_ENTITY_INTERACTION_RANGE);
         setBaseValue(entity, Attributes.STEP_HEIGHT, 0.6D);
         setBaseValue(entity, CRAttributes.SHIELD_HEALTH, DEFAULT_SHIELD_HEALTH);
-        setBaseValue(entity, CRAttributes.OVERFLOW_HEALTH_RATIO, DEFAULT_OVERFLOW_HEALTH_RATIO);
+        setBaseValue(entity, CRAttributes.EXCESS_HEALTH_RATIO, DEFAULT_EXCESS_HEALTH_RATIO);
     }
 
     private static void setBaseValue(LivingEntity entity, Holder<Attribute> attribute, double value) {

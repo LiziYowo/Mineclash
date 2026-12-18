@@ -22,9 +22,9 @@ public final class CRAttributes {
             () -> new RangedAttribute("attribute.name.mineclash.shield_health", 0.0D, 0.0D, 1024.0D)
                     .setSyncable(true));
 
-    /** 溢出生命上限相对最大生命值的比例。未定义时为 0。 */
-    public static final DeferredHolder<Attribute, Attribute> OVERFLOW_HEALTH_RATIO = ATTRIBUTES.register("overflow_health_ratio",
-            () -> new RangedAttribute("attribute.name.mineclash.overflow_health_ratio", 0.0D, 0.0D, 10.0D)
+    /** 过量生命上限相对最大生命值的比例。未定义时为 0。 */
+    public static final DeferredHolder<Attribute, Attribute> EXCESS_HEALTH_RATIO = ATTRIBUTES.register("excess_health_ratio",
+            () -> new RangedAttribute("attribute.name.mineclash.excess_health_ratio", 0.0D, 0.0D, 10.0D)
                     .setSyncable(true));
 
     /**
@@ -35,8 +35,8 @@ public final class CRAttributes {
             if (!event.has(type, SHIELD_HEALTH)) {
                 event.add(type, SHIELD_HEALTH, 0.0D);
             }
-            if (!event.has(type, OVERFLOW_HEALTH_RATIO)) {
-                event.add(type, OVERFLOW_HEALTH_RATIO, 0.0D);
+            if (!event.has(type, EXCESS_HEALTH_RATIO)) {
+                event.add(type, EXCESS_HEALTH_RATIO, 0.0D);
             }
         }
     }

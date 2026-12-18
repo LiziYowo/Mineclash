@@ -9,7 +9,7 @@ import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
 /**
- * 所有附加生命层（护盾、溢出生命等）的底槽。
+ * 所有附加生命层（护盾、过量生命等）的底槽。
  */
 public final class ExtraBarTrackLayer implements HealthBarLayer {
     @Override

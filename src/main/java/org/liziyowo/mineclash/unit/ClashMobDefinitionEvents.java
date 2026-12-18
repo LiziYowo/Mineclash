@@ -12,7 +12,7 @@ import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.liziyowo.mineclash.entity.mob.ClashMob;
+import org.liziyowo.mineclash.unit.ClashUnit;
 import org.liziyowo.mineclash.network.SyncClashMobDefinitionsPayload;
 import org.slf4j.Logger;
 
@@ -39,8 +39,8 @@ public final class ClashMobDefinitionEvents {
     }
 
     public static void onEntityTick(EntityTickEvent.Post event) {
-        if (event.getEntity() instanceof ClashMob mob) {
-            mob.refreshDefinitionIfNeeded();
+        if (event.getEntity() instanceof ClashUnit) {
+            ClashMobDefinitions.refreshIfNeeded(event.getEntity());
         }
     }
 

@@ -19,7 +19,7 @@ import org.liziyowo.mineclash.entity.health.HealthLayers;
  * <p>与 {@link Butterfly} 一样继承 {@link HealingOrb}，但自身<b>不渲染</b>，
  * 只在 {@link #onClientTick()} 里每 tick 推送一团紫色体积雾壳（无拖尾）。
  * 前 {@link HealingOrb#RISE_TICKS} tick 原地不动、雾壳缓慢放大好似逐渐出现；之后飞向觉醒女巫，
- * 接触即为其回血（并允许填充溢出生命），回完即消失。</p>
+ * 接触即为其回血（并允许填充过量生命），回完即消失。</p>
  */
 public class Soulmote extends HealingOrb {
 
@@ -41,8 +41,8 @@ public class Soulmote extends HealingOrb {
             this.discard();
             return;
         }
-        // 魂烬是女巫唯一允许填充溢出生命的常规治疗来源
-        HealthLayers.healWithOverflow(target, this.getHealAmount());
+        // 魂烬是女巫唯一允许填充过量生命的常规治疗来源
+        HealthLayers.healWithExcess(target, this.getHealAmount());
         if (this.level() instanceof ServerLevel serverLevel) {
             // 治疗粒子用女巫紫粒（而非爱心），绕女巫身周散开并微微上飘
             serverLevel.sendParticles(ParticleTypes.WITCH,

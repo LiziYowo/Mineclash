@@ -5,7 +5,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import org.liziyowo.mineclash.entity.building.CrownTower;
 import org.liziyowo.mineclash.entity.building.KingTower;
-import org.liziyowo.mineclash.entity.health.HealthLayerType;
+import org.liziyowo.mineclash.entity.health.HealthLayer;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
 import org.liziyowo.mineclash.unit.ClashUnit;
 
@@ -70,7 +70,13 @@ public final class HealthBarStyleSelector {
         boolean evolved = isEvolved(entity);
         // 护盾风格只在该实体当前仍有护盾时生效；护盾破碎后自动回落到
         // 勇者/觉醒/护盾/普通中与该实体身份对应的等级牌。
-        boolean shield = HealthLayers.activeLayer(entity, HealthLayerType.SHIELD) != null;
+        boolean shield = false;
+        for (HealthLayer layer : HealthLayers.layers(entity)) {
+            if (layer.hud().shieldStyle() && layer.isUsable()) {
+                shield = true;
+                break;
+            }
+        }
         List<HealthBarBadgeStyle> styles = HealthBarStyleManager.badgeStyles();
 
         HealthBarBadgeStyle style = find(styles, tower, hero, evolved, shield);

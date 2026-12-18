@@ -7,7 +7,10 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import org.liziyowo.mineclash.entity.mob.ClashMob;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -84,17 +87,40 @@ public final class ClashMobDefinitions {
     }
 
     public static ClashMobDefinition get(EntityType<?> type) {
-        ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
-        return id == null ? ClashMobDefinition.FALLBACK : get(id);
+        ClashMobDefinition definition = getOrNull(type);
+        return definition == null ? ClashMobDefinition.FALLBACK : definition;
     }
 
     public static ClashMobDefinition get(ResourceLocation id) {
+        ClashMobDefinition definition = getOrNull(id);
+        return definition == null ? ClashMobDefinition.FALLBACK : definition;
+    }
+
+    public static ClashMobDefinition getOrNull(EntityType<?> type) {
+        ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+        return id == null ? null : getOrNull(id);
+    }
+
+    public static ClashMobDefinition getOrNull(ResourceLocation id) {
         ClashMobDefinition definition = active.get(id);
         if (definition != null) {
             return definition;
         }
-        definition = BUNDLED.get(id);
-        return definition == null ? ClashMobDefinition.FALLBACK : definition;
+        return BUNDLED.get(id);
+    }
+
+    /**
+     * 供外部模组或注册辅助器追加代码内定义。
+     * 数据包重载仍会覆盖同名 ID。
+     */
+    public static synchronized void registerBundled(ResourceLocation id, ClashMobDefinition definition) {
+        BUNDLED.put(id, definition);
+        if (!active.isEmpty()) {
+            Map<ResourceLocation, ClashMobDefinition> merged = new HashMap<>(active);
+            merged.put(id, definition);
+            active = Map.copyOf(merged);
+            VERSION.incrementAndGet();
+        }
     }
 
     /**
@@ -128,5 +154,45 @@ public final class ClashMobDefinitions {
 
     public static int version() {
         return VERSION.get();
+    }
+
+    /**
+     * 任意 {@link ClashUnit} 实体在定义版本变化后重新应用基础属性。
+     */
+    public static void refreshIfNeeded(Entity entity) {
+        if (!(entity instanceof LivingEntity living) || !(living instanceof ClashUnit)) {
+            return;
+        }
+        ClashUnitData data = ClashUnitData.of(living);
+        int version = version();
+        if (data.appliedDefinitionVersion() == version) {
+            return;
+        }
+        int oldVersion = data.appliedDefinitionVersion();
+        ClashMobDefinition definition = getOrNull(living.getType());
+        if (definition != null) {
+            applyDefinition(living, definition);
+            if (oldVersion >= 0 && living instanceof ClashMob mob) {
+                // 攻击前摇 / 后摇等参数是在目标构造时捕获的，定义变化后重建一次 AI 目标
+                mob.onDefinitionChanged(true);
+            }
+        }
+        data.setAppliedDefinitionVersion(version);
+    }
+
+    public static void applyDefinition(LivingEntity living, ClashMobDefinition definition) {
+        float oldMaxHealth = living.getMaxHealth();
+        float oldHealth = living.getHealth();
+
+        definition.applyAttributes(living);
+
+        if (!living.level().isClientSide) {
+            float newMaxHealth = living.getMaxHealth();
+            if (oldHealth >= oldMaxHealth - 1.0E-4F) {
+                living.setHealth(newMaxHealth);
+            } else if (oldHealth > newMaxHealth) {
+                living.setHealth(newMaxHealth);
+            }
+        }
     }
 }

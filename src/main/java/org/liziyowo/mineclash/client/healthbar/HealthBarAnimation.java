@@ -1,8 +1,9 @@
 package org.liziyowo.mineclash.client.healthbar;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import org.liziyowo.mineclash.entity.health.HealthLayer;
-import org.liziyowo.mineclash.entity.health.HealthLayerType;
+import org.liziyowo.mineclash.entity.health.HealthLayerDefinition;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -12,6 +13,9 @@ import java.util.WeakHashMap;
 
 /**
  * 客户端血条动画状态：平滑血量、掉血拖尾、受击/回复闪烁与附加生命层。
+ *
+ * <p>主血条的 {@code healthRatio}/{@code healthTrail} 表示“本体 + 右侧额外生命”的总生命量，
+ * 右侧额外层不再单独驱动自己的填充/拖尾动画。</p>
  */
 public final class HealthBarAnimation {
     private static final Map<LivingEntity, State> STATES = new WeakHashMap<>();
@@ -29,7 +33,7 @@ public final class HealthBarAnimation {
     }
 
     public static Snapshot update(LivingEntity entity, float healthRatio, List<HealthLayer> layers) {
-        float health = clamp01(healthRatio);
+        float health = Math.max(0.0F, healthRatio);
         long now = System.nanoTime();
 
         State state = STATES.get(entity);
@@ -52,15 +56,14 @@ public final class HealthBarAnimation {
         state.lastHealthInput = health;
 
         List<LayerSnapshot> layerSnapshots = new ArrayList<>(layers.size());
-        boolean overflowVisualActive = false;
         for (HealthLayer layer : layers) {
-            float layerMax = Math.max(0.0F, layer.maxAmount());
+            float layerMax = Math.max(0.0F, layer.capacity());
             float ratio = layerMax > 0.0F ? clamp01(layer.amount() / layerMax) : 0.0F;
             // 层会按需创建/移除，用稳定类型作键，避免前面的层消失导致后续层动画状态错位。
-            HealthLayerType key = layer.type();
+            ResourceLocation key = layer.id();
             LayerState layerState = state.layerStates.computeIfAbsent(key, ignored -> new LayerState(ratio));
-            if (layer.type() == HealthLayerType.OVERFLOW) {
-                // 溢出生命与本体生命共用“血条受击/回复”闪烁。
+            if (layer.hud().sharesHealthFlash()) {
+                // 计入本体生命的层与本体生命共用“血条受击/回复”闪烁。
                 if (Math.abs(ratio - layerState.lastInput) > EPSILON) {
                     state.healthHitFlash = 1.0F;
                 }
@@ -84,15 +87,12 @@ public final class HealthBarAnimation {
             }
 
             boolean hudVisible = layer.isHudVisible();
-            if (layer.type() == HealthLayerType.OVERFLOW && hudVisible
-                    && (ratio > EPSILON || layerState.display > EPSILON || layerState.trail > EPSILON)) {
-                overflowVisualActive = true;
-            }
             boolean visible = hudVisible
                     && (ratio > EPSILON || layerState.display > EPSILON);
             layerState.hitFlash = Math.max(0.0F, layerState.hitFlash - dt * HIT_FLASH_DECAY);
             layerSnapshots.add(new LayerSnapshot(
-                    layer.type(),
+                    layer.id(),
+                    layer.hud(),
                     clamp01(layerState.display),
                     clamp01(layerState.trail),
                     hudVisible,
@@ -102,16 +102,12 @@ public final class HealthBarAnimation {
             ));
         }
 
-        // 本体生命已经被打掉、但溢出段还在播拖尾时，先让溢出段收完，再让主血条下降。
-        if (!overflowVisualActive || health > state.healthTarget + EPSILON) {
-            state.healthTarget = health;
-        }
-        boolean healingHealth = state.healthTarget > state.displayHealth + EPSILON;
+        boolean healingHealth = health > state.displayHealth + EPSILON;
         if (healingHealth) {
             state.healthTrail = state.displayHealth;
         }
-        state.displayHealth = approach(state.displayHealth, state.healthTarget, dt,
-                state.healthTarget < state.displayHealth ? HEALTH_DAMAGE_RATE : HEALTH_HEAL_RATE);
+        state.displayHealth = approach(state.displayHealth, health, dt,
+                health < state.displayHealth ? HEALTH_DAMAGE_RATE : HEALTH_HEAL_RATE);
         if (healingHealth) {
             state.healthTrail = state.displayHealth;
         } else {
@@ -122,8 +118,8 @@ public final class HealthBarAnimation {
         state.healthHitFlash = Math.max(0.0F, state.healthHitFlash - dt * HIT_FLASH_DECAY);
 
         return new Snapshot(
-                clamp01(state.displayHealth),
-                clamp01(state.healthTrail),
+                Math.max(0.0F, state.displayHealth),
+                Math.max(0.0F, state.healthTrail),
                 List.copyOf(layerSnapshots),
                 state.healthHitFlash
         );
@@ -143,7 +139,7 @@ public final class HealthBarAnimation {
     }
 
     /**
-     * 当前帧用于渲染的快照。healthRatio 为平滑后的显示比例，healthTrail 为拖尾层的目标比例。
+     * 当前帧用于渲染的快照。healthRatio 为平滑后的总生命比例，healthTrail 为总拖尾比例。
      */
     public record Snapshot(
             float healthRatio,
@@ -157,13 +153,14 @@ public final class HealthBarAnimation {
      * 单个附加生命层的当前显示值。
      */
     public record LayerSnapshot(
-            HealthLayerType type,
+            ResourceLocation id,
+        HealthLayerDefinition.Hud hud,
             float ratio,
             float trail,
             boolean hudVisible,
             boolean visible,
             float hitFlash,
-            float maxAmount
+            float capacity
     ) {
     }
 
@@ -182,16 +179,14 @@ public final class HealthBarAnimation {
 
     private static final class State {
         float displayHealth;
-        float healthTarget;
         float healthTrail;
         float lastHealthInput;
         float healthHitFlash;
         long lastUpdateNanos;
-        final Map<HealthLayerType, LayerState> layerStates = new HashMap<>();
+        final Map<ResourceLocation, LayerState> layerStates = new HashMap<>();
 
         State(float health, long now) {
             this.displayHealth = health;
-            this.healthTarget = health;
             this.healthTrail = health;
             this.lastHealthInput = health;
             this.lastUpdateNanos = now;

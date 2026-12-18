@@ -27,7 +27,7 @@ public final class BarTrackLayer implements HealthBarLayer {
         float barHeight = asShield ? shieldStyle.height() : style.barHeight();
         HealthBarStyle.Slice slice = asShield ? shieldStyle.slice() : style.barSlice();
         float trackWidth = layout.barWidth()
-                + (layout.hasOverflowExtension() ? layout.overflowTrackWidth() : 0.0F);
+                + (layout.hasExcessExtension() ? layout.excessTrackWidth() : 0.0F);
         VertexConsumer consumer = context.buffer().getBuffer(MineClashRenderTypes.healthBar(texture));
         HealthBarDraw.nineSlice(consumer, context.matrix(),
                 layout.barLeft(), layout.hpTop(), trackWidth, barHeight,

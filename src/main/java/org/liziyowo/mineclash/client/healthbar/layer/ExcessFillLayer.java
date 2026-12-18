@@ -11,13 +11,13 @@ import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
 /**
- * 溢出条填充。
+ * 过量血条填充。
  */
-public final class OverflowFillLayer implements HealthBarLayer {
+public final class ExcessFillLayer implements HealthBarLayer {
     @Override
     public void render(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
-        if (!layout.showBars() || layout.overflowFillWidth() <= 0.0F) {
+        if (!layout.showBars() || layout.excessFillWidth() <= 0.0F) {
             return;
         }
         HealthBarStyle style = context.style();
@@ -25,8 +25,8 @@ public final class OverflowFillLayer implements HealthBarLayer {
         boolean asShield = style.showAsShield();
         float inset = asShield ? shieldStyle.fillInset() : style.fillInset();
         float barHeight = asShield ? shieldStyle.height() : style.barHeight();
-        float halfDivider = HealthBarLayout.OVERFLOW_DIVIDER_WIDTH * 0.5F;
-        float innerWidth = layout.overflowFillWidth() - halfDivider - inset;
+        float halfDivider = HealthBarLayout.EXCESS_DIVIDER_WIDTH * 0.5F;
+        float innerWidth = layout.excessFillWidth() - halfDivider - inset;
         if (innerWidth <= 0.0F) {
             return;
         }
@@ -39,6 +39,6 @@ public final class OverflowFillLayer implements HealthBarLayer {
                 innerWidth,
                 barHeight - inset * 2.0F,
                 0.0F, 0.0F, 1.0F, 1.0F,
-                layout.overflowColor());
+                layout.excessColor());
     }
 }

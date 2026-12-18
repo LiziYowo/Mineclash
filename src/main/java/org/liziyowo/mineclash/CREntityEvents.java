@@ -75,7 +75,7 @@ public class CREntityEvents {
                 if (remaining <= 0.0F) {
                     break;
                 }
-                if (!layer.isActive() || !layer.canBlock(source)) {
+                if (!layer.isUsable() || !layer.canBlock(source)) {
                     continue;
                 }
                 float amount = layer.amount();
@@ -84,12 +84,12 @@ public class CREntityEvents {
                 }
                 if (remaining < amount) {
                     layer.setAmount(amount - remaining);
-                    layer.onBlock(source);
+                    layer.onBlocked(source);
                     remaining = 0.0F;
                     break;
                 }
                 layer.setAmount(0.0F);
-                layer.onBreak(source);
+                layer.onBroken(source);
                 if (!layer.passesExcess()) {
                     remaining = 0.0F;
                     break;

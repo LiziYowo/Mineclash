@@ -9,6 +9,6 @@
     "minecraft:generic.knockback_resistance": 0.5,
     "minecraft:player.entity_interaction_range": 11,
     "minecraft:generic.step_height": 1,
-    "mineclash:overflow_health_ratio": 0.75
+    "mineclash:excess_health_ratio": 0.75
   }
 }

@@ -1,5 +1,6 @@
 package org.liziyowo.mineclash.entity.health;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
@@ -11,109 +12,169 @@ public final class HealthLayers {
     private HealthLayers() {
     }
 
-    /** 真护盾的默认格挡判定：无视护盾的伤害不经过护盾。 */
-    public static boolean defaultCanBlock(DamageSource source) {
-        return !source.is(DamageTypeTags.BYPASSES_SHIELD);
-    }
-
     public static List<HealthLayer> layers(Entity entity) {
         return entity instanceof HealthLayerHost host ? host.healthLayers() : List.of();
     }
 
-    public static HealthLayer layer(Entity entity, HealthLayerType type) {
-        for (HealthLayer layer : layers(entity)) {
-            if (layer.type() == type) {
-                return layer;
-            }
-        }
-        return null;
+    public static HealthLayer layer(Entity entity, ResourceLocation id) {
+        return entity instanceof HealthLayerHost host ? host.getLayer(id) : null;
     }
 
-    public static HealthLayer activeLayer(Entity entity, HealthLayerType type) {
-        for (HealthLayer layer : layers(entity)) {
-            if (layer.type() == type && layer.isActive()) {
-                return layer;
-            }
+    /** 层是否存在；即使当前值为 0（已破损）也返回 true。 */
+    public static boolean hasLayer(Entity entity, ResourceLocation id) {
+        return entity instanceof HealthLayerHost host && host.hasLayer(id);
+    }
+
+    public static boolean isLayerUsable(Entity entity, ResourceLocation id) {
+        return hasLayer(entity, id) && layerAmount(entity, id) > 0.0F;
+    }
+
+    public static boolean isLayerBroken(Entity entity, ResourceLocation id) {
+        return hasLayer(entity, id) && layerAmount(entity, id) <= 0.0F;
+    }
+
+    public static float layerAmount(Entity entity, ResourceLocation id) {
+        return entity instanceof HealthLayerHost host ? host.layerAmount(id) : 0.0F;
+    }
+
+    public static HealthLayer ensureLayer(LivingEntity entity, ResourceLocation id, float initialAmount) {
+        return entity instanceof HealthLayerHost host ? host.ensureLayer(id, initialAmount) : null;
+    }
+
+    public static void setLayerAmount(Entity entity, ResourceLocation id, float amount) {
+        if (entity instanceof HealthLayerHost host) {
+            host.setLayerAmount(id, amount);
         }
-        return null;
+    }
+
+    public static void removeLayer(Entity entity, ResourceLocation id) {
+        if (entity instanceof HealthLayerHost host) {
+            host.removeLayer(id);
+        }
+    }
+
+    public static float countedHealth(Entity entity) {
+        return entity instanceof HealthLayerHost host ? host.countedHealth() : 0.0F;
     }
 
     /**
-     * 该实体当前是否持有某种生命层。层只在当前值大于 0 时存在，
-     * 因此护盾层不存在即等价于护盾已破碎/不可用。
+     * 显式治疗并把超过最大生命值的部分填入过量生命层（用于魂烬、蝴蝶等特殊治疗）。
+     * 普通 {@link LivingEntity#heal(float)} 不会调用此方法，也不会填充过量生命。
      */
-    public static boolean hasLayer(Entity entity, HealthLayerType type) {
-        return switch (type) {
-            case SHIELD -> shieldAmount(entity) > 0.0F;
-            case OVERFLOW -> overflowAmount(entity) > 0.0F;
-        };
-    }
-
-    // ---- 统一生命层状态 API ----
-
-    public static float shieldAmount(Entity entity) {
-        return entity instanceof AttributeHealthLayerHost host ? host.getShieldAmount() : 0.0F;
-    }
-
-    public static void setShieldAmount(Entity entity, float amount) {
-        if (entity instanceof AttributeHealthLayerHost host) {
-            host.setShieldAmount(amount);
-        }
-    }
-
-    public static float shieldCapacity(Entity entity) {
-        return entity instanceof AttributeHealthLayerHost host ? host.getShieldCapacity() : 0.0F;
-    }
-
-    /** 一次性授予满额护盾层；容量为 0 时不创建。 */
-    public static void grantShield(Entity entity) {
-        float capacity = shieldCapacity(entity);
-        if (capacity > 0.0F) {
-            setShieldAmount(entity, capacity);
-        }
-    }
-
-    public static void removeLayer(Entity entity, HealthLayerType type) {
-        if (type == HealthLayerType.SHIELD) {
-            setShieldAmount(entity, 0.0F);
-        } else {
-            setOverflowAmount(entity, 0.0F);
-        }
-    }
-
-    public static float overflowAmount(Entity entity) {
-        return entity instanceof AttributeHealthLayerHost host ? host.getOverflowAmount() : 0.0F;
-    }
-
-    public static void setOverflowAmount(Entity entity, float amount) {
-        if (entity instanceof AttributeHealthLayerHost host) {
-            host.setOverflowAmount(amount);
-        }
-    }
-
-    public static void addOverflow(Entity entity, float amount) {
-        setOverflowAmount(entity, overflowAmount(entity) + amount);
-    }
-
-    public static float overflowCapacity(Entity entity) {
-        return entity instanceof AttributeHealthLayerHost host ? host.getOverflowCapacity() : 0.0F;
-    }
-
-    /**
-     * 显式治疗并把超过最大生命值的部分填入溢出生命层（用于魂烬、蝴蝶等特殊治疗）。
-     * 普通 {@link LivingEntity#heal(float)} 不会调用此方法，也不会填充溢出生命。
-     */
-    public static void healWithOverflow(LivingEntity entity, float amount) {
+    public static void healWithExcess(LivingEntity entity, float amount) {
         if (amount <= 0.0F || !entity.isAlive()) {
             return;
         }
-        float total = entity.getHealth();
+        ResourceLocation id = entity instanceof HealthLayerHooks hooks
+                ? hooks.excessLayerId()
+                : HealthLayerDefinitions.GENERIC_EXCESS;
+        HealthLayerDefinition definition = HealthLayerDefinitions.get(id);
+        if (definition == null) {
+            return;
+        }
+        float counted = countedHealth(entity);
+        float base = Math.max(0.0F, entity.getHealth() - counted);
         float max = entity.getMaxHealth();
-        float newTotal = Math.min(max + overflowCapacity(entity), total + amount);
-        entity.setHealth(Math.min(max, newTotal));
-        setOverflowAmount(entity, Math.max(0.0F, newTotal - max));
+        float healedBase = Math.min(max, base + amount);
+        float remaining = amount - (healedBase - base);
+        HealthLayer target = layer(entity, id);
+        float oldTarget = target == null ? 0.0F : target.amount();
+        float targetNew = Math.min(definition.capacity().get(entity), oldTarget + Math.max(0.0F, remaining));
+        entity.setHealth(healedBase);
+        if (target == null) {
+            if (targetNew > 0.0F) {
+                ensureLayer(entity, id, targetNew);
+            }
+        } else {
+            setLayerAmount(entity, id, targetNew);
+        }
         if (entity instanceof HealthLayerHooks hooks) {
             hooks.onHealed(amount);
+        }
+    }
+
+    /**
+     * 定义驱动的通用生命层实现；数值由实体上的层集合保存，层实例只作为操作视图。
+     */
+    public static final class AttributeHealthLayer implements HealthLayer {
+        private final LivingEntity owner;
+        private final HealthLayerDefinition definition;
+
+        public AttributeHealthLayer(LivingEntity owner, HealthLayerDefinition definition) {
+            this.owner = owner;
+            this.definition = definition;
+        }
+
+        @Override
+        public HealthLayerDefinition definition() {
+            return definition;
+        }
+
+        @Override
+        public float amount() {
+            return layerAmount(owner, id());
+        }
+
+        @Override
+        public float capacity() {
+            return definition.capacity().get(owner);
+        }
+
+        @Override
+        public void setAmount(float amount) {
+            setLayerAmount(owner, id(), amount);
+        }
+
+        @Override
+        public void onBlocked(DamageSource source) {
+            if (owner.level().isClientSide) {
+                return;
+            }
+            HealthLayerEffect.Context context = new HealthLayerEffect.Context(owner, this);
+            for (HealthLayerEffect effect : definition.effects()) {
+                effect.onBlocked(context, source);
+            }
+        }
+
+        @Override
+        public void onBroken(DamageSource source) {
+            if (owner.level().isClientSide) {
+                return;
+            }
+            HealthLayerEffect.Context context = new HealthLayerEffect.Context(owner, this);
+            for (HealthLayerEffect effect : definition.effects()) {
+                effect.onBroken(context, source);
+            }
+        }
+
+        public void onAdded() {
+            if (owner.level().isClientSide) {
+                return;
+            }
+            HealthLayerEffect.Context context = new HealthLayerEffect.Context(owner, this);
+            for (HealthLayerEffect effect : definition.effects()) {
+                effect.onAdded(context);
+            }
+        }
+
+        public void onUsabilityChanged(boolean usable) {
+            if (owner.level().isClientSide) {
+                return;
+            }
+            HealthLayerEffect.Context context = new HealthLayerEffect.Context(owner, this);
+            for (HealthLayerEffect effect : definition.effects()) {
+                effect.onUsabilityChanged(context, usable);
+            }
+        }
+
+        public void onRemoved() {
+            if (owner.level().isClientSide) {
+                return;
+            }
+            HealthLayerEffect.Context context = new HealthLayerEffect.Context(owner, this);
+            for (HealthLayerEffect effect : definition.effects()) {
+                effect.onRemoved(context);
+            }
         }
     }
 }

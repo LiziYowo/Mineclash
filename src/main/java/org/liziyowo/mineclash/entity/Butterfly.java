@@ -78,7 +78,7 @@ public class Butterfly extends HealingOrb implements GeoEntity {
         if (entity instanceof Pekka pekka) {
             pekka.triggerBladeGlow();
         }
-        HealthLayers.healWithOverflow(entity, amount);
+        HealthLayers.healWithExcess(entity, amount);
         this.playSound(CRSoundEvents.EVOLVED_PEKKA_HEAL.get(), 1.0F, 1.0F);
         if (this.level() instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.HEART,

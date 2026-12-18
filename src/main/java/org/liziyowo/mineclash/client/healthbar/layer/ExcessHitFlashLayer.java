@@ -11,27 +11,40 @@ import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
 /**
- * 主血条与溢出血条之间的 1px 黑色分隔。
+ * 过量血条受击白色闪光。
  */
-public final class OverflowDividerLayer implements HealthBarLayer {
+public final class ExcessHitFlashLayer implements HealthBarLayer {
+    private static final float MAX_ALPHA = 160.0F;
+
     @Override
     public void render(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
-        if (!layout.showBars() || !layout.hasOverflowExtension()) {
+        if (!layout.showBars() || layout.excessFillWidth() <= 0.0F || layout.hitFlash() <= 0.0F) {
+            return;
+        }
+        int alpha = (int) (Math.min(1.0F, layout.hitFlash()) * MAX_ALPHA);
+        if (alpha <= 0) {
             return;
         }
         HealthBarStyle style = context.style();
         ShieldBarStyle shieldStyle = context.shieldStyle();
         boolean asShield = style.showAsShield();
+        float inset = asShield ? shieldStyle.fillInset() : style.fillInset();
+        float barHeight = asShield ? shieldStyle.height() : style.barHeight();
+        float halfDivider = HealthBarLayout.EXCESS_DIVIDER_WIDTH * 0.5F;
+        float innerWidth = layout.excessFillWidth() - halfDivider - inset;
+        if (innerWidth <= 0.0F) {
+            return;
+        }
         ResourceLocation texture = asShield ? shieldStyle.fillTexture() : style.fillTexture();
-        float height = asShield ? shieldStyle.height() : style.barHeight();
-        float left = layout.barLeft() + layout.barWidth()
-                - HealthBarLayout.OVERFLOW_DIVIDER_WIDTH * 0.5F;
         VertexConsumer consumer = context.buffer().getBuffer(
                 MineClashRenderTypes.healthBar(texture));
         HealthBarDraw.quad(consumer, context.matrix(),
-                left, layout.hpTop(),
-                HealthBarLayout.OVERFLOW_DIVIDER_WIDTH, height,
-                0.0F, 0.0F, 1.0F, 1.0F, 0xFF000000);
+                layout.barLeft() + layout.barWidth() + halfDivider,
+                layout.hpTop() + inset,
+                innerWidth,
+                barHeight - inset * 2.0F,
+                0.0F, 0.0F, 1.0F, 1.0F,
+                (alpha << 24) | 0xFFFFFF);
     }
 }

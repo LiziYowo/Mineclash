@@ -11,40 +11,27 @@ import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
 import org.liziyowo.mineclash.client.renderer.MineClashRenderTypes;
 
 /**
- * 溢出条掉血拖尾。
+ * 主血条与过量血条之间的 1px 黑色分隔。
  */
-public final class OverflowDamageTrailLayer implements HealthBarLayer {
+public final class ExcessDividerLayer implements HealthBarLayer {
     @Override
     public void render(HealthBarContext context) {
         HealthBarLayout layout = context.layout();
-        if (!layout.showBars() || layout.overflowTrackWidth() <= 0.0F) {
+        if (!layout.showBars() || !layout.hasExcessExtension()) {
             return;
         }
         HealthBarStyle style = context.style();
         ShieldBarStyle shieldStyle = context.shieldStyle();
         boolean asShield = style.showAsShield();
-        float inset = asShield ? shieldStyle.fillInset() : style.fillInset();
-        float barHeight = asShield ? shieldStyle.height() : style.barHeight();
-        float halfDivider = HealthBarLayout.OVERFLOW_DIVIDER_WIDTH * 0.5F;
-        float left = layout.barLeft() + layout.barWidth() + halfDivider;
-        float right = layout.barLeft() + layout.barWidth() + layout.overflowTrackWidth() - inset;
-        float innerFillWidth = layout.overflowFillWidth() > 0.0F
-                ? Math.max(0.0F, layout.overflowFillWidth() - halfDivider - inset)
-                : 0.0F;
-        float trailStart = left + innerFillWidth;
-        float trailWidth = right - trailStart;
-        if (trailWidth <= 0.0F) {
-            return;
-        }
         ResourceLocation texture = asShield ? shieldStyle.fillTexture() : style.fillTexture();
+        float height = asShield ? shieldStyle.height() : style.barHeight();
+        float left = layout.barLeft() + layout.barWidth()
+                - HealthBarLayout.EXCESS_DIVIDER_WIDTH * 0.5F;
         VertexConsumer consumer = context.buffer().getBuffer(
                 MineClashRenderTypes.healthBar(texture));
         HealthBarDraw.quad(consumer, context.matrix(),
-                trailStart,
-                layout.hpTop() + inset,
-                trailWidth,
-                barHeight - inset * 2.0F,
-                0.0F, 0.0F, 1.0F, 1.0F,
-                layout.overflowTrailColor());
+                left, layout.hpTop(),
+                HealthBarLayout.EXCESS_DIVIDER_WIDTH, height,
+                0.0F, 0.0F, 1.0F, 1.0F, 0xFF000000);
     }
 }

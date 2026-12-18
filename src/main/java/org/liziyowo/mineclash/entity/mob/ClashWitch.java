@@ -5,6 +5,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.*;
@@ -20,6 +21,7 @@ import org.liziyowo.mineclash.combat.RangedAttackService;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
+import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
 import org.liziyowo.mineclash.entity.projectile.MagicBall;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.AnimationState;
@@ -63,6 +65,11 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
 
     public ClashWitch(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
+    }
+
+    @Override
+    public ResourceLocation excessLayerId() {
+        return HealthLayerDefinitions.WITCH_EXCESS;
     }
 
     @Override

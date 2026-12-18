@@ -1,35 +1,26 @@
 package org.liziyowo.mineclash.entity.mob;
 
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
-import org.liziyowo.mineclash.entity.health.HealthLayerType;
+import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
 
 public class SkeletonGeneral extends AbstractClashSkeleton implements HealthLayerHooks {
 
-    private static final AttributeModifier SHIELD_MODIFIER = new AttributeModifier(ResourceLocation.withDefaultNamespace("shield"), 0.5, AttributeModifier.Operation.ADD_VALUE);
-
     private static final String TAG_MINIONS_SPAWNED = "ArmySpawned";
 
     private boolean attackAnim = true;
-    private boolean mineclash$loading;
 
     public SkeletonGeneral(EntityType<? extends AbstractClashSkeleton> entityType, Level level) {
         super(entityType, level);
@@ -38,31 +29,6 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements HealthLaye
     @Override
     protected int getPostAttackTicks() {
         return 5;
-    }
-
-    @Override
-    public void readAdditionalSaveData(CompoundTag compound) {
-        this.mineclash$loading = true;
-        try {
-            super.readAdditionalSaveData(compound);
-        } finally {
-            this.mineclash$loading = false;
-        }
-    }
-
-    @Override
-    public void setEvolved(boolean evolved) {
-        boolean wasEvolved = this.evolved();
-        super.setEvolved(evolved);
-        if (this.mineclash$loading || this.level().isClientSide()) {
-            return;
-        }
-        boolean nowEvolved = this.evolved();
-        if (!wasEvolved && nowEvolved) {
-            HealthLayers.grantShield(this);
-        } else if (wasEvolved && !nowEvolved) {
-            HealthLayers.removeLayer(this, HealthLayerType.SHIELD);
-        }
     }
 
     @Override
@@ -96,17 +62,6 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements HealthLaye
     }
 
     @Override
-    public void tick() {
-        super.tick();
-        AttributeInstance knockback = this.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
-        if (HealthLayers.hasLayer(this, HealthLayerType.SHIELD)){
-            knockback.addOrUpdateTransientModifier(SHIELD_MODIFIER);
-        }else {
-            knockback.removeModifier(SHIELD_MODIFIER);
-        }
-    }
-
-    @Override
     protected void triggerPreAnim() {
         if (this.evolved()){
             this.triggerAnim("attack","attack");
@@ -133,13 +88,8 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements HealthLaye
     }
 
     @Override
-    public void onShieldBlock(DamageSource source) {
-        playSound(SoundEvents.SHIELD_BLOCK, 1.0F, 0.8F+random.nextFloat()*0.4F);
-    }
-
-    @Override
-    public void onShieldBreak(DamageSource source) {
-        playSound(CRSoundEvents.GUARD_SHIELD_BREAK.get());
+    public ResourceLocation shieldLayerId() {
+        return HealthLayerDefinitions.SKELETON_GENERAL_SHIELD;
     }
 
     @Override
@@ -171,7 +121,7 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements HealthLaye
     }
 
     private <T extends GeoAnimatable> PlayState shieldController(AnimationState<T> state) {
-        if (this.evolved() && !HealthLayers.hasLayer(this, HealthLayerType.SHIELD)){
+        if (HealthLayers.isLayerBroken(this, HealthLayerDefinitions.SKELETON_GENERAL_SHIELD)){
             state.setAnimation(RawAnimation.begin().then("shield.break", Animation.LoopType.PLAY_ONCE).thenLoop("shield.broken"));
         }
         return PlayState.CONTINUE;

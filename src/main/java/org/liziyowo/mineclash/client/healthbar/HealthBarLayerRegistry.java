@@ -14,10 +14,10 @@ import org.liziyowo.mineclash.client.healthbar.layer.HealthHitFlashLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.HealthNumberLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.LevelBadgeLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.LevelTextLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.OverflowDamageTrailLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.OverflowDividerLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.OverflowFillLayer;
-import org.liziyowo.mineclash.client.healthbar.layer.OverflowHitFlashLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ExcessDamageTrailLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ExcessDividerLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ExcessFillLayer;
+import org.liziyowo.mineclash.client.healthbar.layer.ExcessHitFlashLayer;
 import org.liziyowo.mineclash.client.healthbar.layer.SegmentDividerLayer;
 
 import java.util.Collections;
@@ -37,16 +37,16 @@ public final class HealthBarLayerRegistry {
     private static final List<HealthBarLayer> BAR_LAYERS = new CopyOnWriteArrayList<>(List.of(
             new BarTrackLayer(),
             new BarFillLayer(),
-            new OverflowFillLayer(),
+            new ExcessFillLayer(),
             new ExtraBarTrackLayer(),
             new ExtraBarFillLayer(),
             new HealthDamageTrailLayer(),
-            new OverflowDamageTrailLayer(),
+            new ExcessDamageTrailLayer(),
             new ExtraBarDamageTrailLayer(),
             new SegmentDividerLayer(),
-            new OverflowDividerLayer(),
+            new ExcessDividerLayer(),
             new HealthHitFlashLayer(),
-            new OverflowHitFlashLayer(),
+            new ExcessHitFlashLayer(),
             new ExtraBarHitFlashLayer()
     ));
     private static final List<HealthBarLayer> BADGE_LAYERS = new CopyOnWriteArrayList<>(List.of(

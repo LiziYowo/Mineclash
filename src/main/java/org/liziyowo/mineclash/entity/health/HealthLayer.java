@@ -1,32 +1,54 @@
 package org.liziyowo.mineclash.entity.health;
 
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
 
 /**
- * 一个可吸收伤害的生命层。
+ * 一个挂在实体上的生命层实例。层是否存在由实体持有的层集合决定，
+ * 与当前值是否为 0 无关；当前值小于等于 0 表示已破损但层仍然存在。
  */
 public interface HealthLayer {
-    HealthLayerType type();
+    HealthLayerDefinition definition();
+
+    default ResourceLocation id() {
+        return definition().id();
+    }
 
     float amount();
 
-    /** 该层自身的满值，例如护盾层的最大护盾值。 */
-    float maxAmount();
+    float capacity();
 
     void setAmount(float amount);
 
-    /** 当前是否存在有效层（用于 HUD 等级牌/护盾表现）。 */
-    boolean isActive();
+    default boolean isUsable() {
+        return amount() > 0.0F;
+    }
 
-    /** 该层是否应参与 HUD 附加条显示（例如未觉醒的骷髅将军不显示护盾条）。 */
-    boolean isHudVisible();
+    default boolean isBroken() {
+        return !isUsable();
+    }
 
-    boolean canBlock(DamageSource source);
+    default boolean countsAsHealth() {
+        return definition().countsAsHealth();
+    }
 
-    /** 越过本层剩余伤害是否继续传给下一层或本体生命。 */
-    boolean passesExcess();
+    default HealthLayerDefinition.Hud hud() {
+        return definition().hud();
+    }
 
-    void onBlock(DamageSource source);
+    default boolean isHudVisible() {
+        return true;
+    }
 
-    void onBreak(DamageSource source);
+    default boolean canBlock(DamageSource source) {
+        return isUsable() && definition().damage().canBlock().test(source);
+    }
+
+    default boolean passesExcess() {
+        return definition().damage().passesExcess();
+    }
+
+    void onBlocked(DamageSource source);
+
+    void onBroken(DamageSource source);
 }

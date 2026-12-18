@@ -18,7 +18,7 @@ import org.liziyowo.mineclash.item.CRItems;
 import org.liziyowo.mineclash.network.CRPayloads;
 import org.liziyowo.mineclash.network.OpenMobEditorPayload;
 import org.liziyowo.mineclash.unit.ClashMobDefinitionEvents;
-import org.liziyowo.mineclash.unit.ClashMobRegister;
+import org.liziyowo.mineclash.unit.ClashUnit;
 
 import java.util.Locale;
 
@@ -40,7 +40,7 @@ public class MineClash
         modContainer.registerConfig(ModConfig.Type.CLIENT, CRConfig.CLIENT_SPEC);
 
         modEventBus.addListener(CRPayloads::register);
-        modEventBus.addListener(ClashMobRegister::onEntityAttributeCreation);
+        modEventBus.addListener(ClashUnit.Registration::onEntityAttributeCreation);
         modEventBus.addListener(CRAttributes::onAttributeModification);
 
         CRAttributes.ATTRIBUTES.register(modEventBus);

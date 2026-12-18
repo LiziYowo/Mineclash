@@ -20,7 +20,7 @@ import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
-import org.liziyowo.mineclash.entity.health.HealthLayerType;
+import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.AnimationState;
@@ -32,7 +32,6 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
     https://clashroyale.fandom.com/wiki/Royal_Recruits/Evolution
     */
 
-    private static final AttributeModifier SHIELD_MODIFIER = new AttributeModifier(ResourceLocation.withDefaultNamespace("shield"), -0.5, AttributeModifier.Operation.ADD_VALUE);
     private static final AttributeModifier CHARGE_MODIFIER = new AttributeModifier(ResourceLocation.withDefaultNamespace("charge"), 0.8, AttributeModifier.Operation.ADD_VALUE);
     private static final EntityDataAccessor<Boolean> CHARGING = SynchedEntityData.defineId(RoyalRecruits.class, EntityDataSerializers.BOOLEAN);
     private static final int CHARGE_PREPARE_TICKS = 30;
@@ -40,6 +39,11 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
 
     public RoyalRecruits(EntityType<? extends RoyalRecruits> entityType, Level level) {
         super(entityType, level);
+    }
+
+    @Override
+    public ResourceLocation shieldLayerId() {
+        return HealthLayerDefinitions.ROYAL_RECRUITS_SHIELD;
     }
 
     @Override
@@ -106,19 +110,6 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
         super.onSuccessfulAttack();
     }
 
-    @Override
-    public void onShieldBlock(DamageSource source) {
-        playSound(SoundEvents.SHIELD_BLOCK, 1.0F, 0.8F+random.nextFloat()*0.4F);
-    }
-
-    @Override
-    public void onShieldBreak(DamageSource source) {
-        if (!this.getAttribute(Attributes.KNOCKBACK_RESISTANCE).hasModifier(SHIELD_MODIFIER.id())) {
-            this.getAttribute(Attributes.KNOCKBACK_RESISTANCE).addPermanentModifier(SHIELD_MODIFIER);
-        }
-        playSound(CRSoundEvents.RECRUITS_SHIELD_BREAK.get());
-    }
-
     private boolean canCharge() {
         return preChargeTicks >= CHARGE_PREPARE_TICKS && evolved();
     }
@@ -129,7 +120,7 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
 
     @Override
     public void tick() {
-        if (!HealthLayers.hasLayer(this, HealthLayerType.SHIELD) && evolved()){
+        if (HealthLayers.isLayerBroken(this, HealthLayerDefinitions.ROYAL_RECRUITS_SHIELD) && evolved()){
             if (getTarget() != null && MobUtils.isMoving(this) && !this.isCharging()){
                 if (preChargeTicks++ >= CHARGE_PREPARE_TICKS){
                     this.entityData.set(CHARGING, true);
@@ -188,7 +179,7 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
     }
 
     private <T extends GeoAnimatable> PlayState shieldController(AnimationState<T> state) {
-        if (!HealthLayers.hasLayer(this, HealthLayerType.SHIELD)){
+        if (HealthLayers.isLayerBroken(this, HealthLayerDefinitions.ROYAL_RECRUITS_SHIELD)){
             state.setAnimation(RawAnimation.begin().then("break", Animation.LoopType.PLAY_ONCE).thenLoop("broken"));
         }
         return PlayState.CONTINUE;
