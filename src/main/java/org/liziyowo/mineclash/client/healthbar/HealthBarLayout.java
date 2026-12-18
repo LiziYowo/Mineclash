@@ -22,7 +22,6 @@ public final class HealthBarLayout {
     /** 主血条与过量血条之间的黑色分隔线宽（界面像素）。 */
     public static final float EXCESS_DIVIDER_WIDTH = 1.0F;
 
-    private static final double ANCHOR_OFFSET = 0.4D;
     private static final float BASE_SCALE = 0.025F;
 
     private static final int SHIELD_COLOR = 0xFFCCCCCC;
@@ -219,8 +218,8 @@ public final class HealthBarLayout {
         excessFillWidth *= reveal;
 
         float rageScale = RageScale.forEntity(entity);
-        float anchorY = (float) ((entity.getBbHeight() + ANCHOR_OFFSET) * rageScale);
-        float scale = BASE_SCALE * rageScale;
+        float anchorY = (float) ((entity.getBbHeight() + barStyle.anchorOffset()) * rageScale);
+        float scale = BASE_SCALE * rageScale * barStyle.scale();
 
         int badgeColor = badgeStyle.colorMode() == HealthBarBadgeStyle.BadgeColorMode.FIXED
                 ? badgeStyle.color()

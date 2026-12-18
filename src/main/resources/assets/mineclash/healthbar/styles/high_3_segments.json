@@ -1,9 +1,8 @@
 {
   "type": "bar",
   "priority": -1,
-  "tower": false,
-  "minMaxHealth": 150,
-  "width": 64,
+  "minMaxHealth": 450,
+  "width": 120,
   "barHeight": 6,
   "fillInset": 1,
   "barSlice": {

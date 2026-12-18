@@ -1,7 +1,7 @@
 {
   "type": "badge",
   "priority": 100,
-  "tower": true,
+  "entityIds": ["mineclash:crown_tower", "mineclash:king_tower"],
   "hero": false,
   "evolved": false,
   "shield": false,
@@ -20,6 +20,8 @@
   "minWidth": 24,
   "colorMode": "fixed",
   "color": "#FFFFFF",
-  "textColor": "#3A260E",
-  "textShadow": false
+  "textColor": "#FFD24A",
+  "textShadow": false,
+  "textOutline": true,
+  "textOutlineColor": "#3A260E"
 }

@@ -3,8 +3,6 @@ package org.liziyowo.mineclash.client.healthbar;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import org.liziyowo.mineclash.entity.building.CrownTower;
-import org.liziyowo.mineclash.entity.building.KingTower;
 import org.liziyowo.mineclash.entity.health.HealthLayer;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
 import org.liziyowo.mineclash.unit.ClashUnit;
@@ -28,21 +26,20 @@ public final class HealthBarStyleSelector {
             }
         }
         List<HealthBarStyle> styles = HealthBarStyleManager.barStyles();
-        if (isTower(entity)) {
-            for (HealthBarStyle style : styles) {
-                if (style.tower()) {
-                    return style;
-                }
-            }
-        }
 
         float maxHealth = entity.getMaxHealth();
         for (HealthBarStyle style : styles) {
-            if (!style.tower() && style.minMaxHealth() <= maxHealth) {
+            if (style.entityMatch().matches(entity)
+                    && style.minMaxHealth() <= maxHealth) {
                 return style;
             }
         }
-        return styles.isEmpty() ? HealthBarStyle.DEFAULT : styles.get(0);
+        for (HealthBarStyle style : styles) {
+            if (style.entityMatch().matches(entity)) {
+                return style;
+            }
+        }
+        return HealthBarStyle.DEFAULT;
     }
 
     public static ShieldBarStyle shieldStyle(LivingEntity entity) {
@@ -54,7 +51,12 @@ public final class HealthBarStyleSelector {
             }
         }
         List<ShieldBarStyle> styles = HealthBarStyleManager.shieldStyles();
-        return styles.isEmpty() ? ShieldBarStyle.DEFAULT : styles.get(0);
+        for (ShieldBarStyle style : styles) {
+            if (style.entityMatch().matches(entity)) {
+                return style;
+            }
+        }
+        return ShieldBarStyle.DEFAULT;
     }
 
     public static HealthBarBadgeStyle badgeStyle(LivingEntity entity) {
@@ -65,7 +67,6 @@ public final class HealthBarStyleSelector {
                 return override;
             }
         }
-        boolean tower = isTower(entity);
         boolean hero = entity instanceof ClashUnit clashMob && clashMob.heroic();
         boolean evolved = isEvolved(entity);
         // 护盾风格只在该实体当前仍有护盾时生效；护盾破碎后自动回落到
@@ -79,45 +80,46 @@ public final class HealthBarStyleSelector {
         }
         List<HealthBarBadgeStyle> styles = HealthBarStyleManager.badgeStyles();
 
-        HealthBarBadgeStyle style = find(styles, tower, hero, evolved, shield);
+        HealthBarBadgeStyle style = find(styles, entity, hero, evolved, shield);
         if (style != null) {
             return style;
         }
         if (hero && shield) {
-            style = find(styles, tower, true, false, false);
+            style = find(styles, entity, true, false, false);
             if (style != null) {
                 return style;
             }
-            style = find(styles, tower, false, false, true);
+            style = find(styles, entity, false, false, true);
             if (style != null) {
                 return style;
             }
         }
         if (evolved && shield) {
-            style = find(styles, tower, false, true, false);
+            style = find(styles, entity, false, true, false);
             if (style != null) {
                 return style;
             }
-            style = find(styles, tower, false, false, true);
+            style = find(styles, entity, false, false, true);
             if (style != null) {
                 return style;
             }
         }
-        style = find(styles, tower, false, false, false);
+        style = find(styles, entity, false, false, false);
         if (style != null) {
             return style;
         }
-        style = find(styles, false, false, false, false);
-        if (style != null) {
-            return style;
+        for (HealthBarBadgeStyle candidate : styles) {
+            if (candidate.entityMatch().matches(entity)) {
+                return candidate;
+            }
         }
-        return styles.isEmpty() ? HealthBarBadgeStyle.DEFAULT : styles.get(0);
+        return HealthBarBadgeStyle.DEFAULT;
     }
 
-    private static HealthBarBadgeStyle find(List<HealthBarBadgeStyle> styles, boolean tower, boolean hero,
-                                            boolean evolved, boolean shield) {
+    private static HealthBarBadgeStyle find(List<HealthBarBadgeStyle> styles, LivingEntity entity,
+                                            boolean hero, boolean evolved, boolean shield) {
         for (HealthBarBadgeStyle style : styles) {
-            if (style.matches(tower, hero, evolved, shield)) {
+            if (style.matches(hero, evolved, shield) && style.entityMatch().matches(entity)) {
                 return style;
             }
         }
@@ -133,8 +135,4 @@ public final class HealthBarStyleSelector {
                 || (entity instanceof ClashUnit clashMob && clashMob.boosted());
     }
 
-    /** 目前只有真正的防御塔使用塔样式；Wall 等建筑仍走普通血条。 */
-    public static boolean isTower(Entity entity) {
-        return entity instanceof CrownTower || entity instanceof KingTower;
-    }
 }

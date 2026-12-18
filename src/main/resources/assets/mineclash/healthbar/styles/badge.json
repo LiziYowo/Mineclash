@@ -1,10 +1,6 @@
 {
   "type": "badge",
   "priority": 0,
-  "tower": false,
-  "hero": false,
-  "evolved": false,
-  "shield": false,
   "texture": "mineclash:textures/gui/healthbar/badge.png",
   "slice": {
     "textureWidth": 16,
@@ -21,5 +17,39 @@
   "colorMode": "team",
   "color": "#FFFFFF",
   "textColor": "#FFFFFF",
-  "textShadow": true
+  "textShadow": true,
+  "variants": {
+    "hero": {
+      "paddingY": 4,
+      "topTexture": "mineclash:textures/gui/healthbar/badge_hero_crown.png",
+      "topHeight": 6
+    },
+    "evolved": {
+      "texture": "mineclash:textures/gui/healthbar/badge_evolved.png",
+      "paddingY": 5,
+      "minWidth": 16,
+      "trimTexture": "mineclash:textures/gui/healthbar/badge_evolved_trim.png"
+    },
+    "shield": {
+      "texture": "mineclash:textures/gui/healthbar/badge_shield.png",
+      "paddingY": 5,
+      "minWidth": 16
+    },
+    "hero_shield": {
+      "texture": "mineclash:textures/gui/healthbar/badge_shield.png",
+      "paddingY": 4,
+      "minWidth": 16,
+      "trimTexture": "mineclash:textures/gui/healthbar/badge_evolved_shield_trim.png",
+      "topTexture": "mineclash:textures/gui/healthbar/badge_hero_crown.png",
+      "topHeight": 6
+    },
+    "evolved_shield": {
+      "texture": "mineclash:textures/gui/healthbar/badge_shield.png",
+      "paddingY": 5,
+      "minWidth": 16,
+      "trimTexture": "mineclash:textures/gui/healthbar/badge_evolved_shield_trim.png",
+      "colorMode": "fixed",
+      "color": "#8A4CC4"
+    }
+  }
 }

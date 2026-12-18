@@ -14,12 +14,14 @@ public record ShieldBarStyle(
         float fillInset,
         ResourceLocation trackTexture,
         ResourceLocation fillTexture,
-        HealthBarStyle.Slice slice
+        HealthBarStyle.Slice slice,
+        HealthBarStyle.EntityMatch entityMatch
 ) {
     public ShieldBarStyle {
         Objects.requireNonNull(trackTexture, "trackTexture");
         Objects.requireNonNull(fillTexture, "fillTexture");
         Objects.requireNonNull(slice, "slice");
+        Objects.requireNonNull(entityMatch, "entityMatch");
         if (height <= 0.0F) {
             throw new IllegalArgumentException("height must be positive");
         }
@@ -35,6 +37,7 @@ public record ShieldBarStyle(
             1.0F,
             ResourceLocation.fromNamespaceAndPath("mineclash", "textures/gui/healthbar/track.png"),
             ResourceLocation.fromNamespaceAndPath("mineclash", "textures/gui/healthbar/fill.png"),
-            new HealthBarStyle.Slice(16, 6, 4.0F, 4.0F, 2.0F, 2.0F)
+            new HealthBarStyle.Slice(16, 6, 4.0F, 4.0F, 2.0F, 2.0F),
+            HealthBarStyle.EntityMatch.ANY
     );
 }

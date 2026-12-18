@@ -1,10 +1,10 @@
 {
   "type": "bar",
   "priority": 100,
-  "tower": true,
+  "entityId": "mineclash:crown_tower",
   "minMaxHealth": 0,
-  "width": 72,
-  "barHeight": 7,
+  "width": 96,
+  "barHeight": 10,
   "fillInset": 1,
   "barSlice": {
     "textureWidth": 16,
@@ -18,10 +18,12 @@
     "show": true,
     "color": "#FFFFFF",
     "shadow": true,
-    "offsetX": 0,
-    "offsetY": -10
+    "offsetX": 4,
+    "offsetY": -4
   },
   "showWhenFull": true,
   "trackTexture": "mineclash:textures/gui/healthbar/track.png",
-  "fillTexture": "mineclash:textures/gui/healthbar/fill.png"
+  "fillTexture": "mineclash:textures/gui/healthbar/tower_fill.png",
+  "anchorOffset": 2.0,
+  "scale": 1.0
 }

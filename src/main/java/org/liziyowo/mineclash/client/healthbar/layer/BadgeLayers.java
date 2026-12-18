@@ -179,6 +179,11 @@ public final class BadgeLayers {
 
     /** 等级牌上的等级数字。 */
     public static final class Text implements HealthBarLayer {
+        private static final int[][] OUTLINE_OFFSETS = {
+                {-1, 0}, {1, 0}, {0, -1}, {0, 1},
+                {-1, -1}, {1, -1}, {-1, 1}, {1, 1}
+        };
+
         @Override
         public void render(HealthBarContext context) {
             HealthBarLayout layout = context.layout();
@@ -187,10 +192,25 @@ public final class BadgeLayers {
             }
             HealthBarBadgeStyle badge = context.badgeStyle();
             Geometry.Box box = Geometry.compute(context);
+            String text = Integer.toString(layout.level());
+            if (badge.textOutline()) {
+                for (int[] offset : OUTLINE_OFFSETS) {
+                    McFontGlyphs.draw(
+                            context.buffer(),
+                            context.matrix(),
+                            text,
+                            box.textX() + offset[0],
+                            box.textY() + offset[1],
+                            badge.textOutlineColor(),
+                            true,
+                            false
+                    );
+                }
+            }
             McFontGlyphs.draw(
                     context.buffer(),
                     context.matrix(),
-                    Integer.toString(layout.level()),
+                    text,
                     box.textX(),
                     box.textY(),
                     badge.textColor(),
@@ -210,11 +230,17 @@ public final class BadgeLayers {
                 return;
             }
             int health = Math.max(0, Mth.ceil(context.entity().getHealth()));
+            String text = Integer.toString(health);
+            float x = layout.barLeft() + number.offsetX();
+            if (number.centered()) {
+                float textWidth = McFontGlyphs.width(text, true);
+                x = layout.barLeft() + (layout.barWidth() - textWidth) * 0.5F + number.offsetX();
+            }
             McFontGlyphs.draw(
                     context.buffer(),
                     context.matrix(),
-                    Integer.toString(health),
-                    layout.barLeft() + number.offsetX(),
+                    text,
+                    x,
                     layout.hpTop() + number.offsetY(),
                     number.color(),
                     true,
