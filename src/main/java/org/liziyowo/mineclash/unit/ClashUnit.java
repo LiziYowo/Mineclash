@@ -84,6 +84,11 @@ public interface ClashUnit {
         return ClashUnitData.of(this.unitEntity()).boostedFlag();
     }
 
+    /** 是否显示该单位的头顶 HUD（血条、等级牌等）。 */
+    default boolean shouldRenderHud() {
+        return true;
+    }
+
     default void setBoosted(boolean boosted) {
         ClashUnitData.of(this.unitEntity()).setBoostedFlag(boosted);
     }

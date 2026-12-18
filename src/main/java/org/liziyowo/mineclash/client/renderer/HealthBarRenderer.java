@@ -23,6 +23,7 @@ import org.liziyowo.mineclash.client.healthbar.HealthBarLayout;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyle;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyleSelector;
 import org.liziyowo.mineclash.client.healthbar.ShieldBarStyle;
+import org.liziyowo.mineclash.unit.ClashUnit;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -61,6 +62,9 @@ public class HealthBarRenderer {
                 continue;
             }
             if (livingEntity instanceof Player player && player.isLocalPlayer()) {
+                continue;
+            }
+            if (livingEntity instanceof ClashUnit unit && !unit.shouldRenderHud()) {
                 continue;
             }
             if (livingEntity.getMaxHealth() <= 0.0F) {

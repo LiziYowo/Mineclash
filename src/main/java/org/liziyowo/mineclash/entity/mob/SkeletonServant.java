@@ -35,6 +35,7 @@ public class SkeletonServant extends AbstractClashSkeleton {
 
     private static final EntityDataAccessor<Boolean> SHADOW = SynchedEntityData.defineId(SkeletonServant.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> WITCH_HEALER = SynchedEntityData.defineId(SkeletonServant.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> EVO_ARMY = SynchedEntityData.defineId(SkeletonServant.class, EntityDataSerializers.BOOLEAN);
 
     private boolean attackAnim = true;
     private UUID ownerUUID;
@@ -63,6 +64,7 @@ public class SkeletonServant extends AbstractClashSkeleton {
         super.defineSynchedData(builder);
         builder.define(SHADOW,false);
         builder.define(WITCH_HEALER,false);
+        builder.define(EVO_ARMY,false);
     }
 
     @Override
@@ -83,11 +85,15 @@ public class SkeletonServant extends AbstractClashSkeleton {
         if (compound.contains("Owner")){
             ownerUUID = compound.getUUID("Owner");
         }
+        if (!level().isClientSide()) {
+            this.updateEvoArmyFlag();
+        }
     }
 
     @Override
     public void tick() {
         if (!level().isClientSide()){
+            this.updateEvoArmyFlag();
             // 统一目标选择（SummonOrders：只选目标、不写导航；逐 tick 决策，仅在变化时 setTarget）
             if (SummonOrders.escort(this)) {
                 LivingEntity desired = SummonOrders.select(this);
@@ -188,11 +194,19 @@ public class SkeletonServant extends AbstractClashSkeleton {
         return isEvoArmy() || super.evolved();
     }
 
+    @Override
+    public boolean shouldRenderHud() {
+        return !this.isShadow();
+    }
+
     /** 骷髅随从不能自行觉醒，是否表现出觉醒状态完全取决于所属的骷髅将军。 */
     /** 骷髅随从没有英雄形态，不能成为 Heroic。 */
     public boolean isShadow() {return entityData.get(SHADOW);}
 
     public boolean isEvoArmy(){
+        if (level().isClientSide()) {
+            return entityData.get(EVO_ARMY);
+        }
         if (getOwner() != null && getOwner() instanceof SkeletonGeneral gerry){
             return gerry.isAlive() && gerry.evolved();
         }else
@@ -214,6 +228,18 @@ public class SkeletonServant extends AbstractClashSkeleton {
 
     public void setOwner(Entity owner) {
         this.ownerUUID = owner.getUUID();
+        if (!level().isClientSide()) {
+            this.updateEvoArmyFlag();
+        }
+    }
+
+    private void updateEvoArmyFlag() {
+        boolean evoArmy = false;
+        Entity owner = this.getOwner();
+        if (owner instanceof SkeletonGeneral general) {
+            evoArmy = general.isAlive() && general.evolved();
+        }
+        this.entityData.set(EVO_ARMY, evoArmy);
     }
 
     @Override
