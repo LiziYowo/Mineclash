@@ -4,7 +4,6 @@ import net.minecraft.client.renderer.entity.*;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import org.checkerframework.checker.units.qual.C;
 import org.liziyowo.mineclash.client.renderer.*;
 
 @EventBusSubscriber(modid = MineClash.MODID)
@@ -42,7 +41,7 @@ public class CREntityRenderers {
         event.registerEntityRenderer(CREntities.SOULMOTE.get(), NoopRenderer::new);
         event.registerEntityRenderer(CREntities.BOMBER.get(), BomberRenderer::new);
         event.registerEntityRenderer(CREntities.BARBARIAN.get(), BarbarianRenderer::new);
-        event.registerEntityRenderer(CREntities.ELITE_BARBARIAN.get(), BarbarianRenderer::new);
+        event.registerEntityRenderer(CREntities.ELITE_BARBARIAN.get(), EliteBarbarianRenderer::new);
         event.registerEntityRenderer(CREntities.BOMB.get(), SkeletonBombRenderer::new);
         event.registerEntityRenderer(CREntities.ICE_BLAST.get(), NoopRenderer::new);
     }

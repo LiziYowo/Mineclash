@@ -20,7 +20,7 @@ import java.io.IOException;
 /**
  * 客户端 MOD 总线初始化：注册体积雾特效与等级牌金边剪影着色器。
  */
-@EventBusSubscriber(modid = MineClash.MODID, value = Dist.CLIENT, bus = EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = MineClash.MODID, value = Dist.CLIENT)
 public final class CRClientSetup {
 
     private static final Logger LOGGER = LogUtils.getLogger();
