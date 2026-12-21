@@ -3,13 +3,13 @@ package org.liziyowo.mineclash.entity.mob;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
-import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -77,8 +77,22 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity, Clash
     }
 
     @Override
+    public void die(DamageSource damageSource) {
+        super.die(damageSource);
+        this.triggerAnim("main","death");
+    }
+
+    @Override
     protected void tickDeath() {
-        super.tickDeath();
+        this.deathTime++;
+        if (this.deathTime >= customDeathTime() && !this.level().isClientSide() && !this.isRemoved()) {
+            this.level().broadcastEntityEvent(this, (byte)60);
+            this.remove(Entity.RemovalReason.KILLED);
+        }
+    }
+
+    protected int customDeathTime(){
+        return 20;
     }
 
     @Override
@@ -127,6 +141,7 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity, Clash
             state.setAnimation(RawAnimation.begin()
                     .thenLoop("idle"));
         }
+        state.getController().triggerableAnim("death",RawAnimation.begin().thenPlayAndHold("death"));
         return PlayState.CONTINUE;
     }
 

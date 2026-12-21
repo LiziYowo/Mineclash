@@ -119,18 +119,8 @@ public class EliteMusketeer extends ClashMob {
     }
 
     @Override
-    public void die(DamageSource damageSource) {
-        super.die(damageSource);
-        this.triggerAnim("main","death");
-    }
-
-    @Override
-    protected void tickDeath() {
-        this.deathTime++;
-        if (this.deathTime >= 30 && !this.level().isClientSide() && !this.isRemoved()) {
-            this.level().broadcastEntityEvent(this, (byte)60);
-            this.remove(Entity.RemovalReason.KILLED);
-        }
+    protected int customDeathTime() {
+        return 30;
     }
 
     public void performRangedAttack(LivingEntity target, float velocity) {
@@ -208,7 +198,6 @@ public class EliteMusketeer extends ClashMob {
                 state.setAnimation(RawAnimation.begin().thenLoop("idle"));
             }
         }
-        state.getController().triggerableAnim("death",RawAnimation.begin().thenPlayAndHold("death"));
         return PlayState.CONTINUE;
     }
 
