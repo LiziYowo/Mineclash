@@ -158,13 +158,9 @@ public class MegaKnight extends ClashMob{
             if (target != null && target.isAlive()) {
                 if (!megaKnight.onGround())return false;
                 if (megaKnight.meleeGoal.isAttacking())return false;
-                double distance = megaKnight.distanceTo(target);
-                double dy = Math.abs(megaKnight.getY() - target.getY());
-                if(target.onGround()){
-                    return distance <= 11.0 && distance >= 7.0;
-                }else {
-                    return (distance <= 11.0 && distance >= 7.0) || (dy >= 3.5d && dy <= 5.5d);
-                }
+                double dh = megaKnight.position().subtract(target.position()).horizontalDistance();
+                double dy = megaKnight.getY() - target.getY();
+                return dh <= 11.0d && dh >= 7.0d && dy < 3.5d;
             }
             return false;
         }
@@ -199,7 +195,7 @@ public class MegaKnight extends ClashMob{
                             1.0f,1.0f);
                 }
                 if (tickCounts >= 25) {
-                    if ((megaKnight.onGround() && currentTarget.onGround()) || (megaKnight.getBoundingBox().intersects(currentTarget.getBoundingBox()) && !target.onGround())) {
+                    if (megaKnight.onGround() || (megaKnight.getBoundingBox().intersects(currentTarget.getBoundingBox()) && !target.onGround())) {
                         ServerLevel level = (ServerLevel) megaKnight.level();
                         SplashUtils.forEachInCylinder(level, megaKnight.getBoundingBox().getCenter(),
                                 splashRadius, splashRadius,
