@@ -19,7 +19,8 @@ public final class ServerPayloadHandler {
         if (entity instanceof LivingEntity mob) {
             // 等级对所有生物生效；Evolved / Heroic 仍是 ClashUnit 能力
             CRLeveled.set(mob, payload.level());
-            if (mob instanceof ClashUnit clashMob) {
+            ClashUnit clashMob = ClashUnit.of(mob);
+            if (clashMob != null) {
                 clashMob.setEvolved(payload.evolved());
                 clashMob.setHeroic(payload.heroic());
             }

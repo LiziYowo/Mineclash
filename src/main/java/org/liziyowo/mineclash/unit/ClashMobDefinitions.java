@@ -160,7 +160,11 @@ public final class ClashMobDefinitions {
      * 任意 {@link ClashUnit} 实体在定义版本变化后重新应用基础属性。
      */
     public static void refreshIfNeeded(Entity entity) {
-        if (!(entity instanceof LivingEntity living) || !(living instanceof ClashUnit)) {
+        if (!(entity instanceof LivingEntity living)) {
+            return;
+        }
+        ClashMobDefinition definition = getOrNull(living.getType());
+        if (definition == null && !(living instanceof ClashUnit)) {
             return;
         }
         ClashUnitData data = ClashUnitData.of(living);
@@ -169,7 +173,6 @@ public final class ClashMobDefinitions {
             return;
         }
         int oldVersion = data.appliedDefinitionVersion();
-        ClashMobDefinition definition = getOrNull(living.getType());
         if (definition != null) {
             applyDefinition(living, definition);
             if (oldVersion >= 0 && living instanceof ClashMob mob) {

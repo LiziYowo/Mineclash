@@ -23,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * {@link org.liziyowo.mineclash.entity.mob.ClashMob#readAdditionalSaveData} 做迁移。</p>
  */
 @Mixin(LivingEntity.class)
-public abstract class LivingEntityLevelMixin extends Entity implements CRLeveled {
+public abstract class EntityLevelMixin extends Entity implements CRLeveled {
 
     @Unique
     private static final EntityDataAccessor<Integer> MINECLASH_LEVEL =
@@ -32,7 +32,7 @@ public abstract class LivingEntityLevelMixin extends Entity implements CRLeveled
     @Unique
     private static final String TAG_MINECLASH_LEVEL = "MineClashLevel";
 
-    protected LivingEntityLevelMixin(EntityType<?> entityType, net.minecraft.world.level.Level level) {
+    protected EntityLevelMixin(EntityType<?> entityType, net.minecraft.world.level.Level level) {
         super(entityType, level);
     }
 

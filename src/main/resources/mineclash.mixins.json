@@ -3,10 +3,10 @@
   "package": "org.liziyowo.mineclash.mixins",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
-    "LivingEntityMixin",
-    "LivingEntityLevelMixin",
-    "LivingEntityClashUnitMixin",
-    "LivingEntityHealthLayerMixin",
+    "EntityEffectsMixin",
+    "EntityLevelMixin",
+    "EntityClashUnitMixin",
+    "EntityHealthLayerMixin",
     "EntityLifecycleMixin",
     "AnimationControllerMixin",
     "MobMixin",
@@ -22,7 +22,7 @@
   },
   "client": [
     "GeoEntityRendererMixin",
-    "LivingEntityRendererMixin",
+    "LivingRendererMixin",
     "VanillaPoseFreezeMixin",
     "AnimationStateMixin",
     "KeyboardInputMixin",

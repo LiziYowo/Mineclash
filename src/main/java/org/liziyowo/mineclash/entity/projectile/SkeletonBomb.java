@@ -142,7 +142,8 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     }
 
     public boolean isEvolved(){
-        if (this.getOwner() instanceof ClashUnit mob){
+        ClashUnit mob = ClashUnit.of(this.getOwner());
+        if (mob != null){
             return mob.evolved();
         }
         return false;

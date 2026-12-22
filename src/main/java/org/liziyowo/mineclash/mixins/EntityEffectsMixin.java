@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LivingEntity.class)
-public abstract class LivingEntityMixin extends Entity implements CRVisualState {
+public abstract class EntityEffectsMixin extends Entity implements CRVisualState {
 
     @Unique
     private boolean mineclash$poseLocked;
@@ -47,7 +47,7 @@ public abstract class LivingEntityMixin extends Entity implements CRVisualState 
     @Unique
     private float mineclash$lockedFallDistance;
 
-    protected LivingEntityMixin(EntityType<?> entityType, Level level) {
+    protected EntityEffectsMixin(EntityType<?> entityType, Level level) {
         super(entityType, level);
     }
 

@@ -65,7 +65,8 @@ public class HealthBarRenderer {
             if (livingEntity instanceof Player player && player.isLocalPlayer()) {
                 continue;
             }
-            if (livingEntity instanceof ClashUnit unit && !unit.shouldRenderHud()) {
+            ClashUnit unit = ClashUnit.of(livingEntity);
+            if (unit != null && !unit.shouldRenderHud()) {
                 continue;
             }
             if (livingEntity.getMaxHealth() <= 0.0F) {

@@ -67,7 +67,8 @@ public final class HealthBarStyleSelector {
                 return override;
             }
         }
-        boolean hero = entity instanceof ClashUnit clashMob && clashMob.heroic();
+        ClashUnit unit = ClashUnit.of(entity);
+        boolean hero = unit != null && unit.heroic();
         boolean evolved = isEvolved(entity);
         // 护盾风格只在该实体当前仍有护盾时生效；护盾破碎后自动回落到
         // 勇者/觉醒/护盾/普通中与该实体身份对应的等级牌。
@@ -127,12 +128,14 @@ public final class HealthBarStyleSelector {
     }
 
     public static boolean isEvolved(Entity entity) {
-        return entity instanceof ClashUnit clashMob && clashMob.evolved();
+        ClashUnit unit = ClashUnit.of(entity);
+        return unit != null && unit.evolved();
     }
 
     public static boolean isBoosted(LivingEntity entity) {
+        ClashUnit unit = ClashUnit.of(entity);
         return HealthBarOverrides.isBoosted(entity)
-                || (entity instanceof ClashUnit clashMob && clashMob.boosted());
+                || (unit != null && unit.boosted());
     }
 
 }

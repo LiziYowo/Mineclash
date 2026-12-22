@@ -20,7 +20,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 只有实现 {@link org.liziyowo.mineclash.unit.ClashUnit} 的实体才会使用这些字段。
  */
 @Mixin(LivingEntity.class)
-public abstract class LivingEntityClashUnitMixin extends Entity implements ClashUnitData {
+public abstract class EntityClashUnitMixin extends Entity implements ClashUnitData {
 
     @Unique
     private static final EntityDataAccessor<Boolean> MINECLASH_EVOLVED =
@@ -42,7 +42,7 @@ public abstract class LivingEntityClashUnitMixin extends Entity implements Clash
     @Unique
     private int mineclash$appliedDefinitionVersion = -1;
 
-    protected LivingEntityClashUnitMixin(EntityType<?> entityType, Level level) {
+    protected EntityClashUnitMixin(EntityType<?> entityType, Level level) {
         super(entityType, level);
     }
 

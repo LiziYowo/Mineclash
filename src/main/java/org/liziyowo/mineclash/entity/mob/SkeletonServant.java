@@ -46,7 +46,8 @@ public class SkeletonServant extends AbstractClashSkeleton {
 
     @Override
     public ClashUnit.Rarity getRarity() {
-        if (getOwner() != null && getOwner() instanceof ClashUnit mob){
+        ClashUnit mob = ClashUnit.of(getOwner());
+        if (mob != null){
             return mob.getRarity();
         }
         return ClashUnit.Rarity.UNDEFINED;
@@ -101,8 +102,9 @@ public class SkeletonServant extends AbstractClashSkeleton {
                     this.setTarget(desired);
                 }
             }
-            if (getOwner() instanceof ClashMob mob){
-                this.setLevel(mob.getLevel());
+            ClashUnit owner = ClashUnit.of(getOwner());
+            if (owner != null){
+                this.setLevel(owner.getLevel());
             }
             if (!(this.isEvoArmy() && this.getOwner().isAlive()) && this.isAlive() && this.isShadow()){
                 this.setHealth(0);

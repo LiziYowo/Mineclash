@@ -16,6 +16,7 @@ import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.entity.Butterfly;
 import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
 import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
+import org.liziyowo.mineclash.unit.ClashUnit;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.AnimationState;
@@ -98,7 +99,8 @@ public class Pekka extends ClashMeleeMob implements HealthLayerHooks {
         if (!level.isClientSide()){
             if (this.evolved()){
                 float hitPoints = entity.getMaxHealth();
-                if (entity instanceof ClashMob mob) hitPoints*=mob.getLevelMultiplier();
+                ClashUnit killed = ClashUnit.of(entity);
+                if (killed != null) hitPoints*=killed.getLevelMultiplier();
                 float amountModifier = (float) this.getLevelMultiplier();
                 float healAmount;
                 if (hitPoints >= 80.0F * amountModifier){
@@ -106,8 +108,6 @@ public class Pekka extends ClashMeleeMob implements HealthLayerHooks {
                 }else if (hitPoints >= 40.0F * amountModifier){
                     healAmount = 12.0f;
                 }else healAmount = 6.0f;
-                // 觉醒皮卡不立即回血，而是在敌人阵亡处留下蝴蝶，由蝴蝶飞回来完成治疗
-                // 取包围盒顶面 = 被击杀生物的头顶，大体型/小体型单位都不会偏
                 Vec3 spawnPos = new Vec3(entity.getX(), entity.getBoundingBox().maxY, entity.getZ());
                 level.addFreshEntity(new Butterfly(level, this, spawnPos, healAmount));
             }

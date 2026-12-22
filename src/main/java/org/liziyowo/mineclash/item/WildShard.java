@@ -16,7 +16,8 @@ public class WildShard extends Item {
 
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player player, LivingEntity target, InteractionHand usedHand) {
-        if (target instanceof ClashUnit evolvable){
+        ClashUnit evolvable = ClashUnit.of(target);
+        if (evolvable != null){
             if (!player.level().isClientSide) {
                 // 不可觉醒的生物不接受觉醒碎片
                 if (!evolvable.evolvable() || evolvable.evolved()){

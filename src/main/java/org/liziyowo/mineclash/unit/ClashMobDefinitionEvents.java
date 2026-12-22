@@ -39,7 +39,7 @@ public final class ClashMobDefinitionEvents {
     }
 
     public static void onEntityTick(EntityTickEvent.Post event) {
-        if (event.getEntity() instanceof ClashUnit) {
+        if (ClashUnit.isUnit(event.getEntity())) {
             ClashMobDefinitions.refreshIfNeeded(event.getEntity());
         }
     }

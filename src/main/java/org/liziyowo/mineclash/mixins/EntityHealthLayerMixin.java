@@ -9,15 +9,11 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.level.Level;
-import org.liziyowo.mineclash.CRAttributes;
 import org.liziyowo.mineclash.entity.health.HealthLayer;
 import org.liziyowo.mineclash.entity.health.HealthLayerDefinition;
 import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
 import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
-import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
-import org.liziyowo.mineclash.entity.health.HealthLayers;
 import org.liziyowo.mineclash.entity.health.HealthLayerHost;
 import org.liziyowo.mineclash.entity.health.HealthLayers.AttributeHealthLayer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -40,7 +36,7 @@ import java.util.Map;
  * 当前值为 0 的层仍然存在，只有实体逻辑显式移除层时才会消失。</p>
  */
 @Mixin(LivingEntity.class)
-public abstract class LivingEntityHealthLayerMixin extends Entity implements HealthLayerHost {
+public abstract class EntityHealthLayerMixin extends Entity implements HealthLayerHost {
 
     @Unique
     private static final EntityDataAccessor<CompoundTag> MINECLASH_LAYERS =
@@ -51,7 +47,7 @@ public abstract class LivingEntityHealthLayerMixin extends Entity implements Hea
     @Unique
     private Map<ResourceLocation, AttributeHealthLayer> mineclash$layerViews;
 
-    protected LivingEntityHealthLayerMixin(EntityType<?> entityType, Level level) {
+    protected EntityHealthLayerMixin(EntityType<?> entityType, Level level) {
         super(entityType, level);
     }
 

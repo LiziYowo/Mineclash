@@ -54,7 +54,7 @@ public class ClashMobEditorScreen extends Screen {
     public ClashMobEditorScreen(LivingEntity mob) {
         super(Component.translatable("screen.mineclash.editor"));
         this.mob = mob;
-        this.clashMob = mob instanceof ClashUnit c ? c : null;
+        this.clashMob = ClashUnit.of(mob);
         this.canEvolve = this.clashMob != null && this.clashMob.evolvable();
         this.canBeHeroic = this.clashMob != null && this.clashMob.enableHeroic();
         this.evolved = this.clashMob != null && this.clashMob.evolved();

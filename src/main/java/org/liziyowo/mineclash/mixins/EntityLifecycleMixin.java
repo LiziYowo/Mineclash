@@ -21,7 +21,7 @@ public abstract class EntityLifecycleMixin {
             if (living instanceof HealthLayerHost host) {
                 host.syncHealthLayersOnAdded();
             }
-            if (living instanceof ClashUnit) {
+            if (ClashUnit.isUnit(living)) {
                 ClashMobDefinitions.refreshIfNeeded(living);
             }
         }

@@ -3,6 +3,7 @@ package org.liziyowo.mineclash.unit;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
@@ -17,15 +18,46 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Clash 单位共享的能力接口。
+ * Clash 单位共享的能力入口。
  *
- * <p>实现该接口的实体应同时是 {@link LivingEntity}。实现后，等级、觉醒、勇者、
- * 强化、稀有度、定义属性和编辑器等能力都会通过本接口的默认实现工作；
- * 不再要求继承 {@code ClashMob}。</p>
+ * <p>实体可以显式实现该接口，也可以只提供 {@code data/<namespace>/clash_mob} 定义：
+ * 只要实体类型存在定义，{@link #isUnit(Entity)} / {@link #of(Entity)} 就会把它视为
+ * ClashUnit，并通过共享 Mixin 状态提供等级、觉醒、勇者、稀有度、属性应用和编辑器能力。
+ * 后一种方式不需要第三方模组编译依赖 MineClash。</p>
+ *
+ * <p>显式实现该接口的实体应同时是 {@link LivingEntity}；数据驱动视图只对
+ * LivingEntity 生效。</p>
  */
 public interface ClashUnit {
 
     String TAG_SKILL_USED = "usedHeroSkill";
+
+    /**
+     * 判断实体是否是 Clash 单位：显式实现本接口，或该实体类型存在
+     * {@code clash_mob} 定义（数据驱动接入）。
+     */
+    static boolean isUnit(Entity entity) {
+        if (entity instanceof ClashUnit) {
+            return true;
+        }
+        return entity instanceof LivingEntity living
+                && ClashMobDefinitions.getOrNull(living.getType()) != null;
+    }
+
+    /**
+     * 获取实体的 ClashUnit 能力视图。数据驱动接入的实体没有实现本接口时，
+     * 会返回一个委托到该实体和共享 Mixin 状态的视图。
+     */
+    static ClashUnit of(Entity entity) {
+        if (entity instanceof ClashUnit unit) {
+            return unit;
+        }
+        if (entity instanceof LivingEntity living
+                && ClashMobDefinitions.getOrNull(living.getType()) != null) {
+            return new DataDrivenClashUnit(living);
+        }
+        return null;
+    }
 
     default Entity unitEntity() {
         return (Entity) this;
@@ -242,5 +274,21 @@ public interface ClashUnit {
                 ClashMobDefinition definition
         ) {
         }
+    }
+}
+
+/**
+ * 数据驱动接入的 ClashUnit 视图：不要求实体类实现接口。
+ */
+final class DataDrivenClashUnit implements ClashUnit {
+    private final LivingEntity entity;
+
+    DataDrivenClashUnit(LivingEntity entity) {
+        this.entity = entity;
+    }
+
+    @Override
+    public Entity unitEntity() {
+        return entity;
     }
 }
