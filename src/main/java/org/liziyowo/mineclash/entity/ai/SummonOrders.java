@@ -8,6 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import org.jetbrains.annotations.Nullable;
+import org.liziyowo.mineclash.entity.mob.ClashMob;
 import org.liziyowo.mineclash.entity.mob.SkeletonServant;
 
 import java.util.Map;
@@ -138,6 +139,9 @@ public final class SummonOrders {
         }
         if (isPeaceful(candidate)) {
             return false; // 中立 / 和平动物
+        }
+        if (self instanceof ClashMob clashMob && !clashMob.canTargetByState(candidate)) {
+            return false;
         }
         return self.canAttack(candidate);
     }

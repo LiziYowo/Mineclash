@@ -73,7 +73,13 @@ public final class TargetUtils {
      * 距离按“中心到目标碰撞箱最近点”计算，因此体型较大的目标更容易被命中。
      */
     public static boolean isWithinArea(Vec3 center, double radius, double height, AreaShape shape, Entity target) {
-        AABB box = target.getBoundingBox();
+        return isWithinArea(center, radius, height, shape, target.getBoundingBox());
+    }
+
+    /**
+     * 使用给定碰撞箱判断是否与范围相交。
+     */
+    public static boolean isWithinArea(Vec3 center, double radius, double height, AreaShape shape, AABB box) {
         double nx = Math.max(box.minX, Math.min(center.x, box.maxX));
         double ny = Math.max(box.minY, Math.min(center.y, box.maxY));
         double nz = Math.max(box.minZ, Math.min(center.z, box.maxZ));
@@ -99,6 +105,66 @@ public final class TargetUtils {
     public static boolean isInRange(Entity center, LivingEntity entity, double range) {
         AABB attackBox = center.getBoundingBox().inflate(range);
         return attackBox.intersects(entity.getHitbox());
+    }
+
+    /**
+     * 攻击范围：以攻击者碰撞箱中心为轴，判断与目标击中箱相交的圆柱。
+     *
+     * <p>水平半径 = interaction_range + 攻击者碰撞箱宽度的一半；
+     * 竖直半高由攻击类型决定：近战和不可对空的远程为攻击者高度 * 0.75，
+     * 可对空的远程使用其攻击距离。目标离地时还必须落在该竖直半高范围内。</p>
+     */
+    public static boolean isInAttackRange(Entity center, LivingEntity target, double interactionRange,
+                                          double verticalHalfHeight) {
+        double radius = Math.max(interactionRange, 0.0D) + center.getBbWidth() * 0.5D;
+        Vec3 centerPos = center.getBoundingBox().getCenter();
+        return isWithinArea(centerPos, radius, verticalHalfHeight, AreaShape.CYLINDER, target.getHitbox())
+                && isTargetReachableInHeight(centerPos, target, verticalHalfHeight);
+    }
+
+    /**
+     * 近战攻击范围：与通用攻击范围相同，竖直半高固定为攻击者高度的 0.75 倍。
+     */
+    public static boolean isInMeleeRange(Entity center, LivingEntity target, double interactionRange) {
+        return isInAttackRange(center, target, interactionRange, center.getBbHeight() * 0.75D);
+    }
+
+    /**
+     * 目标离地时，是否仍处于以 {@code center} 为中心、上下各 {@code halfHeight} 的竖直范围内。
+     * 在液体中或骑乘地面载具的目标不视为离地。
+     */
+    public static boolean isTargetReachableInHeight(Entity center, LivingEntity target, double halfHeight) {
+        return isTargetReachableInHeight(center.getBoundingBox().getCenter(), target, halfHeight);
+    }
+
+    /**
+     * 目标离地时，是否仍处于以 {@code center} 为中心、上下各 {@code halfHeight} 的竖直范围内。
+     */
+    public static boolean isTargetReachableInHeight(Vec3 center, LivingEntity target, double halfHeight) {
+        if (target.onGround() || target.isInWater() || target.isInLava() || isOnGroundVehicle(target)) {
+            return true;
+        }
+        return Math.abs(target.getHitbox().getCenter().y - center.y) <= halfHeight;
+    }
+
+    /**
+     * 目标是否骑乘在地面载具上。乘客自身的 onGround 不一定可靠，需要追到根载具判断。
+     */
+    private static boolean isOnGroundVehicle(LivingEntity target) {
+        Entity vehicle = target.getVehicle();
+        if (vehicle == null) {
+            return false;
+        }
+        while (vehicle.getVehicle() != null) {
+            vehicle = vehicle.getVehicle();
+        }
+        return vehicle.onGround() || vehicle.isInWater() || vehicle.isInLava();
+    }
+
+    /** 判断实体是否与以 {@code center} 为中心的圆柱相交。 */
+    public static boolean isWithinCylinder(Entity center, Entity target, double radius, double halfHeight) {
+        AABB box = target instanceof LivingEntity living ? living.getHitbox() : target.getBoundingBox();
+        return isWithinArea(center.getBoundingBox().getCenter(), radius, halfHeight, AreaShape.CYLINDER, box);
     }
 
     /** 以两个实体的位置（脚底原点）做球形距离判断。 */

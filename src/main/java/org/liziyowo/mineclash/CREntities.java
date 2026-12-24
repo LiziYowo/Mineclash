@@ -73,7 +73,7 @@ public class CREntities {
     public static final DeferredHolder<EntityType<?>,EntityType<MusketBullet>> MUSKET_BULLET = registerEntity("musket_bullet",MusketBullet::new,MobCategory.MISC,0.4f,0.4f);
     public static final DeferredHolder<EntityType<?>,EntityType<Tornado>> TORNADO = registerEntity("valkyrie_tornado",Tornado::new,MobCategory.MISC,0.0f,0.0f);
     public static final DeferredHolder<EntityType<?>,EntityType<MonkHand>> MONK_HAND = registerEntity("monk_hand",MonkHand::new,MobCategory.MISC,0.4f,0.4f);
-    public static final DeferredHolder<EntityType<?>,EntityType<MagicBall>> MAGIC_BALL = registerEntity("magic_ball",MagicBall::new,MobCategory.MISC,0.4f,0.4f);
+    public static final DeferredHolder<EntityType<?>,EntityType<MagicBall>> MAGIC_BALL = registerEntity("magic_ball",MagicBall::new,MobCategory.MISC,0.6f,0.6f);
 
     public static final DeferredHolder<EntityType<?>,EntityType<Butterfly>> BUTTERFLY = registerEntity("butterfly",Butterfly::new,MobCategory.MISC,0.25f,0.25f);
     public static final DeferredHolder<EntityType<?>,EntityType<Soulmote>> SOULMOTE = registerEntity("soulmote",Soulmote::new,MobCategory.MISC,0.3f,0.3f);

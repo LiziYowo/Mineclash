@@ -10,6 +10,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Vex;
 import net.minecraft.world.entity.projectile.AbstractHurtingProjectile;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -43,6 +45,28 @@ public class MagicBall extends AbstractHurtingProjectile implements GeoEntity {
 
     public MagicBall(LivingEntity owner, Vec3 movement, Level level){
         super(CREntities.MAGIC_BALL.get(),owner,movement, level);
+    }
+
+    /**
+     * 估算魔法球飞行指定距离所需的 tick 数。
+     *
+     * <p>魔法球继承自 {@link AbstractHurtingProjectile}：初始速度为
+     * {@code accelerationPower}=0.1，之后每 tick 按 {@code (v + 0.1) * 0.95} 加速。
+     * 预判目标移动时需要这个实际飞行时间，而不是按某个固定“速度”估算。</p>
+     */
+    public static double estimateFlightTicks(double distance) {
+        if (distance <= 0.0D) {
+            return 0.0D;
+        }
+        double speed = 0.1D;
+        double travelled = 0.0D;
+        double ticks = 0.0D;
+        while (travelled < distance && ticks < 200.0D) {
+            travelled += speed;
+            speed = (speed + 0.1D) * 0.95D;
+            ticks += 1.0D;
+        }
+        return ticks;
     }
 
     @Override
@@ -81,6 +105,12 @@ public class MagicBall extends AbstractHurtingProjectile implements GeoEntity {
 
     @Override
     public void tick() {
+        if (!this.level().isClientSide() && !this.isRemoved()) {
+            this.checkExpandedCollision();
+        }
+        if (this.isRemoved()) {
+            return;
+        }
         super.tick();
         // 体积特效：每 tick 推送飞行彗尾（仅客户端）。渲染器负责位置插值与尾迹累积。
         // 注意 position() 是实体脚底，特效要取包围盒中心（抬高半个身高），否则雾球会挂在实体下半部。
@@ -94,6 +124,33 @@ public class MagicBall extends AbstractHurtingProjectile implements GeoEntity {
             float scale = this.ownerEvolved() ? 1.25F : 1.0F;
             VolumetricVfxRenderer.pushFlight(this.getId(),
                     new VolumetricVfxRenderer.FlightVolume(center, dir, 0.34F, scale, VolumetricVfxRenderer.VfxPalette.evolved(this.ownerEvolved())));
+        }
+    }
+
+    /**
+     * 原版 {@link ProjectileUtil#getHitResultOnMoveVector} 使用固定的 0.3 格目标包围盒膨胀，
+     * 且只把弹体包围盒用于粗筛，所以单纯放大 {@code MAGIC_BALL} 的尺寸并不会扩大实际命中范围。
+     * 这里按弹体宽度额外增加命中容差，并用同样的射线检测补一次，避免高速/擦边时从目标旁边穿过去。
+     */
+    private void checkExpandedCollision() {
+        Vec3 start = this.position();
+        Vec3 movement = this.getDeltaMovement();
+        Vec3 end = start.add(movement);
+        if (movement.lengthSqr() < 1.0E-8D) {
+            return;
+        }
+        HitResult blockHit = this.level().clip(new ClipContext(
+                start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+        if (blockHit.getType() != HitResult.Type.MISS) {
+            end = blockHit.getLocation();
+        }
+        float margin = 0.3F + this.getBbWidth() * 0.5F;
+        EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
+                this.level(), this, start, end,
+                this.getBoundingBox().expandTowards(movement).inflate(1.0D),
+                this::canHitEntity, margin);
+        if (entityHit != null) {
+            this.hitTargetOrDeflectSelf(entityHit);
         }
     }
 

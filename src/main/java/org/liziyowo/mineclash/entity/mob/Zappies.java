@@ -32,7 +32,8 @@ public class Zappies extends ClashMob {
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1, new GenericAttackGoal<>(this, this::interactionRange, 16, 14, 14, 1.2D) {
+        goalSelector.addGoal(1, new GenericAttackGoal<>(this, this::interactionRange,
+                this::interactionRange, 16, 14, 14, 1.2D) {
             @Override
             public void onAttackStart() {
                 mob.triggerAnim("attack", "attack");

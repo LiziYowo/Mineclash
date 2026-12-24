@@ -142,6 +142,10 @@ public class CREntityEvents {
             return;
         }
         LivingEntity proposed = event.getNewAboutToBeSetTarget();
+        if (proposed != null && mob instanceof ClashMob clashMob && !clashMob.canTargetByState(proposed)) {
+            event.setNewAboutToBeSetTarget(null);
+            return;
+        }
         LivingEntity chosen = WitchTargeting.choose(mob, proposed);
         if (chosen != proposed) {
             event.setNewAboutToBeSetTarget(chosen);

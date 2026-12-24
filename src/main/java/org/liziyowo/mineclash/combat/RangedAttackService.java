@@ -34,7 +34,7 @@ public final class RangedAttackService {
         }
 
         double speed = speed(shooter, profile);
-        Vec3 aimPoint = aimPoint(shooter, target, profile, Vec3.ZERO, 0.0D);
+        Vec3 aimPoint = aimPoint(shooter, target, profile, targetMotion, profile.straightFlightTicks());
         Vec3 direction = aimPoint.subtract(launchPoint);
         Vec3 velocity = direction.lengthSqr() > 1.0E-12D ? direction.normalize().scale(speed) : Vec3.ZERO;
         return new RangedLaunch(launchPoint, aimPoint, velocity, 0.0D, profile.trajectory());
@@ -164,8 +164,15 @@ public final class RangedAttackService {
                     BallisticsUtils.solveVelocityForTime(launchPoint, aimPoint, ticks, physics), ticks);
         }
         if (constraint instanceof BallisticConstraint.FixedSpeed fixedSpeed) {
-            return BallisticsUtils.solveFixedSpeed(launchPoint, aimPoint, fixedSpeed.speed(), physics,
-                    fixedSpeed.minFlightTicks(), fixedSpeed.maxFlightTicks(), fixedSpeed.highArc());
+            try {
+                return BallisticsUtils.solveFixedSpeed(launchPoint, aimPoint, fixedSpeed.speed(), physics,
+                        fixedSpeed.minFlightTicks(), fixedSpeed.maxFlightTicks(), fixedSpeed.highArc());
+            } catch (IllegalStateException noExactSolution) {
+                // 目标太近/太远时固定速度在允许的 tick 范围内没有精确解。
+                // 退而选择最接近该速度的弹道，避免抛异常导致服务端崩溃。
+                return BallisticsUtils.solveFixedSpeedClosest(launchPoint, aimPoint, fixedSpeed.speed(), physics,
+                        fixedSpeed.minFlightTicks(), fixedSpeed.maxFlightTicks());
+            }
         }
         if (constraint instanceof BallisticConstraint.FixedPitch fixedPitch) {
             return BallisticsUtils.solveFixedPitch(launchPoint, aimPoint, fixedPitch.pitchRadians(), physics,

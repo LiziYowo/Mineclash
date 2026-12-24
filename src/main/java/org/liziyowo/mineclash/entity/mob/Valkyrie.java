@@ -23,6 +23,12 @@ public class Valkyrie extends ClashMob {
     https://clashroyale.fandom.com/wiki/Valkyrie/Evolution
 */
 
+    /**
+     * 旋转斧的攻击判定竖直半高相对碰撞箱高度的比例。
+     * 斧刃实际扫过的是躯干附近的扁平区域，不应按全身高度取 0.75。
+     */
+    private static final double ATTACK_VERTICAL_HALF_HEIGHT_FACTOR = 0.25D;
+
     public Valkyrie(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
     }
@@ -56,7 +62,9 @@ public class Valkyrie extends ClashMob {
     private static class ValkyrieAttackGoal extends GenericAttackGoal<Valkyrie> {
 
         public ValkyrieAttackGoal(Valkyrie mob) {
-            super(mob, mob::interactionRange, 2, 14, 14, 1.2D);
+            super(mob, mob::interactionRange,
+                    () -> mob.getBbHeight() * ATTACK_VERTICAL_HALF_HEIGHT_FACTOR,
+                    2, 14, 14, 1.2D);
         }
 
         @Override
@@ -66,7 +74,8 @@ public class Valkyrie extends ClashMob {
             List<LivingEntity> list = mob.level().getEntitiesOfClass(LivingEntity.class,box);
             list.removeIf(entity ->
                     (entity.isAlliedTo(mob) && !mob.canAttack(entity)) ||
-                            (entity instanceof Player player && (player.isCreative() || player.isSpectator()))
+                            (entity instanceof Player player && (player.isCreative() || player.isSpectator())) ||
+                            !mob.canTargetByState(entity)
             );
             double sumX = 0,sumY = 0,sumZ = 0;
             for (LivingEntity entity : list){
@@ -93,8 +102,7 @@ public class Valkyrie extends ClashMob {
 
         @Override
         protected boolean canPerformAttack(LivingEntity entity) {
-            return !SplashUtils.findEnemiesInCylinder(this.mob, this.mob.getBoundingBox().getCenter(),
-                    this.attackRange, this.attackRange).isEmpty();
+            return !findAttackTargets().isEmpty();
         }
 
         @Override
@@ -104,8 +112,7 @@ public class Valkyrie extends ClashMob {
 
         @Override
         protected void performAttack(LivingEntity target) {
-            List<LivingEntity> targets = SplashUtils.findEnemiesInCylinder(this.mob,
-                    this.mob.getBoundingBox().getCenter(), this.attackRange, this.attackRange);
+            List<LivingEntity> targets = findAttackTargets();
             for (LivingEntity entity : targets) {
                 entity.hurt(mob.damageSources().mobAttack(mob), (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE));
             }
@@ -117,6 +124,14 @@ public class Valkyrie extends ClashMob {
                 level.addFreshEntity(tornado);
             }
             mob.playAttackSound();
+        }
+
+        private List<LivingEntity> findAttackTargets() {
+            return SplashUtils.findEnemiesInCylinder(this.mob,
+                    this.mob.getBoundingBox().getCenter(),
+                    this.attackRange + this.mob.getBbWidth() * 0.5D,
+                    this.mob.getBbHeight() * ATTACK_VERTICAL_HALF_HEIGHT_FACTOR,
+                    this.mob.getBbHeight() * ATTACK_VERTICAL_HALF_HEIGHT_FACTOR);
         }
     }
 }

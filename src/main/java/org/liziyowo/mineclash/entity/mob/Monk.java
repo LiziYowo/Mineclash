@@ -108,7 +108,8 @@ public class Monk extends ClashMob {
                 return true;
             }
         });
-        goalSelector.addGoal(1, new GenericAttackGoal<>(this, this::interactionRange, 4, 6, 6, 1.2D){
+        goalSelector.addGoal(1, new GenericAttackGoal<>(this, this::interactionRange,
+                () -> this.getBbHeight() * 0.75D, 4, 6, 6, 1.2D){
             @Override
             public void onAttackStart() {
                 mob.triggerAnim("attack","attack"+mob.getCombo());

@@ -26,9 +26,26 @@ public final class SplashUtils {
         forEachInArea(level, center, radius, radius, AreaShape.SPHERE, filter, action);
     }
 
+    /** 球形范围，并额外要求目标在 {@code targetHalfHeight} 的竖直可命中范围内。 */
+    public static void forEachInSphere(Level level, Vec3 center, double radius, double targetHalfHeight,
+                                       Predicate<LivingEntity> filter, Consumer<LivingEntity> action) {
+        forEachInArea(level, center, radius, radius, AreaShape.SPHERE,
+                filter.and(entity -> TargetUtils.isTargetReachableInHeight(center, entity, targetHalfHeight)),
+                action);
+    }
+
     public static void forEachInCylinder(Level level, Vec3 center, double radius, double halfHeight,
                                          Predicate<LivingEntity> filter, Consumer<LivingEntity> action) {
         forEachInArea(level, center, radius, halfHeight, AreaShape.CYLINDER, filter, action);
+    }
+
+    /** 圆柱范围，并额外要求目标在 {@code targetHalfHeight} 的竖直可命中范围内。 */
+    public static void forEachInCylinder(Level level, Vec3 center, double radius, double halfHeight,
+                                         double targetHalfHeight,
+                                         Predicate<LivingEntity> filter, Consumer<LivingEntity> action) {
+        forEachInArea(level, center, radius, halfHeight, AreaShape.CYLINDER,
+                filter.and(entity -> TargetUtils.isTargetReachableInHeight(center, entity, targetHalfHeight)),
+                action);
     }
 
     /** 使用 MineClash 通用敌人过滤，对球形范围内的目标执行回调。 */
@@ -37,15 +54,38 @@ public final class SplashUtils {
         forEachInArea(anchor.level(), center, radius, radius, AreaShape.SPHERE, TargetUtils.enemyFilter(anchor), action);
     }
 
+    public static void forEachEnemyInSphere(Entity anchor, Vec3 center, double radius, double targetHalfHeight,
+                                            Consumer<LivingEntity> action) {
+        forEachInArea(anchor.level(), center, radius, radius, AreaShape.SPHERE,
+                TargetUtils.enemyFilter(anchor)
+                        .and(entity -> TargetUtils.isTargetReachableInHeight(center, entity, targetHalfHeight)),
+                action);
+    }
+
     /** 使用 MineClash 通用敌人过滤，对圆柱范围内的目标执行回调。 */
     public static void forEachEnemyInCylinder(Entity anchor, Vec3 center, double radius, double halfHeight,
                                               Consumer<LivingEntity> action) {
         forEachInArea(anchor.level(), center, radius, halfHeight, AreaShape.CYLINDER, TargetUtils.enemyFilter(anchor), action);
     }
 
+    public static void forEachEnemyInCylinder(Entity anchor, Vec3 center, double radius, double halfHeight,
+                                              double targetHalfHeight, Consumer<LivingEntity> action) {
+        forEachInArea(anchor.level(), center, radius, halfHeight, AreaShape.CYLINDER,
+                TargetUtils.enemyFilter(anchor)
+                        .and(entity -> TargetUtils.isTargetReachableInHeight(center, entity, targetHalfHeight)),
+                action);
+    }
+
     public static List<LivingEntity> findEnemiesInCylinder(Entity anchor, Vec3 center, double radius, double halfHeight) {
         return TargetUtils.getEntitiesInArea(anchor.level(), center, radius, halfHeight, AreaShape.CYLINDER,
                 TargetUtils.enemyFilter(anchor));
+    }
+
+    public static List<LivingEntity> findEnemiesInCylinder(Entity anchor, Vec3 center, double radius, double halfHeight,
+                                                           double targetHalfHeight) {
+        return TargetUtils.getEntitiesInArea(anchor.level(), center, radius, halfHeight, AreaShape.CYLINDER,
+                TargetUtils.enemyFilter(anchor)
+                        .and(entity -> TargetUtils.isTargetReachableInHeight(center, entity, targetHalfHeight)));
     }
 
     private static void forEachInArea(Level level, Vec3 center, double radius, double height, AreaShape shape,

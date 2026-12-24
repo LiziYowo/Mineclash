@@ -59,7 +59,8 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
     @Override
     protected void registerGoals() {
         super.registerGoals();
-        goalSelector.addGoal(0,new GenericAttackGoal<>(this,1.6D,0,8,8,1.8D){
+        goalSelector.addGoal(0,new GenericAttackGoal<>(this, this::interactionRange,
+                () -> this.getBbHeight() * 0.75D, 0, 8, 8, 1.8D){
             @Override
             public boolean canUse() {
                 return super.canUse() && mob.isCharging();

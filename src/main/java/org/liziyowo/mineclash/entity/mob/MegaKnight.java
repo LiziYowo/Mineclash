@@ -60,7 +60,8 @@ public class MegaKnight extends ClashMob{
 
     @Override
     protected void registerGoals() {
-        meleeGoal = new GenericAttackGoal<>(this, this::interactionRange, 10, 12, 12, 1.2D){
+        meleeGoal = new GenericAttackGoal<>(this, this::interactionRange,
+                () -> this.getBbHeight() * 0.75D, 10, 12, 12, 1.2D){
             @Override
             public boolean canUse() {
                 return super.canUse() && !mob.entityData.get(MegaKnight.JUMPING);
@@ -77,6 +78,7 @@ public class MegaKnight extends ClashMob{
             protected void performAttack(LivingEntity target) {
                 float splashRadius = 1.3F;
                 SplashUtils.forEachInSphere(mob.level(), target.getBoundingBox().getCenter(), splashRadius,
+                        mob.getBbHeight() * 0.75D,
                         entity -> !entity.isAlliedTo(mob) && !entity.is(mob),
                         entity -> {
                             if (mob.doHurtTarget(entity) && entity == target) {
@@ -156,6 +158,7 @@ public class MegaKnight extends ClashMob{
         public boolean canUse() {
             target = this.megaKnight.getTarget();
             if (target != null && target.isAlive()) {
+                if (!megaKnight.canTargetByState(target))return false;
                 if (!megaKnight.onGround())return false;
                 if (megaKnight.meleeGoal.isAttacking())return false;
                 double dh = megaKnight.position().subtract(target.position()).horizontalDistance();
@@ -199,6 +202,7 @@ public class MegaKnight extends ClashMob{
                         ServerLevel level = (ServerLevel) megaKnight.level();
                         SplashUtils.forEachInCylinder(level, megaKnight.getBoundingBox().getCenter(),
                                 splashRadius, splashRadius,
+                                megaKnight.getBbHeight() * 0.75D,
                                 entity -> !entity.isAlliedTo(megaKnight) && !entity.is(megaKnight),
                                 entity -> {
                                     float amount = (float) (megaKnight.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2.0f);

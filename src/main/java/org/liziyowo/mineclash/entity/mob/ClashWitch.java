@@ -18,6 +18,7 @@ import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.liziyowo.mineclash.combat.AimMode;
 import org.liziyowo.mineclash.combat.RangedAttackProfile;
 import org.liziyowo.mineclash.combat.RangedAttackService;
+import org.liziyowo.mineclash.combat.TargetMotionTracker;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
@@ -57,11 +58,11 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
     private static final int PRE_SPAWN_TICK = 20;
 
     private static final double SPAWN_RING_RADIUS = 2.0D;
-    private static final RangedAttackProfile RANGED_PROFILE = RangedAttackProfile.builder(TrajectoryMode.STRAIGHT)
-            .launchPoint(RangedAttackProfile.LaunchPoint.feet(0.5D, 0.5D))
-            .aim(AimMode.CURRENT, 0.5D)
-            .speed(3.0D)
-            .build();
+    private static final double LAUNCH_FORWARD_RATIO = 0.2D;
+    private static final double LAUNCH_HEIGHT_RATIO = 0.55D;
+    private static final double AIM_HEIGHT_RATIO = 0.6D;
+
+    private final TargetMotionTracker targetMotionTracker = new TargetMotionTracker();
 
     public ClashWitch(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -74,7 +75,8 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1,new GenericAttackGoal<ClashWitch>(this, this::interactionRange, 14, 4, 4, 1.2d){
+        goalSelector.addGoal(1,new GenericAttackGoal<ClashWitch>(this, this::interactionRange,
+                this::interactionRange, 14, 4, 4, 1.2d){
             @Override
             public boolean canUse() {
                 return super.canUse() && preSpawnTicks<=0;
@@ -89,7 +91,18 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
 
             @Override
             protected void performAttack(LivingEntity target) {
-                RangedAttackService.fireProjectile(mob.level(), mob, target, RANGED_PROFILE,
+                double flightTicks = mob.estimateMagicBallFlightTicks(target);
+                RangedAttackProfile profile = RangedAttackProfile.builder(TrajectoryMode.STRAIGHT)
+                        // 手掌大致位于身前 1/5 身高、0.55 倍身高高度处。
+                        .launchPoint(RangedAttackProfile.LaunchPoint.feet(
+                                mob.getBbHeight() * LAUNCH_FORWARD_RATIO,
+                                mob.getBbHeight() * LAUNCH_HEIGHT_RATIO))
+                        .aim(AimMode.LEAD_BY_FLIGHT, target.getBbHeight() * AIM_HEIGHT_RATIO)
+                        .straightFlightTicks(flightTicks)
+                        .speed(3.0D)
+                        .build();
+                RangedAttackService.fireProjectile(mob.level(), mob, target, profile,
+                        mob.targetMotionTracker.getMotion(),
                         (level, shooter, launch) -> {
                             MagicBall ball = new MagicBall(shooter, launch.velocity(), level);
                             ball.setDamage((float) shooter.getAttributeValue(Attributes.ATTACK_DAMAGE));
@@ -189,6 +202,35 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
                         halfX, halfY, halfX, 0.85F * fade * pulse, VolumetricVfxRenderer.VfxPalette.PLUM);
             }
         }
+    }
+
+    @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        this.targetMotionTracker.sample(this.getTarget(), this.tickCount);
+    }
+
+    /**
+     * 按魔法球的实际加速模型估算飞行 tick 数，并迭代加上目标水平移动的提前量。
+     */
+    private double estimateMagicBallFlightTicks(LivingEntity target) {
+        double height = this.getBbHeight();
+        Vec3 look = this.getLookAngle();
+        double forward = height * LAUNCH_FORWARD_RATIO;
+        Vec3 launch = new Vec3(
+                this.getX() + look.x * forward,
+                this.getY() + height * LAUNCH_HEIGHT_RATIO,
+                this.getZ() + look.z * forward);
+        Vec3 motion = this.targetMotionTracker.getMotion();
+        double aimHeight = target.getBbHeight() * AIM_HEIGHT_RATIO;
+        Vec3 aim = target.position().add(0.0D, aimHeight, 0.0D);
+        double ticks = 0.0D;
+        for (int i = 0; i < 4; i++) {
+            double distance = launch.distanceTo(aim);
+            ticks = MagicBall.estimateFlightTicks(distance);
+            aim = target.position().add(motion.scale(ticks)).add(0.0D, aimHeight, 0.0D);
+        }
+        return Math.max(1.0D, ticks);
     }
 
     @Override

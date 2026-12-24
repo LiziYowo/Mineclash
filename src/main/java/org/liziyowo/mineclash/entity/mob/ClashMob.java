@@ -10,12 +10,15 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.liziyowo.mineclash.CRAttributes;
+import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.unit.ClashUnit;
 import org.liziyowo.mineclash.unit.ClashMobDefinitions;
+import org.liziyowo.mineclash.util.TargetUtils;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -43,9 +46,43 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity, Clash
 
     protected void registerCustomGoals(){}
 
+    @Override
+    public void tick() {
+        super.tick();
+        if (!this.level().isClientSide()) {
+            LivingEntity target = this.getTarget();
+            if (target != null && !this.canTargetByState(target)) {
+                this.setTarget(null);
+            }
+        }
+    }
+
     /** 攻击距离统一由原版 {@code player.entity_interaction_range} 属性决定。 */
     public double interactionRange() {
         return this.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE);
+    }
+
+    /**
+     * 该单位任意一种攻击可达到的最大竖直半高。
+     *
+     * <p>用于目标选择的合法性判断：例如精英火枪手远程攻击可对空，
+     * 即使近战保底攻击不能对空，也不应让整个单位拒绝空中目标。</p>
+     */
+    public double targetReachHalfHeight() {
+        double max = -1.0D;
+        for (WrappedGoal wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof GenericAttackGoal<?> goal && !goal.usesLegacyRange()) {
+                max = Math.max(max, goal.verticalHalfHeight());
+            }
+        }
+        return max < 0.0D ? this.getBbHeight() * 0.75D : max;
+    }
+
+    /**
+     * 目标当前是否在单位的可攻击高度范围内。
+     */
+    public boolean canTargetByState(LivingEntity target) {
+        return TargetUtils.isTargetReachableInHeight(this, target, targetReachHalfHeight());
     }
 
     /** 护盾上限（{@code mineclash:shield_health} 属性）。 */

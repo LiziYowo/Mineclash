@@ -6,6 +6,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.jetbrains.annotations.Nullable;
+import org.liziyowo.mineclash.entity.mob.ClashMob;
 import org.liziyowo.mineclash.entity.mob.ClashWitch;
 import org.liziyowo.mineclash.entity.mob.SkeletonServant;
 
@@ -74,6 +75,9 @@ public final class WitchTargeting {
             return false;
         }
         if (candidate instanceof SkeletonServant servant && servant.isShadow()) {
+            return false;
+        }
+        if (attacker instanceof ClashMob clashMob && !clashMob.canTargetByState(candidate)) {
             return false;
         }
         return attacker.canAttack(candidate);

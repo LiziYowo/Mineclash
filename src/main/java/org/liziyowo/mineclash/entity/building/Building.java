@@ -133,7 +133,7 @@ public abstract class Building extends PathfinderMob implements GeoEntity {
             }
             if(getTarget() != null){
                 double range = getAttackRadius() + this.getBbWidth() * 0.5;
-                if (!TargetUtils.isWithinDistance(this, getTarget(), range)){
+                if (!TargetUtils.isWithinCylinder(this, getTarget(), range, getAttackRadius())){
                     setTarget(null);
                 }
             }

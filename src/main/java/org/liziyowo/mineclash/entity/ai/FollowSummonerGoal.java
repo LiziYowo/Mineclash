@@ -59,7 +59,8 @@ public class FollowSummonerGoal extends Goal {
      */
     private boolean hasCombat() {
         LivingEntity target = mob.getTarget();
-        return target != null && mob.distanceToSqr(target) <= ENGAGE_RANGE_SQ;
+        return target != null && mob.canTargetByState(target)
+                && mob.distanceToSqr(target) <= ENGAGE_RANGE_SQ;
     }
 
     @Override

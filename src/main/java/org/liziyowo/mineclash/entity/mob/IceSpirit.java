@@ -160,7 +160,7 @@ public class IceSpirit extends ClashMob {
     public static class IceSpiritGoal extends GenericAttackGoal<IceSpirit> {
 
         public IceSpiritGoal(IceSpirit mob) {
-            super(mob, mob::interactionRange, 8, 0, 0, 1.5D);
+            super(mob, mob::interactionRange, mob::interactionRange, 8, 0, 0, 1.5D);
         }
 
         @Override
