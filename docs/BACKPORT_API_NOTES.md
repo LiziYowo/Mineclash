@@ -125,7 +125,10 @@ protected void defineSynchedData() {
 
 - `ByteBufferBuilder` 和 `MultiBufferSource.immediate(ByteBufferBuilder)` 不存在。1.20.1 使用 `Tesselator.getInstance().getBuilder()` 和 `MultiBufferSource.immediate(BufferBuilder)`；多 `RenderType` 的 HUD 缓冲需要自定义 `BufferSource` 或按图层分别构建缓冲。
 - `RenderLevelStageEvent#getPartialTick()` 在 1.20.1 返回 `float`，不是 `DeltaTracker`。
-- `RenderLevelStageEvent` 没有 `getModelViewMatrix()`；用 `RenderSystem.getModelViewMatrix()` 或事件提供的 `PoseStack`。`RenderSystem.getModelViewStack()` 在 1.20.1 返回 `PoseStack`，不是 `Matrix4fStack`。
+- `RenderLevelStageEvent` 没有 `getModelViewMatrix()`；`RenderSystem.getModelViewStack()` 在 1.20.1 返回 `PoseStack`，不是 `Matrix4fStack`。
+- **HUD 的 AFTER_LEVEL 矩阵陷阱**：1.20.1 的 `GameRenderer.renderLevel` 传给 `RenderLevelStageEvent` 的 `getPoseStack()` 是**投影矩阵栈**（包含视野/眩晕等效果），不是世界视图矩阵。仅把该 `PoseStack` 设为 modelview 会乘上投影矩阵，HUD 完全不可见。1.21.1 的 `event.getModelViewMatrix()` 是世界视图旋转；1.20.1 没有这个 getter，需要重建。
+- **1.20.1 的相机旋转不能照搬 1.21.1**：1.20.1 `Camera.rotation()` 使用 `rotationYXZ(-yaw, pitch, 0)`，与 1.21.1 的 `rotationYXZ(PI - yaw, -pitch, -roll)` 约定不同，`Camera.rotation().conjugate()` **不是** 1.20.1 GameRenderer 的世界视图；直接照搬会把 HUD 投影到相机后面。应在 `AFTER_LEVEL` 按 `GameRenderer.renderLevel` 的顺序从相机角度重建：`Z(roll) → X(pitch) → Y(yaw + 180)`，再设置到 `RenderSystem`；投影用 `event.getProjectionMatrix()` 设置（`backupProjectionMatrix` / `restoreProjectionMatrix` 恢复）。roll 可通过监听 `ViewportEvent.ComputeCameraAngles` 的最终值获得。
+- **HUD 的 billboard 朝向**：1.21.1 的 `EntityRenderDispatcher.cameraOrientation()` 恰好等于视图旋转的逆，1.20.1 不能直接拿它与重建后的世界视图配对；应传入 `viewRotation.conjugate(new Quaternionf())`，否则血条/等级牌会侧对或背对相机。血条顶点仍使用实体位置减去相机位置的相机相对坐标。
 - 顶点 API 仍是旧方法名：`vertex(...)`、`color(...)`、`uv(...)`、`overlayCoords(...)`、`uv2(...)`、`normal(...)`、`endVertex()`；没有 1.21 的 `addVertex(...)` / `setColor(...)` 链。
 - **1.20.1 的关键区别**：`BufferVertexConsumer` 只接受**当前格式元素**的调用；调用顺序与 `VertexFormat` 元素顺序不一致时，该调用会被忽略并留下未填充的顶点，随后 `BufferBuilder.endVertex()` 抛 `IllegalStateException: Not filled all elements of the vertex`（在 HUD 里表现为 `Exception caught during firing event` 并崩溃）。不能直接照搬 1.21.1 代码的调用顺序。
   - `POSITION_TEX_COLOR`：Position → UV0 → Color。HUD 的 `HealthBarDraw.quad` 必须写 `vertex(...).uv(...).color(...)`，不能写 `color(...)` 再 `uv(...)`。
