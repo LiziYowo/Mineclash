@@ -31,6 +31,10 @@ MineClash 是一个运行于 **Minecraft 1.21.1 / NeoForge** 的模组，致力�
 ./gradlew runClient  # 启动开发客户端
 ```
 
+## 双版本维护
+
+本仓库同时维护 Minecraft 1.21.1 / NeoForge（当前 `main` 分支）和 Minecraft 1.20.1 / Forge（`1.20.1` 分支）。功能开发先进入 `main`，`1.20.1` 分支只在大版本更新时合并主分支发布标签。分支职责、版本与标签约定、回移流程和 Forge 1.20.1 API 差异见 [docs/DUAL_VERSION.md](docs/DUAL_VERSION.md) 与 [docs/BACKPORT_API_NOTES.md](docs/BACKPORT_API_NOTES.md)。
+
 ## 作者
 
 LiziYowo
