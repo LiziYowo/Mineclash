@@ -126,7 +126,12 @@ protected void defineSynchedData() {
 - `ByteBufferBuilder` 和 `MultiBufferSource.immediate(ByteBufferBuilder)` 不存在。1.20.1 使用 `Tesselator.getInstance().getBuilder()` 和 `MultiBufferSource.immediate(BufferBuilder)`；多 `RenderType` 的 HUD 缓冲需要自定义 `BufferSource` 或按图层分别构建缓冲。
 - `RenderLevelStageEvent#getPartialTick()` 在 1.20.1 返回 `float`，不是 `DeltaTracker`。
 - `RenderLevelStageEvent` 没有 `getModelViewMatrix()`；用 `RenderSystem.getModelViewMatrix()` 或事件提供的 `PoseStack`。`RenderSystem.getModelViewStack()` 在 1.20.1 返回 `PoseStack`，不是 `Matrix4fStack`。
-- 顶点 API 仍是 `vertex(...).color(...).uv(...).endVertex()`，没有 1.21 的 `addVertex(...).setColor(...).setUv(...)` 链。
+- 顶点 API 仍是旧方法名：`vertex(...)`、`color(...)`、`uv(...)`、`overlayCoords(...)`、`uv2(...)`、`normal(...)`、`endVertex()`；没有 1.21 的 `addVertex(...)` / `setColor(...)` 链。
+- **1.20.1 的关键区别**：`BufferVertexConsumer` 只接受**当前格式元素**的调用；调用顺序与 `VertexFormat` 元素顺序不一致时，该调用会被忽略并留下未填充的顶点，随后 `BufferBuilder.endVertex()` 抛 `IllegalStateException: Not filled all elements of the vertex`（在 HUD 里表现为 `Exception caught during firing event` 并崩溃）。不能直接照搬 1.21.1 代码的调用顺序。
+  - `POSITION_TEX_COLOR`：Position → UV0 → Color。HUD 的 `HealthBarDraw.quad` 必须写 `vertex(...).uv(...).color(...)`，不能写 `color(...)` 再 `uv(...)`。
+  - `POSITION_COLOR_TEX`：Position → Color → UV0。原版 `Font$BakedGlyph.render` 的写入顺序是 Position → Color → UV0 → UV2；给字形用的自定义 RenderType 必须是 `POSITION_COLOR_TEX`（多出来的 UV2 调用会被忽略），不能是 `POSITION_TEX_COLOR`。1.20.1 已新增 `MineClashRenderTypes.glyph(...)` 并使用 `GameRenderer::getPositionColorTexShader`，以保留自定义 HUD 字形路径。
+  - `NEW_ENTITY`：Position → Color → UV0 → UV1(overlay) → UV2(lightmap) → Normal（+Padding）。`FrozenOverlay` 的调用顺序与该格式一致。
+  - `POSITION_COLOR`：Position → Color；`Zap*` / `Shockwave` 等 VFX 的调用顺序匹配。`POSITION` 只写位置，`VolumetricVfxRenderer` 的 FBO 几何符合。
 - 自定义 `VertexConsumer` 代理（如 `HealthBarRenderer.AlphaVertexConsumer`）必须实现 1.20.1 的全部抽象方法（`vertex(double...)`、`color(int...)`、`uv`、`overlayCoords`、`uv2`、`normal`、`endVertex`），不能只实现 1.21 的 `addVertex`/`set*`。
 - `BufferBuilder.buildOrThrow()` 不存在，使用 `end()` 和 `BufferUploader.drawWithShader(...)`。
 - `RenderSystem.renderThreadTesselator()` 在 Forge 47.4.20 中存在并返回 `Tesselator`，可用 `getBuilder()`；`Tesselator.getInstance()` 也可用。不要使用 1.21 的 `ByteBufferBuilder`。
