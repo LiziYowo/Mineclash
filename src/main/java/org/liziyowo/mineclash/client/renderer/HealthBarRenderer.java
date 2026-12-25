@@ -40,12 +40,17 @@ import java.util.List;
  * <p>等级牌和数字使用原版 MC 字体；底图/装饰层/文字层同样按注册顺序分批绘制。</p>
  */
 public class HealthBarRenderer {
+    /**
+     * 1.20.1 的 EntityRenderDispatcher.cameraOrientation() 与 GameRenderer 的世界视图约定不一致，
+     * 血条/等级牌的 billboard 朝向由调用方传入世界视图旋转的逆。
+     */
     public static void renderAll(
             ClientLevel level,
             Frustum frustum,
             Vec3 cameraPos,
             float partialTick,
-            MultiBufferSource.BufferSource buffer
+            MultiBufferSource.BufferSource buffer,
+            Quaternionf cameraOrientation
     ) {
         if (!CRConfig.ENABLE_HEALTH_DISPLAY.get()) {
             return;
@@ -56,7 +61,6 @@ public class HealthBarRenderer {
             return;
         }
 
-        Quaternionf cameraOrientation = minecraft.getEntityRenderDispatcher().cameraOrientation();
         List<HealthBarContext> renderContexts = new ArrayList<>();
         for (Entity entity : level.entitiesForRendering()) {
             if (!(entity instanceof LivingEntity livingEntity)) {

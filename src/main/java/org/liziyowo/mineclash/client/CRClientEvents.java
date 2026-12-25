@@ -21,6 +21,10 @@ import net.minecraftforge.client.event.ComputeFovModifierEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import com.mojang.blaze3d.vertex.VertexSorting;
+import com.mojang.math.Axis;
+import org.joml.Quaternionf;
 import org.liziyowo.mineclash.MineClash;
 import org.liziyowo.mineclash.client.renderer.HealthBarRenderer;
 import org.liziyowo.mineclash.client.renderer.ShockwaveRenderer;
@@ -32,6 +36,8 @@ import org.liziyowo.mineclash.client.renderer.ZapImpactRenderer;
 public class CRClientEvents {
     private static float shakeMagnitude = 0.0F;
     private static int shakeDuration = 0;
+    /** 当前帧 GameRenderer 实际使用的相机 roll，供 HUD 重建世界视图矩阵。 */
+    private static float lastCameraRoll = 0.0F;
     /** 头顶 HUD 专用缓冲：按图层 flush，避免污染/依赖主缓冲中其它阶段的顶点顺序。 */
     private static final MultiBufferSource.BufferSource HUD_BUFFER =
             MultiBufferSource.immediate(new BufferBuilder(131072));
@@ -127,6 +133,12 @@ public class CRClientEvents {
 
     }
 
+    /** 在所有相机角度修改完成后记录最终 roll，HUD 视图矩阵需要与 GameRenderer 保持一致。 */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void captureCameraRoll(ViewportEvent.ComputeCameraAngles event) {
+        lastCameraRoll = event.getRoll();
+    }
+
     /** 退出登录时释放体积特效的深度目标与缓存。 */
     @SubscribeEvent
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
@@ -182,16 +194,27 @@ public class CRClientEvents {
         Vec3 camPos = camera.getPosition();
         float partialTick = event.getPartialTick();
 
-        // 血条顶点使用相机相对坐标，因此临时把全局 modelview 设为事件里的世界视图矩阵。
+        // 1.20.1 的 AFTER_LEVEL 事件把投影矩阵栈放在 getPoseStack() 里，不能当作世界视图矩阵；
+        // Camera.rotation() 的角度约定也与 1.21.1 不同，不能直接照搬 conjugate。
+        // 按 GameRenderer.renderLevel 的顺序从相机角度重建世界视图，并把投影设为事件给出的投影矩阵。
+        PoseStack viewStack = new PoseStack();
+        viewStack.mulPose(Axis.ZP.rotationDegrees(lastCameraRoll));
+        viewStack.mulPose(Axis.XP.rotationDegrees(camera.getXRot()));
+        viewStack.mulPose(Axis.YP.rotationDegrees(camera.getYRot() + 180.0F));
+        Quaternionf viewRotation = viewStack.last().pose().getNormalizedRotation(new Quaternionf());
+        Quaternionf billboardOrientation = viewRotation.conjugate(new Quaternionf());
         PoseStack modelViewStack = RenderSystem.getModelViewStack();
         modelViewStack.pushPose();
-        modelViewStack.last().pose().identity();
-        modelViewStack.last().pose().mul(event.getPoseStack().last().pose());
+        modelViewStack.setIdentity();
+        modelViewStack.mulPose(viewRotation);
+        RenderSystem.backupProjectionMatrix();
+        RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
         RenderSystem.applyModelViewMatrix();
         try {
-            HealthBarRenderer.renderAll(mc.level, event.getFrustum(), camPos, partialTick, HUD_BUFFER);
+            HealthBarRenderer.renderAll(mc.level, event.getFrustum(), camPos, partialTick, HUD_BUFFER, billboardOrientation);
             HUD_BUFFER.endBatch();
         } finally {
+            RenderSystem.restoreProjectionMatrix();
             modelViewStack.popPose();
             RenderSystem.applyModelViewMatrix();
         }
