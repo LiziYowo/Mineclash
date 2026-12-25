@@ -38,10 +38,10 @@ public final class HealthLayerDefinitions {
     private static final Map<ResourceLocation, HealthLayerDefinition> DEFINITIONS = new ConcurrentHashMap<>();
 
     private static final HealthLayerDefinition.Capacity SHIELD_CAPACITY =
-            entity -> (float) entity.getAttributeValue(CRAttributes.SHIELD_HEALTH);
+            entity -> (float) entity.getAttributeValue(CRAttributes.SHIELD_HEALTH.get());
     private static final HealthLayerDefinition.Capacity EXCESS_CAPACITY =
             entity -> Math.max(0.0F, entity.getMaxHealth()
-                    * (float) entity.getAttributeValue(CRAttributes.EXCESS_HEALTH_RATIO));
+                    * (float) entity.getAttributeValue(CRAttributes.EXCESS_HEALTH_RATIO.get()));
 
     private static final HealthLayerDefinition.Damage SHIELD_DAMAGE =
             new HealthLayerDefinition.Damage(source -> !source.is(DamageTypeTags.BYPASSES_SHIELD), false);

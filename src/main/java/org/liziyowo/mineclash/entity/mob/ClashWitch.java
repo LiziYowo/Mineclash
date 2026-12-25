@@ -24,10 +24,10 @@ import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
 import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
 import org.liziyowo.mineclash.entity.projectile.MagicBall;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.animation.PlayState;
-import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.core.animation.RawAnimation;
 
 public class ClashWitch extends ClashMob implements HealthLayerHooks {
 
@@ -93,7 +93,7 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
 
             @Override
             public void onAttackStart() {
-                mob.stopTriggeredAnim("attack",null);
+                mob.stopTriggeredAnimation("attack",null);
                 mob.triggerAnim("attack","attack");
                 mob.startCharge();
                 mob.attackAnimationTicks = ACTION_ANIMATION_TICKS;
@@ -142,10 +142,10 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(ATTACK_TICK,0);
-        builder.define(HEAL_AURA,0);
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(ATTACK_TICK,0);
+        this.entityData.define(HEAL_AURA,0);
     }
 
     @Override
@@ -298,7 +298,7 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
         this.summonAnimationTicks = ACTION_ANIMATION_TICKS;
         this.summonSpawnTicks = SUMMON_CHARGE_TICKS;
         this.preSpawnTicks = PRE_SPAWN_TICK;
-        this.stopTriggeredAnim("attack", null);
+        this.stopTriggeredAnimation("attack", null);
         this.triggerAnim("attack", this.random.nextBoolean() ? "summon_1" : "summon_2");
     }
 

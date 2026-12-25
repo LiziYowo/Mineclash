@@ -6,7 +6,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagBuilder;
 import net.minecraft.tags.TagEntry;
 import net.minecraft.world.damagesource.DamageTypes;
-import net.neoforged.neoforge.common.Tags;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.MineClash;
 import net.minecraft.core.HolderLookup;
@@ -16,7 +15,7 @@ import net.minecraft.data.tags.DamageTypeTagsProvider;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageType;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.minecraftforge.common.data.ExistingFileHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -59,9 +58,6 @@ public class CRDamageTypeTagsProvider extends DamageTypeTagsProvider {
         this.tag(DamageTypeTags.WITCH_RESISTANT_TO).addTag(
                 IS_SPELL
         );
-        this.tag(DamageTypeTags.PANIC_CAUSES).addTag(
-                IS_SPELL
-        );
         this.tag(DamageTypeTags.AVOIDS_GUARDIAN_THORNS)
                 .add(DamageTypes.SONIC_BOOM)
                 .addTags(DamageTypeTags.IS_FREEZING,
@@ -73,10 +69,6 @@ public class CRDamageTypeTagsProvider extends DamageTypeTagsProvider {
         );
         this.tag(DamageTypeTags.BYPASSES_SHIELD)
                 .addTag(IS_SPELL);
-        this.tag(DamageTypeTags.BYPASSES_WOLF_ARMOR)
-                .addTag(
-                        IS_SPELL
-                );
         this.tag(DamageTypeTags.BYPASSES_COOLDOWN)
                 .add(
                         CRDamageSources.SKELETON_ATTACK,
@@ -85,11 +77,5 @@ public class CRDamageTypeTagsProvider extends DamageTypeTagsProvider {
                 .addTag(
                         IS_SPELL
                 );
-        this.tag(DamageTypeTags.NO_KNOCKBACK)
-                .add(CRDamageSources.SKELETON_ATTACK,CRDamageSources.MOB_ELECTRIC,CRDamageSources.MOB_FREEZE)
-                .addTag(IS_SPELL);
-        this.tag(DamageTypeTags.PANIC_CAUSES).add(CRDamageSources.MOB_ELECTRIC,CRDamageSources.MOB_FREEZE);
-        this.tag(Tags.DamageTypes.IS_PHYSICAL).add(CRDamageSources.MOB_ELECTRIC,CRDamageSources.MOB_FREEZE);
-        this.tag(Tags.DamageTypes.IS_MAGIC).addTag(IS_SPELL);
     }
 }

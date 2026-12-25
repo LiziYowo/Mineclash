@@ -1,7 +1,8 @@
 package org.liziyowo.mineclash.client;
 
+import net.minecraftforge.fml.common.Mod;
 import org.liziyowo.mineclash.util.StatusEffectUtils;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Camera;
@@ -14,14 +15,12 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.ComputeFovModifierEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
-import org.joml.Matrix4fStack;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.ComputeFovModifierEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.event.TickEvent;
 import org.liziyowo.mineclash.MineClash;
 import org.liziyowo.mineclash.client.renderer.HealthBarRenderer;
 import org.liziyowo.mineclash.client.renderer.ShockwaveRenderer;
@@ -29,13 +28,13 @@ import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.liziyowo.mineclash.client.renderer.ZapBoltRenderer;
 import org.liziyowo.mineclash.client.renderer.ZapImpactRenderer;
 
-@EventBusSubscriber(modid = MineClash.MODID)
+@Mod.EventBusSubscriber(modid = MineClash.MODID)
 public class CRClientEvents {
     private static float shakeMagnitude = 0.0F;
     private static int shakeDuration = 0;
     /** 头顶 HUD 专用缓冲：按图层 flush，避免污染/依赖主缓冲中其它阶段的顶点顺序。 */
     private static final MultiBufferSource.BufferSource HUD_BUFFER =
-            MultiBufferSource.immediate(new ByteBufferBuilder(131072));
+            MultiBufferSource.immediate(new BufferBuilder(131072));
 
     /** 晕眩期间视野缩放系数（小于 1，视野变窄 = 镜头拉近）。 */
     private static final float STUN_FOV_SCALE = 0.85F;
@@ -49,7 +48,10 @@ public class CRClientEvents {
     }
 
     @SubscribeEvent
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.isPaused() || mc.player == null) return;
 
@@ -155,16 +157,15 @@ public class CRClientEvents {
         }
 
         Camera camera = event.getCamera();
-        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        float partialTick = event.getPartialTick();
         PoseStack poseStack = event.getPoseStack();
         MultiBufferSource bufferSource = mc.renderBuffers().bufferSource();
 
         // 电击车的闪电视觉
-        if (mc.level instanceof ClientLevel clientLevel) {
-            ZapBoltRenderer.render(clientLevel, camera, poseStack, bufferSource, partialTick);
-            ZapImpactRenderer.render(clientLevel, camera, poseStack, bufferSource, partialTick);
-            ShockwaveRenderer.render(camera, poseStack, bufferSource, partialTick);
-        }
+        ClientLevel clientLevel = mc.level;
+        ZapBoltRenderer.render(clientLevel, camera, poseStack, bufferSource, partialTick);
+        ZapImpactRenderer.render(clientLevel, camera, poseStack, bufferSource, partialTick);
+        ShockwaveRenderer.render(camera, poseStack, bufferSource, partialTick);
 
         // 兜底提交电击视觉顶点
         if (bufferSource instanceof MultiBufferSource.BufferSource immediate) {
@@ -179,20 +180,19 @@ public class CRClientEvents {
         }
         Camera camera = event.getCamera();
         Vec3 camPos = camera.getPosition();
-        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        float partialTick = event.getPartialTick();
 
-        // AFTER_LEVEL 阶段的 RenderSystem modelview 已不再是世界视图矩阵；
-        // 血条顶点使用相机相对坐标，因此临时把 modelview 设为事件给出的世界视图矩阵。
-        Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
-        modelViewStack.pushMatrix();
-        modelViewStack.identity();
-        modelViewStack.mul(event.getModelViewMatrix());
+        // 血条顶点使用相机相对坐标，因此临时把全局 modelview 设为事件里的世界视图矩阵。
+        PoseStack modelViewStack = RenderSystem.getModelViewStack();
+        modelViewStack.pushPose();
+        modelViewStack.last().pose().identity();
+        modelViewStack.last().pose().mul(event.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
         try {
             HealthBarRenderer.renderAll(mc.level, event.getFrustum(), camPos, partialTick, HUD_BUFFER);
             HUD_BUFFER.endBatch();
         } finally {
-            modelViewStack.popMatrix();
+            modelViewStack.popPose();
             RenderSystem.applyModelViewMatrix();
         }
     }

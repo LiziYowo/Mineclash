@@ -155,6 +155,6 @@ public final class ShockwaveRenderer {
 
     private static void vertex(VertexConsumer out, Matrix4f pose,
                                float r, float g, float b, float a, Vec3 p) {
-        out.addVertex(pose, (float) p.x, (float) p.y, (float) p.z).setColor(r, g, b, a);
+        out.vertex(pose, (float) p.x, (float) p.y, (float) p.z).color(r, g, b, a).endVertex();
     }
 }

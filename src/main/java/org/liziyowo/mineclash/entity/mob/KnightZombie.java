@@ -63,9 +63,9 @@ public class KnightZombie extends Zombie {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(EVOLVED,false);
-        super.defineSynchedData(builder);
+    protected void defineSynchedData() {
+        this.entityData.define(EVOLVED,false);
+        super.defineSynchedData();
     }
 
     @Override
@@ -94,11 +94,6 @@ public class KnightZombie extends Zombie {
     }
 
     @Override
-    public int getCurrentSwingDuration() {
-        return 12;
-    }
-
-    @Override
     public boolean isBaby() {
         return false;
     }
@@ -112,12 +107,12 @@ public class KnightZombie extends Zombie {
     protected void populateDefaultEquipmentSlots(RandomSource random, DifficultyInstance difficulty) {}
 
     @Override
-    public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData, @Nullable CompoundTag dataTag) {
         entityData.set(EVOLVED,random.nextFloat() < switch (level().getDifficulty()){
             case EASY -> 0.01F;
             case HARD -> 0.1F;
             default -> 0.05F;
         });
-        return super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
+        return super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData, dataTag);
     }
 }

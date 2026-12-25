@@ -84,5 +84,7 @@
   "screen.mineclash.editor.on": "ON",
   "screen.mineclash.editor.title": "Editing: %s",
   "attribute.name.mineclash.shield_health": "Shield Health",
-  "attribute.name.mineclash.excess_health_ratio": "Excess Health Ratio"
+  "attribute.name.mineclash.excess_health_ratio": "Excess Health Ratio",
+  "attribute.name.mineclash.attack_range": "Attack Range",
+  "attribute.name.mineclash.step_height": "Step Height"
 }

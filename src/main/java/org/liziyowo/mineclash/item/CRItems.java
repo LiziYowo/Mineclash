@@ -1,20 +1,21 @@
 package org.liziyowo.mineclash.item;
 
-import net.neoforged.neoforge.registries.DeferredItem;
+import net.minecraftforge.registries.RegistryObject;
 import org.liziyowo.mineclash.MineClash;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.Item;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.registries.DeferredRegister;
 
 public class CRItems {
-    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MineClash.MODID);
+    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, MineClash.MODID);
 
-    public static final DeferredItem<Item> MUSKET_BULLET = create("musket_bullet");
-    public static final DeferredItem<Item> EVOLUTION_SHARD = ITEMS.register("wild_shard", () -> new WildShard(new Item.Properties().stacksTo(64)));
+    public static final RegistryObject<Item> MUSKET_BULLET = create("musket_bullet");
+    public static final RegistryObject<Item> EVOLUTION_SHARD = ITEMS.register("wild_shard", () -> new WildShard(new Item.Properties().stacksTo(64)));
 
 
-    public static DeferredItem<Item> create(String name) {
-        return ITEMS.registerSimpleItem(name);
+    public static RegistryObject<Item> create(String name) {
+        return ITEMS.register(name, () -> new Item(new Item.Properties()));
     }
 
     public static void register(IEventBus eventBus){

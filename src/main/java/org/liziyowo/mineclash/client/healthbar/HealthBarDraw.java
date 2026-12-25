@@ -31,18 +31,22 @@ public final class HealthBarDraw {
         float green = (color >> 8 & 255) / 255.0F;
         float blue = (color & 255) / 255.0F;
 
-        consumer.addVertex(matrix, x, y + height, 0.0F)
-                .setUv(u0, v1)
-                .setColor(red, green, blue, alpha);
-        consumer.addVertex(matrix, x + width, y + height, 0.0F)
-                .setUv(u1, v1)
-                .setColor(red, green, blue, alpha);
-        consumer.addVertex(matrix, x + width, y, 0.0F)
-                .setUv(u1, v0)
-                .setColor(red, green, blue, alpha);
-        consumer.addVertex(matrix, x, y, 0.0F)
-                .setUv(u0, v0)
-                .setColor(red, green, blue, alpha);
+        consumer.vertex(matrix, x, y + height, 0.0F)
+                .color(red, green, blue, alpha)
+                .uv(u0, v1)
+                .endVertex();
+        consumer.vertex(matrix, x + width, y + height, 0.0F)
+                .color(red, green, blue, alpha)
+                .uv(u1, v1)
+                .endVertex();
+        consumer.vertex(matrix, x + width, y, 0.0F)
+                .color(red, green, blue, alpha)
+                .uv(u1, v0)
+                .endVertex();
+        consumer.vertex(matrix, x, y, 0.0F)
+                .color(red, green, blue, alpha)
+                .uv(u0, v0)
+                .endVertex();
     }
 
     public static void nineSlice(

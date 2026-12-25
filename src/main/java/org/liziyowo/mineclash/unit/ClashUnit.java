@@ -7,10 +7,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
-import net.neoforged.neoforge.common.DeferredSpawnEggItem;
-import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.common.ForgeSpawnEggItem;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
 import org.liziyowo.mineclash.CRLeveled;
 import org.liziyowo.mineclash.MineClash;
 
@@ -245,11 +245,7 @@ public interface ClashUnit {
                 return this;
             }
 
-            public DeferredHolder<EntityType<?>, EntityType<T>> build() {
-                if (!entityTypes.getNamespace().equals(modId)) {
-                    throw new IllegalArgumentException("ClashUnit modId '" + modId
-                            + "' must match EntityType DeferredRegister namespace '" + entityTypes.getNamespace() + "'");
-                }
+            public RegistryObject<EntityType<T>> build() {
                 ResourceLocation id = ResourceLocation.fromNamespaceAndPath(modId, entityId);
                 ClashMobDefinition resolved = definition != null
                         ? definition
@@ -258,11 +254,11 @@ public interface ClashUnit {
                     ClashMobDefinitions.registerBundled(id, resolved);
                 }
 
-                DeferredHolder<EntityType<?>, EntityType<T>> type = entityTypes.register(entityId,
+                RegistryObject<EntityType<T>> type = entityTypes.register(entityId,
                         () -> EntityType.Builder.of(factory, category).sized(width, height).build(entityId));
                 if (spawnEggs != null) {
                     spawnEggs.register(entityId + "_spawn_egg",
-                            () -> new DeferredSpawnEggItem(type, eggPrimary, eggSecondary, new Item.Properties()));
+                            () -> new ForgeSpawnEggItem(type, eggPrimary, eggSecondary, new Item.Properties()));
                 }
                 ENTRIES.add(new Entry<>(type, resolved));
                 return type;
@@ -270,7 +266,7 @@ public interface ClashUnit {
         }
 
         private record Entry<T extends Mob & ClashUnit>(
-                DeferredHolder<EntityType<?>, EntityType<T>> type,
+                RegistryObject<EntityType<T>> type,
                 ClashMobDefinition definition
         ) {
         }

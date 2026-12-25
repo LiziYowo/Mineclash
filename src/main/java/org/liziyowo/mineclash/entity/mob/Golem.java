@@ -23,18 +23,19 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.minecraftforge.fluids.FluidType;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.entity.building.Building;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
-import software.bernie.geckolib.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.*;
-import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.*;
+import software.bernie.geckolib.core.animation.AnimationState;
 import software.bernie.geckolib.util.GeckoLibUtil;
+import software.bernie.geckolib.core.object.PlayState;
 
 public class Golem extends PathfinderMob implements GeoEntity {
     AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -72,9 +73,9 @@ public class Golem extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(SIZE,2);
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(SIZE,2);
     }
 
     @Override
@@ -139,10 +140,10 @@ public class Golem extends PathfinderMob implements GeoEntity {
                         entity -> entity.hurt(damageSources().mobAttack(this), 5 * this.getSize() - 1));
                 if (this.getSize() > 1){
                     Component component = this.getCustomName();
-                    float f = this.getDimensions(this.getPose()).width();
+                    float f = this.getDimensions(this.getPose()).width;
                     float f1 = f / 2.0F;
 
-                    var children = new java.util.ArrayList<Mob>(); // Neo: Children list for MobSplitEvent.
+                    var children = new java.util.ArrayList<Mob>();
 
                     for (int l = 0; l < 2; l++) {
                         float f2 = ((float)(l % 2) - 0.5F) * f1;
@@ -164,9 +165,7 @@ public class Golem extends PathfinderMob implements GeoEntity {
                         }
                     }
 
-                    if (!net.neoforged.neoforge.event.EventHooks.onMobSplit(this, children).isCanceled()) {
-                        children.forEach(this.level()::addFreshEntity);
-                    }
+                    children.forEach(this.level()::addFreshEntity);
                     this.discard();
                     return;
                 }
@@ -204,7 +203,6 @@ public class Golem extends PathfinderMob implements GeoEntity {
         return 2.0F / getSize();
     }
 
-    @Override
     protected void playAttackSound() {
         this.playSound(CRSoundEvents.GOLEM_ATTACK.get(), getSoundsVolume(), getSoundsPitch());
         this.playSound(CRSoundEvents.GOLEM_HIT.get(), getSoundsVolume(), 1.0F);
@@ -222,13 +220,13 @@ public class Golem extends PathfinderMob implements GeoEntity {
     }
 
     @Override
-    public EntityDimensions getDefaultDimensions(Pose pose) {
-        return super.getDefaultDimensions(pose).scale(0.5F + getSize()*0.5F);
+    public EntityDimensions getDimensions(Pose pose) {
+        return super.getDimensions(pose).scale(0.5F + getSize()*0.5F);
     }
 
     @Override
-    public void onAddedToLevel() {
-        super.onAddedToLevel();
+    public void onAddedToWorld() {
+        super.onAddedToWorld();
         this.refreshDimensions();
     }
 

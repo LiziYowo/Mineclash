@@ -11,6 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import org.liziyowo.mineclash.entity.mob.ClashMob;
+import org.liziyowo.mineclash.util.AttributeCompat;
 import org.slf4j.Logger;
 
 import java.io.IOException;
@@ -80,7 +81,7 @@ public final class ClashMobDefinitions {
      */
     public static void validate(ResourceLocation id, ClashMobDefinition definition) {
         for (ResourceLocation attributeId : definition.attributes().keySet()) {
-            if (BuiltInRegistries.ATTRIBUTE.getHolder(attributeId).isEmpty()) {
+            if (AttributeCompat.resolve(attributeId) == null) {
                 throw new IllegalArgumentException("Unknown attribute '" + attributeId + "' in ClashMob definition " + id);
             }
         }

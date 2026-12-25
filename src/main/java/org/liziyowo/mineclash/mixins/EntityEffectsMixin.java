@@ -59,10 +59,10 @@ public abstract class EntityEffectsMixin extends Entity implements CRVisualState
     private static final EntityDataAccessor<Boolean> RAGE_FLAG = SynchedEntityData.defineId(LivingEntity.class, EntityDataSerializers.BOOLEAN);
 
     @Inject(method="defineSynchedData",at=@At("TAIL"))
-    private void initVisualData(net.minecraft.network.syncher.SynchedEntityData.Builder builder,CallbackInfo ci){
-        builder.define(FROZEN_FLAG,false);
-        builder.define(STUNNED_FLAG,false);
-        builder.define(RAGE_FLAG,false);
+    private void initVisualData(CallbackInfo ci){
+        this.getEntityData().define(FROZEN_FLAG,false);
+        this.getEntityData().define(STUNNED_FLAG,false);
+        this.getEntityData().define(RAGE_FLAG,false);
     }
 
     @Override
@@ -85,7 +85,7 @@ public abstract class EntityEffectsMixin extends Entity implements CRVisualState
         LivingEntity self=(LivingEntity)(Object)this;if(self.level().isClientSide)return;
         self.getEntityData().set(FROZEN_FLAG,StatusEffectUtils.isFrozen(self));
         self.getEntityData().set(STUNNED_FLAG,StatusEffectUtils.isStunned(self));
-        self.getEntityData().set(RAGE_FLAG,self.hasEffect(CREffects.RAGE));
+        self.getEntityData().set(RAGE_FLAG,self.hasEffect(CREffects.RAGE.get()));
         if(CRVisualState.isFrozen(self)){
             self.setTicksFrozen(self.getTicksRequiredToFreeze());
         }

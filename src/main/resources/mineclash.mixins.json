@@ -1,13 +1,16 @@
 {
   "required": true,
+  "minVersion": "0.8",
   "package": "org.liziyowo.mineclash.mixins",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_17",
+  "refmap": "mineclash.refmap.json",
   "mixins": [
     "EntityEffectsMixin",
     "EntityLevelMixin",
     "EntityClashUnitMixin",
     "EntityHealthLayerMixin",
     "EntityLifecycleMixin",
+    "LivingEntitySwingDurationMixin",
     "AnimationControllerMixin",
     "MobMixin",
     "MobInvoker",

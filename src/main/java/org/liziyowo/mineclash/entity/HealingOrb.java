@@ -136,7 +136,7 @@ public abstract class HealingOrb extends Entity {
      * 避免基类 {@code Entity#lerpTo} 的硬跳。
      */
     @Override
-    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps, boolean teleport) {
         this.lerpX = x;
         this.lerpY = y;
         this.lerpZ = z;
@@ -147,15 +147,22 @@ public abstract class HealingOrb extends Entity {
 
     private void applyLerpStep() {
         if (this.lerpSteps > 0) {
-            this.lerpPositionAndRotationStep(this.lerpSteps, this.lerpX, this.lerpY, this.lerpZ,
-                    this.lerpYRot, this.lerpXRot);
+            double step = 1.0D / this.lerpSteps;
+            double nextX = Mth.lerp(step, this.getX(), this.lerpX);
+            double nextY = Mth.lerp(step, this.getY(), this.lerpY);
+            double nextZ = Mth.lerp(step, this.getZ(), this.lerpZ);
+            float nextYRot = Mth.rotLerp((float) step, this.getYRot(), (float) this.lerpYRot);
+            float nextXRot = (float) Mth.lerp(step, this.getXRot(), this.lerpXRot);
+            this.setPos(nextX, nextY, nextZ);
+            this.setYRot(nextYRot);
+            this.setXRot(nextXRot);
             this.lerpSteps--;
         }
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(HEAL_AMOUNT, 0.0F);
+    protected void defineSynchedData() {
+        this.entityData.define(HEAL_AMOUNT, 0.0F);
     }
 
     @Override

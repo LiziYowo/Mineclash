@@ -37,15 +37,12 @@ public class TowerPrincess extends TowerTroop implements RangedAttackMob {
                 (level, shooter, launch) -> {
                     Arrow arrow = new Arrow(EntityType.ARROW, level) {
                         @Override
-                        protected void doKnockback(LivingEntity entity, DamageSource damageSource) {
-                        }
-
-                        @Override
                         protected boolean canHitEntity(Entity target) {
                             return super.canHitEntity(target) && target != self.getTower();
                         }
                     };
                     arrow.setBaseDamage(4.5f);
+                    arrow.setKnockback(0);
                     RangedAttackService.applyShootVelocity(arrow, launch);
                     return arrow;
                 });

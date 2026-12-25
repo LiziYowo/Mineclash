@@ -1,13 +1,9 @@
 package org.liziyowo.mineclash.effect;
 
-import net.minecraft.core.Holder;
-import net.minecraft.core.Registry;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
 import org.liziyowo.mineclash.MineClash;
 
 /**
@@ -16,15 +12,15 @@ import org.liziyowo.mineclash.MineClash;
 public class CREffects {
 
     public static final DeferredRegister<MobEffect> MOB_EFFECTS =
-            DeferredRegister.create(Registries.MOB_EFFECT, MineClash.MODID);
+            DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, MineClash.MODID);
 
-    public static final DeferredHolder<MobEffect, FreezeEffect> FREEZE =
+    public static final RegistryObject<FreezeEffect> FREEZE =
             MOB_EFFECTS.register("freeze", FreezeEffect::new);
 
-    public static final DeferredHolder<MobEffect, StunEffect> STUN =
+    public static final RegistryObject<StunEffect> STUN =
             MOB_EFFECTS.register("stun",StunEffect::new);
 
-    public static final DeferredHolder<MobEffect, RageEffect> RAGE =
+    public static final RegistryObject<RageEffect> RAGE =
             MOB_EFFECTS.register("rage", RageEffect::new);
 
     private CREffects() {

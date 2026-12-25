@@ -5,14 +5,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.ModContainer;
-import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.item.CRItems;
 import org.liziyowo.mineclash.network.CRPayloads;
@@ -31,15 +30,17 @@ public class MineClash
     public static final String GEO_MODELS = "geo/";
     public static final String GEO_ANIMATIONS = "animations/";
 
-    public MineClash(IEventBus modEventBus, ModContainer modContainer) {
-        NeoForge.EVENT_BUS.register(this);
-        NeoForge.EVENT_BUS.addListener(ClashMobDefinitionEvents::onAddReloadListener);
-        NeoForge.EVENT_BUS.addListener(ClashMobDefinitionEvents::onDatapackSync);
-        NeoForge.EVENT_BUS.addListener(ClashMobDefinitionEvents::onEntityTick);
+    public MineClash(FMLJavaModLoadingContext context) {
+        IEventBus modEventBus = context.getModEventBus();
 
-        modContainer.registerConfig(ModConfig.Type.CLIENT, CRConfig.CLIENT_SPEC);
+        MinecraftForge.EVENT_BUS.register(this);
+        MinecraftForge.EVENT_BUS.addListener(ClashMobDefinitionEvents::onAddReloadListener);
+        MinecraftForge.EVENT_BUS.addListener(ClashMobDefinitionEvents::onDatapackSync);
+        MinecraftForge.EVENT_BUS.addListener(ClashMobDefinitionEvents::onEntityTick);
 
-        modEventBus.addListener(CRPayloads::register);
+        context.registerConfig(ModConfig.Type.CLIENT, CRConfig.CLIENT_SPEC);
+
+        CRPayloads.register();
         modEventBus.addListener(ClashUnit.Registration::onEntityAttributeCreation);
         modEventBus.addListener(CRAttributes::onAttributeModification);
 
@@ -82,7 +83,7 @@ public class MineClash
         }
         event.setCanceled(true);
         if (!event.getEntity().level().isClientSide() && event.getEntity() instanceof ServerPlayer serverPlayer) {
-            PacketDistributor.sendToPlayer(serverPlayer, new OpenMobEditorPayload(mob.getId()));
+            CRPayloads.sendToPlayer(serverPlayer, new OpenMobEditorPayload(mob.getId()));
         }
     }
 }

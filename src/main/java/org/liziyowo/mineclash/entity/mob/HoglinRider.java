@@ -43,14 +43,14 @@ public class HoglinRider extends Monster {
     }
 
     @Override
-    public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData, @Nullable net.minecraft.nbt.CompoundTag dataTag) {
         Hoglin hoglin = EntityType.HOGLIN.create(this.level());
         if (hoglin != null){
             hoglin.moveTo(this.getEyePosition());
-            hoglin.finalizeSpawn(level,difficulty,spawnType,spawnGroupData);
+        hoglin.finalizeSpawn(level,difficulty,spawnType,spawnGroupData,dataTag);
             level.addFreshEntity(hoglin);
             this.startRiding(hoglin);
         }
-        return super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
+        return super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData, dataTag);
     }
 }

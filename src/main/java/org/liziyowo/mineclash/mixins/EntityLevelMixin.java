@@ -37,8 +37,8 @@ public abstract class EntityLevelMixin extends Entity implements CRLeveled {
     }
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
-    private void mineclash$defineLevel(SynchedEntityData.Builder builder, CallbackInfo ci) {
-        builder.define(MINECLASH_LEVEL, MIN_LEVEL);
+    private void mineclash$defineLevel(CallbackInfo ci) {
+        this.getEntityData().define(MINECLASH_LEVEL, MIN_LEVEL);
     }
 
     @Override

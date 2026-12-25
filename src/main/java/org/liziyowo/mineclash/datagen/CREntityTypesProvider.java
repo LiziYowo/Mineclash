@@ -6,10 +6,11 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.data.tags.EntityTypeTagsProvider;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
+import net.minecraftforge.common.data.ExistingFileHelper;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.concurrent.CompletableFuture;
@@ -28,6 +29,8 @@ public class CREntityTypesProvider extends EntityTypeTagsProvider {
     public static final TagKey<EntityType<?>> BUILDINGS = create("buildings");
     public static final TagKey<EntityType<?>> BUILDING_DESTROYERS = create("building_destroyers");
     public static final TagKey<EntityType<?>> CONDUCTIVE = create("conductive");
+    public static final TagKey<EntityType<?>> ILLAGER = TagKey.create(Registries.ENTITY_TYPE,
+            ResourceLocation.withDefaultNamespace("illager"));
 
     @Override
     protected void addTags(HolderLookup.Provider provider) {
@@ -42,7 +45,7 @@ public class CREntityTypesProvider extends EntityTypeTagsProvider {
         this.tag(EntityTypeTags.FREEZE_IMMUNE_ENTITY_TYPES).add(
                 CREntities.ICE_SPIRIT.get());
 
-        this.tag(EntityTypeTags.ILLAGER).add(
+        this.tag(ILLAGER).add(
                 CREntities.ROYAL_RECRUITS.get());
 
         this.tag(CLASH_ROYALE)

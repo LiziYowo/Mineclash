@@ -4,10 +4,10 @@ import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.MineClash;
 import net.minecraft.data.PackOutput;
 import net.minecraft.sounds.SoundEvent;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
-import net.neoforged.neoforge.common.data.SoundDefinition;
-import net.neoforged.neoforge.common.data.SoundDefinitionsProvider;
-import net.neoforged.neoforge.registries.DeferredHolder;
+import net.minecraftforge.common.data.ExistingFileHelper;
+import net.minecraftforge.common.data.SoundDefinition;
+import net.minecraftforge.common.data.SoundDefinitionsProvider;
+import net.minecraftforge.registries.RegistryObject;
 
 public class CRSoundDefinitionsProvider extends SoundDefinitionsProvider {
 
@@ -97,11 +97,11 @@ public class CRSoundDefinitionsProvider extends SoundDefinitionsProvider {
         generateNewSound(CRSoundEvents.BARBARIAN_ATTACK,"entity/barbarians/attack",7);
     }
 
-    public void generateNewSound(DeferredHolder<SoundEvent,SoundEvent> event, String baseSoundDirectory) {
+    public void generateNewSound(RegistryObject<SoundEvent> event, String baseSoundDirectory) {
         this.generateNewSound(event,baseSoundDirectory,1);
     }
 
-    public void generateNewSound(DeferredHolder<SoundEvent, SoundEvent> event, String baseSoundDirectory, int numberOfSounds) {
+    public void generateNewSound(RegistryObject<SoundEvent> event, String baseSoundDirectory, int numberOfSounds) {
         SoundDefinition definition = SoundDefinition.definition();
         for (int i = 1; i <= numberOfSounds; i++) {
             definition.with(SoundDefinition.Sound.sound(MineClash.prefix(baseSoundDirectory + (numberOfSounds > 1 ? i : "")), SoundDefinition.SoundType.SOUND));

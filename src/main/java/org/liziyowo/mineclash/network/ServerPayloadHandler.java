@@ -1,8 +1,8 @@
 package org.liziyowo.mineclash.network;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.liziyowo.mineclash.CRLeveled;
 import org.liziyowo.mineclash.unit.ClashUnit;
 
@@ -14,8 +14,8 @@ public final class ServerPayloadHandler {
     private ServerPayloadHandler() {
     }
 
-    public static void handleEditClashMob(EditClashMobPayload payload, IPayloadContext context) {
-        Entity entity = context.player().level().getEntity(payload.entityId());
+    public static void handleEditClashMob(ServerPlayer player, EditClashMobPayload payload) {
+        Entity entity = player.level().getEntity(payload.entityId());
         if (entity instanceof LivingEntity mob) {
             // 等级对所有生物生效；Evolved / Heroic 仍是 ClashUnit 能力
             CRLeveled.set(mob, payload.level());

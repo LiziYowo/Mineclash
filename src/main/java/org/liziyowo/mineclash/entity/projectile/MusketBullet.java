@@ -1,6 +1,5 @@
 package org.liziyowo.mineclash.entity.projectile;
 
-import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.item.CRItems;
 import net.minecraft.world.entity.Entity;
@@ -57,12 +56,6 @@ public class MusketBullet extends ThrowableItemProjectile {
             this.level().broadcastEntityEvent(this, (byte)3);
             this.discard();
         }
-    }
-
-    @Override
-    protected void onDeflection(@Nullable Entity entity, boolean deflectedByPlayer) {
-        super.onDeflection(entity, deflectedByPlayer);
-        this.deflected = true;
     }
 
     @Override

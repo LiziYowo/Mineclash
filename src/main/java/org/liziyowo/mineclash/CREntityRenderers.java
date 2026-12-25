@@ -1,15 +1,15 @@
 package org.liziyowo.mineclash;
 
+import net.minecraftforge.fml.common.Mod;
 import net.minecraft.client.renderer.entity.*;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.client.event.EntityRenderersEvent;
 import org.liziyowo.mineclash.client.renderer.*;
 
-@EventBusSubscriber(modid = MineClash.MODID)
+@Mod.EventBusSubscriber(modid = MineClash.MODID, bus = Mod.EventBusSubscriber.Bus.MOD)
 public class CREntityRenderers {
     @SubscribeEvent
-    private static void registerRenderers(EntityRenderersEvent.RegisterRenderers event){
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event){
         event.registerEntityRenderer(CREntities.KNIGHT_ZOMBIE_ENTITY.get(), KnightZombieRenderer::new);
         event.registerEntityRenderer(CREntities.SKELETON.get(), ClashSkeletonRenderer::new);
         event.registerEntityRenderer(CREntities.SKELETON_SERVANT.get(),SkeletonServantRenderer::new);

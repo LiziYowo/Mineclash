@@ -2,8 +2,8 @@ package org.liziyowo.mineclash.client.renderer;
 
 import net.minecraft.util.FastColor;
 import net.minecraft.world.entity.LivingEntity;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.liziyowo.mineclash.CRVisualState;
 
 import java.util.Map;

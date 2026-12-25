@@ -3,11 +3,7 @@ package org.liziyowo.mineclash.unit;
 import com.mojang.logging.LogUtils;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.Holder;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -16,6 +12,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import org.liziyowo.mineclash.CRAttributes;
+import org.liziyowo.mineclash.util.AttributeCompat;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
@@ -66,11 +63,6 @@ public record ClashMobDefinition(
                     .forGetter(ClashMobDefinition::attributes)
     ).apply(instance, ClashMobDefinition::new));
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, ClashMobDefinition> STREAM_CODEC = StreamCodec.of(
-            (buf, definition) -> definition.encode(buf),
-            ClashMobDefinition::decode
-    );
-
     public ClashMobDefinition {
         rarity = Objects.requireNonNull(rarity, "rarity");
         attributes = Map.copyOf(Objects.requireNonNull(attributes, "attributes"));
@@ -86,17 +78,17 @@ public record ClashMobDefinition(
                 .add(Attributes.MOVEMENT_SPEED, DEFAULT_MOVEMENT_SPEED)
                 .add(Attributes.FOLLOW_RANGE, DEFAULT_FOLLOW_RANGE)
                 .add(Attributes.KNOCKBACK_RESISTANCE, DEFAULT_KNOCKBACK_RESISTANCE)
-                .add(Attributes.ENTITY_INTERACTION_RANGE, DEFAULT_ENTITY_INTERACTION_RANGE)
-                .add(Attributes.STEP_HEIGHT, 0.6D)
-                .add(CRAttributes.SHIELD_HEALTH, DEFAULT_SHIELD_HEALTH)
-                .add(CRAttributes.EXCESS_HEALTH_RATIO, DEFAULT_EXCESS_HEALTH_RATIO);
+                .add(CRAttributes.ATTACK_RANGE.get(), DEFAULT_ENTITY_INTERACTION_RANGE)
+                .add(CRAttributes.STEP_HEIGHT.get(), 0.6D)
+                .add(CRAttributes.SHIELD_HEALTH.get(), DEFAULT_SHIELD_HEALTH)
+                .add(CRAttributes.EXCESS_HEALTH_RATIO.get(), DEFAULT_EXCESS_HEALTH_RATIO);
         applyAttributes(builder);
         return builder;
     }
 
     private void applyAttributes(AttributeSupplier.Builder builder) {
         for (Map.Entry<ResourceLocation, Double> entry : attributes.entrySet()) {
-            Holder<Attribute> attribute = BuiltInRegistries.ATTRIBUTE.getHolder(entry.getKey()).orElse(null);
+            Attribute attribute = AttributeCompat.resolve(entry.getKey());
             if (attribute == null) {
                 throw new IllegalArgumentException("Unknown attribute '" + entry.getKey() + "'");
             }
@@ -113,13 +105,14 @@ public record ClashMobDefinition(
     public void applyAttributes(LivingEntity entity) {
         resetDefaults(entity);
         for (Map.Entry<ResourceLocation, Double> entry : attributes.entrySet()) {
-            Holder<Attribute> attribute = BuiltInRegistries.ATTRIBUTE.getHolder(entry.getKey()).orElse(null);
+            Attribute attribute = AttributeCompat.resolve(entry.getKey());
             if (attribute == null) {
                 LOGGER.warn("Unknown attribute '{}' in ClashMob definition", entry.getKey());
                 continue;
             }
             setBaseValue(entity, attribute, entry.getValue());
         }
+        applyStepHeight(entity);
     }
 
     private static void resetDefaults(LivingEntity entity) {
@@ -128,16 +121,23 @@ public record ClashMobDefinition(
         setBaseValue(entity, Attributes.MOVEMENT_SPEED, DEFAULT_MOVEMENT_SPEED);
         setBaseValue(entity, Attributes.FOLLOW_RANGE, DEFAULT_FOLLOW_RANGE);
         setBaseValue(entity, Attributes.KNOCKBACK_RESISTANCE, DEFAULT_KNOCKBACK_RESISTANCE);
-        setBaseValue(entity, Attributes.ENTITY_INTERACTION_RANGE, DEFAULT_ENTITY_INTERACTION_RANGE);
-        setBaseValue(entity, Attributes.STEP_HEIGHT, 0.6D);
-        setBaseValue(entity, CRAttributes.SHIELD_HEALTH, DEFAULT_SHIELD_HEALTH);
-        setBaseValue(entity, CRAttributes.EXCESS_HEALTH_RATIO, DEFAULT_EXCESS_HEALTH_RATIO);
+        setBaseValue(entity, CRAttributes.ATTACK_RANGE.get(), DEFAULT_ENTITY_INTERACTION_RANGE);
+        setBaseValue(entity, CRAttributes.STEP_HEIGHT.get(), 0.6D);
+        setBaseValue(entity, CRAttributes.SHIELD_HEALTH.get(), DEFAULT_SHIELD_HEALTH);
+        setBaseValue(entity, CRAttributes.EXCESS_HEALTH_RATIO.get(), DEFAULT_EXCESS_HEALTH_RATIO);
     }
 
-    private static void setBaseValue(LivingEntity entity, Holder<Attribute> attribute, double value) {
+    private static void setBaseValue(LivingEntity entity, Attribute attribute, double value) {
         AttributeInstance instance = entity.getAttribute(attribute);
         if (instance != null) {
             instance.setBaseValue(value);
+        }
+    }
+
+    private static void applyStepHeight(LivingEntity entity) {
+        AttributeInstance instance = entity.getAttribute(CRAttributes.STEP_HEIGHT.get());
+        if (instance != null) {
+            entity.setMaxUpStep((float) instance.getValue());
         }
     }
 

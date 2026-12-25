@@ -28,11 +28,12 @@ import org.liziyowo.mineclash.combat.TargetMotionTracker;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.projectile.MusketBullet;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.*;
-import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.*;
+import software.bernie.geckolib.core.animation.AnimationState;
 import software.bernie.geckolib.util.GeckoLibUtil;
+import software.bernie.geckolib.core.object.PlayState;
 
 public class EliteMusketeer extends ClashMob {
     /**
@@ -48,10 +49,10 @@ public class EliteMusketeer extends ClashMob {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(MUSKETEER_TYPE,0);
-        builder.define(PREPARED, false);
-        super.defineSynchedData(builder);
+    protected void defineSynchedData() {
+        this.entityData.define(MUSKETEER_TYPE,0);
+        this.entityData.define(PREPARED, false);
+        super.defineSynchedData();
     }
 
     @Override
@@ -155,14 +156,14 @@ public class EliteMusketeer extends ClashMob {
     }
 
     @Override
-    public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData) {
+    public @Nullable SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData, @Nullable CompoundTag dataTag) {
         if (random.nextFloat() < 0.01F) {
             this.setMusketeerType(91);
         }
         else{
             this.setMusketeerType(random.nextInt(3));
         }
-        return super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
+        return super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData, dataTag);
     }
 
     @Override

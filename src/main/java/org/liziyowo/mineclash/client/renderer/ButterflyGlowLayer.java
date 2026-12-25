@@ -45,7 +45,11 @@ public class ButterflyGlowLayer extends GeoRenderLayer<Butterfly> {
         int colour = getGlowColor(animatable, partialTick);
         VertexConsumer glowBuffer = bufferSource.getBuffer(GLOW_TYPE);
         getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, GLOW_TYPE, glowBuffer,
-                partialTick, LightTexture.FULL_SKY, packedOverlay, colour);
+                partialTick, LightTexture.FULL_SKY, packedOverlay,
+                FastColor.ARGB32.red(colour) / 255.0F,
+                FastColor.ARGB32.green(colour) / 255.0F,
+                FastColor.ARGB32.blue(colour) / 255.0F,
+                FastColor.ARGB32.alpha(colour) / 255.0F);
     }
 
     /**

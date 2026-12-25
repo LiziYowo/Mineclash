@@ -15,8 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(Entity.class)
 public abstract class EntityLifecycleMixin {
-    @Inject(method = "onAddedToLevel", at = @At("TAIL"))
-    private void mineclash$onAddedToLevel(CallbackInfo ci) {
+    @Inject(method = "onAddedToWorld", at = @At("TAIL"), remap = false)
+    private void mineclash$onAddedToWorld(CallbackInfo ci) {
         if ((Object) this instanceof LivingEntity living) {
             if (living instanceof HealthLayerHost host) {
                 host.syncHealthLayersOnAdded();

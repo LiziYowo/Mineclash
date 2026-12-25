@@ -8,8 +8,9 @@ import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
 import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animation.*;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animation.*;
+import software.bernie.geckolib.core.object.PlayState;
 
 public class Guard extends AbstractClashSkeleton implements HealthLayerHooks {
 

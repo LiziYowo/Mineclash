@@ -13,10 +13,11 @@ import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.liziyowo.mineclash.CREntities;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animation.*;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animation.*;
 
 import java.util.List;
+import software.bernie.geckolib.core.object.PlayState;
 
 public class ClashSkeleton extends AbstractClashSkeleton{
     /*
@@ -57,7 +58,7 @@ public class ClashSkeleton extends AbstractClashSkeleton{
                 double z = this.getZ() + (random.nextDouble() - 0.5);
                 level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, groundBlock), x, y, z, 0, 0.1 + random.nextDouble() * 0.2, 0);
             }
-            level().playLocalSound(this,SoundEvents.GRAVEL_BREAK,getSoundSource(),1f,1f);
+        level().playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.GRAVEL_BREAK, getSoundSource(), 1f, 1f, false);
         }
     }
 
@@ -102,7 +103,8 @@ public class ClashSkeleton extends AbstractClashSkeleton{
 
             for (int i = 0;i<=50;i++){
                 BlockPos spawnPos = new BlockPos(spawnX + Mth.nextInt(random,-1,1),spawnY + Mth.nextInt(random,-1,1),spawnZ + Mth.nextInt(random,-1,1));
-                if (SpawnPlacements.isSpawnPositionOk(EntityType.SKELETON, this.level(), spawnPos) ){
+                SpawnPlacements.Type placement = SpawnPlacements.getPlacementType(EntityType.SKELETON);
+                if (placement != null && placement.canSpawnAt(this.level(), spawnPos, EntityType.SKELETON)){
                     child.moveTo(spawnPos.getX() + 0.5,spawnPos.getY(),spawnPos.getZ() + 0.5,random.nextFloat() * 180, 0);
                     if (target != null && target.isAlive()){
                         child.setTarget(target);

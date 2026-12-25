@@ -93,7 +93,7 @@ public class IceBlast extends Entity implements CRLeveled {
                 entity -> !entity.isAlliedTo(this),
                 entity -> {
                     if (entity.hurt(CRDamageSources.mobFreeze(this), this.damage)) {
-                        entity.addEffect(new MobEffectInstance(CREffects.FREEZE, IceBlast.FREEZE_TICKS));
+                        entity.addEffect(new MobEffectInstance(CREffects.FREEZE.get(), IceBlast.FREEZE_TICKS));
                     }
                 });
         this.discard();
@@ -124,7 +124,7 @@ public class IceBlast extends Entity implements CRLeveled {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+    protected void defineSynchedData() {
     }
 
     @Override

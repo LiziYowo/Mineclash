@@ -104,7 +104,7 @@ public final class TargetUtils {
 
     public static boolean isInRange(Entity center, LivingEntity entity, double range) {
         AABB attackBox = center.getBoundingBox().inflate(range);
-        return attackBox.intersects(entity.getHitbox());
+        return attackBox.intersects(entity.getBoundingBox());
     }
 
     /**
@@ -118,7 +118,7 @@ public final class TargetUtils {
                                           double verticalHalfHeight) {
         double radius = Math.max(interactionRange, 0.0D) + center.getBbWidth() * 0.5D;
         Vec3 centerPos = center.getBoundingBox().getCenter();
-        return isWithinArea(centerPos, radius, verticalHalfHeight, AreaShape.CYLINDER, target.getHitbox())
+        return isWithinArea(centerPos, radius, verticalHalfHeight, AreaShape.CYLINDER, target.getBoundingBox())
                 && isTargetReachableInHeight(centerPos, target, verticalHalfHeight);
     }
 
@@ -144,7 +144,7 @@ public final class TargetUtils {
         if (target.onGround() || target.isInWater() || target.isInLava() || isOnGroundVehicle(target)) {
             return true;
         }
-        return Math.abs(target.getHitbox().getCenter().y - center.y) <= halfHeight;
+        return Math.abs(target.getBoundingBox().getCenter().y - center.y) <= halfHeight;
     }
 
     /**
@@ -163,7 +163,7 @@ public final class TargetUtils {
 
     /** 判断实体是否与以 {@code center} 为中心的圆柱相交。 */
     public static boolean isWithinCylinder(Entity center, Entity target, double radius, double halfHeight) {
-        AABB box = target instanceof LivingEntity living ? living.getHitbox() : target.getBoundingBox();
+        AABB box = target instanceof LivingEntity living ? living.getBoundingBox() : target.getBoundingBox();
         return isWithinArea(center.getBoundingBox().getCenter(), radius, halfHeight, AreaShape.CYLINDER, box);
     }
 

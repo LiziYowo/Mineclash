@@ -13,11 +13,12 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animation.*;
-import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animation.*;
+import software.bernie.geckolib.core.animation.AnimationState;
 
 import java.util.EnumSet;
+import software.bernie.geckolib.core.object.PlayState;
 
 public class MiniPekka extends ClashMeleeMob {
     private static final EntityDataAccessor<Boolean> CASTING_SKILL = SynchedEntityData.defineId(MiniPekka.class, EntityDataSerializers.BOOLEAN);
@@ -75,9 +76,9 @@ public class MiniPekka extends ClashMeleeMob {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(CASTING_SKILL,false);
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(CASTING_SKILL,false);
     }
 
     @Override

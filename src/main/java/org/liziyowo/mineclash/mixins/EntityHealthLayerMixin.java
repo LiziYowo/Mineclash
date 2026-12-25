@@ -52,8 +52,8 @@ public abstract class EntityHealthLayerMixin extends Entity implements HealthLay
     }
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
-    private void mineclash$defineLayers(SynchedEntityData.Builder builder, CallbackInfo ci) {
-        builder.define(MINECLASH_LAYERS, new CompoundTag());
+    private void mineclash$defineLayers(CallbackInfo ci) {
+        this.getEntityData().define(MINECLASH_LAYERS, new CompoundTag());
     }
 
     @Inject(method = "getHealth", at = @At("RETURN"), cancellable = true)

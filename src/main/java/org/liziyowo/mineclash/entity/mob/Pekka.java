@@ -17,9 +17,10 @@ import org.liziyowo.mineclash.entity.Butterfly;
 import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
 import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
 import org.liziyowo.mineclash.unit.ClashUnit;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animation.*;
-import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animation.*;
+import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.core.object.PlayState;
 
 public class Pekka extends ClashMeleeMob implements HealthLayerHooks {
 
@@ -62,9 +63,9 @@ public class Pekka extends ClashMeleeMob implements HealthLayerHooks {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(GLOW_TICKS, 0);
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(GLOW_TICKS, 0);
     }
 
     @Override

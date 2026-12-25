@@ -14,17 +14,17 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.entity.MonkHand;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animation.*;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animation.*;
 
 import java.util.EnumSet;
+import software.bernie.geckolib.core.object.PlayState;
 
 public class Monk extends ClashMob {
     private static final EntityDataAccessor<Integer> COMBO = SynchedEntityData.defineId(Monk.class, EntityDataSerializers.INT);
@@ -144,10 +144,10 @@ public class Monk extends ClashMob {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(SKILL_ACTIVE, false);
-        builder.define(COMBO, 0);
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(SKILL_ACTIVE, false);
+        this.entityData.define(COMBO, 0);
     }
 
     @Override
@@ -187,8 +187,9 @@ public class Monk extends ClashMob {
         Entity causing = source.getEntity();
         if (this.isSkillActive()){
             if (causing instanceof Projectile projectile){
-                projectile.setDeltaMovement(causing.getDeltaMovement().scale(-1));
-                projectile.setOwner(this);
+                if (!this.isAlliedTo(projectile.getOwner())) {
+                    this.deflectProjectile(projectile);
+                }
                 return false;
             }
             amount *= this.SKILL_DAMAGE_MODIFIER;
@@ -199,23 +200,21 @@ public class Monk extends ClashMob {
         return super.hurt(source, amount);
     }
 
-    @Override
-    public ProjectileDeflection deflection(Projectile projectile) {
-        ProjectileDeflection REVERSE = (p_352838_, p_352839_, p_352840_) -> {
-            p_352838_.setDeltaMovement(p_352838_.getDeltaMovement().scale(-0.8f));
-            p_352838_.setYRot(p_352838_.getYRot()+180.0f);
-            p_352838_.hasImpulse = true;
-            p_352839_.playSound(CRSoundEvents.MONK_REFLECT.get());
-            MonkHand hand = new MonkHand(p_352838_.getX(),p_352838_.getY(),p_352838_.getZ(),p_352839_.level());
-            hand.setDeltaMovement(p_352838_.getDeltaMovement().scale(0.3f));
-            hand.setYRot(p_352838_.getYRot());
-            hand.setXRot(p_352838_.getXRot());
-            p_352839_.level().addFreshEntity(hand);
-        };
-        if (this.isSkillActive() && !this.isAlliedTo(projectile.getOwner())){
-            return REVERSE;
-        }
-        return super.deflection(projectile);
+    /**
+     * 1.20.1 没有 1.21 的 ProjectileDeflection 回调；把原本 deflection 中的反伤表现
+     * 并入受击时的投射物处理，保留击退、音效和 MonkHand 生成。
+     */
+    private void deflectProjectile(Projectile projectile) {
+        projectile.setDeltaMovement(projectile.getDeltaMovement().scale(-0.8f));
+        projectile.setYRot(projectile.getYRot() + 180.0f);
+        projectile.hasImpulse = true;
+        projectile.setOwner(this);
+        this.playSound(CRSoundEvents.MONK_REFLECT.get());
+        MonkHand hand = new MonkHand(projectile.getX(), projectile.getY(), projectile.getZ(), this.level());
+        hand.setDeltaMovement(projectile.getDeltaMovement().scale(0.3f));
+        hand.setYRot(projectile.getYRot());
+        hand.setXRot(projectile.getXRot());
+        this.level().addFreshEntity(hand);
     }
 
     @Override

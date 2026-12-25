@@ -1,6 +1,5 @@
 package org.liziyowo.mineclash.entity.health;
 
-import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.damagesource.DamageSource;
@@ -8,6 +7,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import org.liziyowo.mineclash.util.AttributeCompat;
 
 import java.util.function.Supplier;
 
@@ -74,12 +74,13 @@ public interface HealthLayerEffect {
      * 读档时的层重建会重新应用。
      */
     final class WhileUsable implements HealthLayerEffect {
-        private final Holder<Attribute> attribute;
+        private final Attribute attribute;
         private final AttributeModifier modifier;
 
-        public WhileUsable(Holder<Attribute> attribute, ResourceLocation modifierId, double amount) {
+        public WhileUsable(Attribute attribute, ResourceLocation modifierId, double amount) {
             this.attribute = attribute;
-            this.modifier = new AttributeModifier(modifierId, amount, AttributeModifier.Operation.ADD_VALUE);
+            this.modifier = new AttributeModifier(AttributeCompat.modifierUuid(modifierId), modifierId.toString(),
+                    amount, AttributeModifier.Operation.ADDITION);
         }
 
         @Override
@@ -106,14 +107,15 @@ public interface HealthLayerEffect {
         private void apply(Context context) {
             AttributeInstance instance = context.entity().getAttribute(attribute);
             if (instance != null) {
-                instance.addOrUpdateTransientModifier(modifier);
+                instance.removeModifier(modifier.getId());
+                instance.addTransientModifier(modifier);
             }
         }
 
         private void remove(Context context) {
             AttributeInstance instance = context.entity().getAttribute(attribute);
-            if (instance != null && instance.hasModifier(modifier.id())) {
-                instance.removeModifier(modifier.id());
+            if (instance != null && instance.hasModifier(modifier)) {
+                instance.removeModifier(modifier.getId());
             }
         }
     }
@@ -122,18 +124,19 @@ public interface HealthLayerEffect {
      * 只在层被伤害打空时添加一次永久属性修改器。
      */
     final class OnBrokenPermanent implements HealthLayerEffect {
-        private final Holder<Attribute> attribute;
+        private final Attribute attribute;
         private final AttributeModifier modifier;
 
-        public OnBrokenPermanent(Holder<Attribute> attribute, ResourceLocation modifierId, double amount) {
+        public OnBrokenPermanent(Attribute attribute, ResourceLocation modifierId, double amount) {
             this.attribute = attribute;
-            this.modifier = new AttributeModifier(modifierId, amount, AttributeModifier.Operation.ADD_VALUE);
+            this.modifier = new AttributeModifier(AttributeCompat.modifierUuid(modifierId), modifierId.toString(),
+                    amount, AttributeModifier.Operation.ADDITION);
         }
 
         @Override
         public void onBroken(Context context, DamageSource source) {
             AttributeInstance instance = context.entity().getAttribute(attribute);
-            if (instance != null && !instance.hasModifier(modifier.id())) {
+            if (instance != null && !instance.hasModifier(modifier)) {
                 instance.addPermanentModifier(modifier);
             }
         }

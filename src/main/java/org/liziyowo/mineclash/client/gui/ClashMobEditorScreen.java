@@ -7,7 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.LivingEntity;
-import net.neoforged.neoforge.network.PacketDistributor;
+import org.liziyowo.mineclash.network.CRPayloads;
 import org.liziyowo.mineclash.CRLeveled;
 import org.liziyowo.mineclash.network.EditClashMobPayload;
 import org.liziyowo.mineclash.unit.ClashUnit;
@@ -176,7 +176,7 @@ public class ClashMobEditorScreen extends Screen {
     }
 
     private void sendUpdate() {
-        PacketDistributor.sendToServer(new EditClashMobPayload(
+        CRPayloads.sendToServer(new EditClashMobPayload(
                 mob.getId(), this.canEvolve && this.evolved, this.canBeHeroic && this.heroic, this.level));
     }
 

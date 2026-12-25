@@ -51,27 +51,30 @@ public abstract class ClashMeleeMob extends ClashMob {
     @Override
     public boolean doHurtTarget(Entity entity) {
         float f = (float)this.getAttributeValue(Attributes.ATTACK_DAMAGE) * this.getDamageMultiplier();
-        DamageSource damagesource = this.getSource();
-        if (this.level() instanceof ServerLevel serverlevel) {
-            f = EnchantmentHelper.modifyDamage(serverlevel, this.getWeaponItem(), entity, damagesource, f);
+        float knockback = (float)this.getAttributeValue(Attributes.ATTACK_KNOCKBACK);
+        if (entity instanceof LivingEntity living) {
+            f += EnchantmentHelper.getDamageBonus(this.getMainHandItem(), living.getMobType());
+            knockback += (float)EnchantmentHelper.getKnockbackBonus(this);
         }
 
+        int fireAspect = EnchantmentHelper.getFireAspect(this);
+        if (fireAspect > 0) {
+            entity.setSecondsOnFire(fireAspect * 4);
+        }
+
+        DamageSource damagesource = this.getSource();
         boolean flag = entity.hurt(damagesource, f);
         if (flag) {
-            float f1 = this.getKnockback(entity, damagesource);
-            if (f1 > 0.0F && entity instanceof LivingEntity livingentity) {
+            if (knockback > 0.0F && entity instanceof LivingEntity livingentity) {
                 livingentity.knockback(
-                        (double)(f1 * 0.5F),
+                        (double)(knockback * 0.5F),
                         (double) Mth.sin(this.getYRot() * (float) (Math.PI / 180.0)),
                         (double)(-Mth.cos(this.getYRot() * (float) (Math.PI / 180.0)))
                 );
                 this.setDeltaMovement(this.getDeltaMovement().multiply(0.6, 1.0, 0.6));
             }
 
-            if (this.level() instanceof ServerLevel serverlevel1) {
-                EnchantmentHelper.doPostAttackEffects(serverlevel1, entity, damagesource);
-            }
-
+            this.doEnchantDamageEffects(this, entity);
             this.setLastHurtMob(entity);
             this.playAttackSound();
         }

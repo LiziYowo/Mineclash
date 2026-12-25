@@ -1,11 +1,10 @@
 package org.liziyowo.mineclash;
 
+import net.minecraftforge.fml.common.Mod;
 import org.liziyowo.mineclash.util.StatusEffectUtils;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.monster.Vex;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.tick.EntityTickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import org.liziyowo.mineclash.datagen.CRDamageTypeTagsProvider;
 import org.liziyowo.mineclash.datagen.CREntityTypesProvider;
 import net.minecraft.tags.DamageTypeTags;
@@ -13,20 +12,19 @@ import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.event.entity.living.LivingChangeTargetEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import org.liziyowo.mineclash.entity.ai.WitchTargeting;
 import org.liziyowo.mineclash.entity.health.HealthLayer;
 import org.liziyowo.mineclash.entity.health.HealthLayerHost;
 import org.liziyowo.mineclash.entity.mob.*;
 
-@EventBusSubscriber(modid = MineClash.MODID/*,bus = EventBusSubscriber.Bus.MOD*/)
+@Mod.EventBusSubscriber(modid = MineClash.MODID)
 public class CREntityEvents {
     @SubscribeEvent
-    public static void onLivingIncomingDamage(LivingIncomingDamageEvent event){
+    public static void onLivingIncomingDamage(LivingHurtEvent event){
         float rawDamage = event.getAmount();
         float fixedDamage = rawDamage;
         Entity causer = event.getSource().getEntity();
@@ -62,13 +60,13 @@ public class CREntityEvents {
     }
 
     @SubscribeEvent
-    public static void preLivingDamage(LivingDamageEvent.Pre event){
+    public static void preLivingDamage(LivingDamageEvent event){
         Entity attacker = event.getSource().getEntity();
         Entity entity = event.getEntity();
         DamageSource source = event.getSource();
         // 受击者等级减伤必须先于生命层吸收，否则护盾/额外生命会按原始伤害扣除，
         // 而本体生命最后才除以等级倍率，导致两类生命受到的等级保护不一致。
-        float damage = (float) (event.getNewDamage() / CRLeveled.multiplier(entity));
+        float damage = (float) (event.getAmount() / CRLeveled.multiplier(entity));
         if (entity instanceof HealthLayerHost host) {
             float remaining = damage;
             for (HealthLayer layer : host.healthLayers()) {
@@ -96,9 +94,9 @@ public class CREntityEvents {
                 }
                 remaining -= amount;
             }
-            event.setNewDamage(remaining);
+            event.setAmount(remaining);
         } else {
-            event.setNewDamage(damage);
+            event.setAmount(damage);
         }
     }
 
@@ -116,18 +114,6 @@ public class CREntityEvents {
         }
     }
 
-    @SubscribeEvent
-    public static void onEntityTick(EntityTickEvent.Post event) {
-        if (event.getEntity().level().isClientSide) return;
-        if (!(event.getEntity() instanceof FallingBlockEntity falling)) return;
-
-        if (!falling.getPersistentData().getBoolean("SmashRisingBlock")) return;
-
-        if (falling.onGround() && falling.tickCount > 5) {
-            falling.discard();
-        }
-    }
-
     /**
      * 敌方索敌仲裁（{@link WitchTargeting}）：只仲裁“已经与女巫小队交战”的单位。
      * 近战在当前小队内换更近、可见、合法的女巫 / 骷髅；远程保持首先选中的目标（短暂遮挡宽限 60 tick）。
@@ -141,14 +127,14 @@ public class CREntityEvents {
         if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide()) {
             return;
         }
-        LivingEntity proposed = event.getNewAboutToBeSetTarget();
+        LivingEntity proposed = event.getNewTarget();
         if (proposed != null && mob instanceof ClashMob clashMob && !clashMob.canTargetByState(proposed)) {
-            event.setNewAboutToBeSetTarget(null);
+            event.setNewTarget(null);
             return;
         }
         LivingEntity chosen = WitchTargeting.choose(mob, proposed);
         if (chosen != proposed) {
-            event.setNewAboutToBeSetTarget(chosen);
+            event.setNewTarget(chosen);
         }
     }
 }

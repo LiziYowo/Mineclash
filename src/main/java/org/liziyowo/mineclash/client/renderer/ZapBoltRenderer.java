@@ -198,6 +198,6 @@ public final class ZapBoltRenderer {
 
     private static void vertex(VertexConsumer out, Matrix4f pose,
                                float r, float g, float bl, float alpha, Vec3 p) {
-        out.addVertex(pose, (float) p.x, (float) p.y, (float) p.z).setColor(r, g, bl, alpha);
+        out.vertex(pose, (float) p.x, (float) p.y, (float) p.z).color(r, g, bl, alpha).endVertex();
     }
 }

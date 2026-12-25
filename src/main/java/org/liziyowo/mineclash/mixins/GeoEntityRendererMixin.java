@@ -9,11 +9,12 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.util.FastColor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 import org.liziyowo.mineclash.CRVisualState;
 import org.liziyowo.mineclash.client.renderer.FrozenOverlay;
 import org.liziyowo.mineclash.client.renderer.RageScale;
@@ -66,14 +67,14 @@ public abstract class GeoEntityRendererMixin {
             "actuallyRender(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/entity/Entity;"
                     + "Lsoftware/bernie/geckolib/cache/object/BakedGeoModel;Lnet/minecraft/client/renderer/RenderType;"
                     + "Lnet/minecraft/client/renderer/MultiBufferSource;Lcom/mojang/blaze3d/vertex/VertexConsumer;"
-                    + "ZFIII)V";
+                    + "ZFIIFFFF)V";
 
-    @Inject(method = ACTUALLY_RENDER, at = @At("TAIL"), remap = false, require = 0)
+    @Inject(method = "actuallyRender", at = @At("TAIL"), remap = false, require = 0)
     @SuppressWarnings({"rawtypes", "unchecked"})
     private void mineclash$drawIceShell(PoseStack poseStack, Entity animatable, BakedGeoModel model,
                                         RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer,
                                         boolean isReRender, float partialTick, int packedLight, int packedOverlay,
-                                        int colour, CallbackInfo ci) {
+                                        float red, float green, float blue, float alpha, CallbackInfo ci) {
         // isReRender=true 是本方法自己发起的冰霜罩色重绘，必须跳过，否则无限递归
         if (isReRender || model == null || bufferSource == null) {
             return;
@@ -87,9 +88,14 @@ public abstract class GeoEntityRendererMixin {
         // 用实体自身贴图着色：本该透明的部位不会被染上蓝
         ResourceLocation texture = self.getTextureLocation(animatable);
         // 本体已用真实缓冲画完：用同一姿态叠一层淡蓝冰霜罩色（isReRender=true 防再进本注入点）
+        int frostColor = FrozenOverlay.FROST_COLOR;
         self.actuallyRender(poseStack, animatable, model, MineClashRenderTypes.tintShell(texture),
                 bufferSource, bufferSource.getBuffer(MineClashRenderTypes.tintShell(texture)),
-                true, partialTick, packedLight, OverlayTexture.NO_OVERLAY, FrozenOverlay.FROST_COLOR);
+                true, partialTick, packedLight, OverlayTexture.NO_OVERLAY,
+                FastColor.ARGB32.red(frostColor) / 255.0F,
+                FastColor.ARGB32.green(frostColor) / 255.0F,
+                FastColor.ARGB32.blue(frostColor) / 255.0F,
+                FastColor.ARGB32.alpha(frostColor) / 255.0F);
         // 冰壳位置按实体自身碰撞盒换算（royale 式，见 FrozenOverlay），不再量模型边界
         FrozenOverlay.renderIceShell(bufferSource.getBuffer(MineClashRenderTypes.ICE_RENDER_TYPE), living, packedLight);
     }
@@ -102,12 +108,12 @@ public abstract class GeoEntityRendererMixin {
      * 再画一遍拿到的就是同一姿态。不再做放大（旧版曾放大 8% 做成轮廓光晕），故壳层与本体重合、
      * 视觉上紧貼身体；用 {@code FULL_SKY} 让紫色在暗处也自发光。</p>
      */
-    @Inject(method = ACTUALLY_RENDER, at = @At("TAIL"), remap = false, require = 0)
+    @Inject(method = "actuallyRender", at = @At("TAIL"), remap = false, require = 0)
     @SuppressWarnings({"rawtypes", "unchecked"})
     private void mineclash$drawRageShell(PoseStack poseStack, Entity animatable, BakedGeoModel model,
                                          RenderType renderType, MultiBufferSource bufferSource, VertexConsumer buffer,
                                          boolean isReRender, float partialTick, int packedLight, int packedOverlay,
-                                         int colour, CallbackInfo ci) {
+                                         float red, float green, float blue, float alpha, CallbackInfo ci) {
         // isReRender=true 是本方法自己发起的紫色壳层重绘，必须跳过，否则无限递归
         if (isReRender || model == null || bufferSource == null) {
             return;
@@ -125,9 +131,14 @@ public abstract class GeoEntityRendererMixin {
         ResourceLocation texture = self.getTextureLocation(animatable);
         // 紧貼身体：原姿态直接重绘，不做任何放大
         poseStack.pushPose();
+        int rageColor = RageOverlay.color(rageAlpha);
         self.actuallyRender(poseStack, animatable, model, MineClashRenderTypes.tintShell(texture),
                 bufferSource, bufferSource.getBuffer(MineClashRenderTypes.tintShell(texture)),
-                true, partialTick, LightTexture.FULL_SKY, OverlayTexture.NO_OVERLAY, RageOverlay.color(rageAlpha));
+                true, partialTick, LightTexture.FULL_SKY, OverlayTexture.NO_OVERLAY,
+                FastColor.ARGB32.red(rageColor) / 255.0F,
+                FastColor.ARGB32.green(rageColor) / 255.0F,
+                FastColor.ARGB32.blue(rageColor) / 255.0F,
+                FastColor.ARGB32.alpha(rageColor) / 255.0F);
         poseStack.popPose();
     }
 }

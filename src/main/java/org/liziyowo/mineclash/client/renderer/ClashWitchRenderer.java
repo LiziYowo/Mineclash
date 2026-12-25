@@ -40,8 +40,8 @@ public class ClashWitchRenderer extends GeoEntityRenderer<ClashWitch> {
      * 供 {@link #postRender} 据动画后的手掌坐标把蓄力光球对齐到手上（否则只取固定偏移，会与动画脱节）。
      */
     @Override
-    public void preRender(PoseStack poseStack, ClashWitch animatable, BakedGeoModel model, @Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
-        super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
+    public void preRender(PoseStack poseStack, ClashWitch animatable, BakedGeoModel model, @Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+        super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
         this.getGeoModel().getBone("LeftArm").ifPresent(b -> b.setTrackingMatrices(true));
     }
 
@@ -51,8 +51,8 @@ public class ClashWitchRenderer extends GeoEntityRenderer<ClashWitch> {
      * 随攻击动画旋转而摆动；放在手臂网格之外，避免光球被包在手臂里被深度遮挡裁掉而“不渲染”。
      */
     @Override
-    public void postRender(PoseStack poseStack, ClashWitch animatable, BakedGeoModel model, @Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, int colour) {
-        super.postRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
+    public void postRender(PoseStack poseStack, ClashWitch animatable, BakedGeoModel model, @Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+        super.postRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
         this.getGeoModel().getBone("LeftArm").ifPresent(arm -> {
             Matrix4f world = arm.getWorldSpaceMatrix();
             Vector4f palm = world.transform(new Vector4f(0.0F, -11.5F, 0.0F, 1.0F));

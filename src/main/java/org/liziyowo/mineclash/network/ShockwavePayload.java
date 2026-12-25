@@ -1,10 +1,6 @@
 package org.liziyowo.mineclash.network;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import org.liziyowo.mineclash.MineClash;
+import net.minecraft.network.FriendlyByteBuf;
 
 /**
  * 服务端 → 客户端：超级骑士等「砸地」攻击落地的白色冲击波。
@@ -17,23 +13,18 @@ import org.liziyowo.mineclash.MineClash;
  * @param maxRadius 冲击波扩散到的最大半径（格）
  * @param lifeTicks 冲击波存活 tick 数
  */
-public record ShockwavePayload(float x, float y, float z, float maxRadius, int lifeTicks)
-        implements CustomPacketPayload {
+public record ShockwavePayload(float x, float y, float z, float maxRadius, int lifeTicks) {
 
-    public static final Type<ShockwavePayload> TYPE = new Type<>(MineClash.prefix("shockwave"));
+    public void encode(FriendlyByteBuf buf) {
+        buf.writeFloat(x);
+        buf.writeFloat(y);
+        buf.writeFloat(z);
+        buf.writeFloat(maxRadius);
+        buf.writeVarInt(lifeTicks);
+    }
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, ShockwavePayload> STREAM_CODEC =
-            StreamCodec.composite(
-                    ByteBufCodecs.FLOAT, ShockwavePayload::x,
-                    ByteBufCodecs.FLOAT, ShockwavePayload::y,
-                    ByteBufCodecs.FLOAT, ShockwavePayload::z,
-                    ByteBufCodecs.FLOAT, ShockwavePayload::maxRadius,
-                    ByteBufCodecs.VAR_INT, ShockwavePayload::lifeTicks,
-                    ShockwavePayload::new
-            );
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public static ShockwavePayload decode(FriendlyByteBuf buf) {
+        return new ShockwavePayload(buf.readFloat(), buf.readFloat(), buf.readFloat(),
+                buf.readFloat(), buf.readVarInt());
     }
 }

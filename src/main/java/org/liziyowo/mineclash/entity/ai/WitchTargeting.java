@@ -57,8 +57,9 @@ public final class WitchTargeting {
         if (entity instanceof ClashWitch witch) {
             return witch.getUUID();
         }
-        if (entity instanceof SkeletonServant servant && servant.getOwner() instanceof net.minecraft.world.entity.Entity owner) {
-            return owner.getUUID();
+        if (entity instanceof SkeletonServant servant) {
+            net.minecraft.world.entity.Entity owner = servant.getOwner();
+            return owner == null ? null : owner.getUUID();
         }
         return null;
     }

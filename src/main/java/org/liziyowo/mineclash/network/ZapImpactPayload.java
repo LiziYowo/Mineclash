@@ -1,10 +1,6 @@
 package org.liziyowo.mineclash.network;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import org.liziyowo.mineclash.MineClash;
+import net.minecraft.network.FriendlyByteBuf;
 
 /**
  * 服务端 → 客户端：电击车命中瞬间的命中特效。
@@ -16,21 +12,16 @@ import org.liziyowo.mineclash.MineClash;
  * @param sizeScale 整体尺寸缩放（越接近 1 越大）
  * @param lifeTicks 存活 tick 数
  */
-public record ZapImpactPayload(int sourceId, int targetId, float sizeScale, int lifeTicks) implements CustomPacketPayload {
+public record ZapImpactPayload(int sourceId, int targetId, float sizeScale, int lifeTicks) {
 
-    public static final Type<ZapImpactPayload> TYPE = new Type<>(MineClash.prefix("zap_impact"));
+    public void encode(FriendlyByteBuf buf) {
+        buf.writeVarInt(sourceId);
+        buf.writeVarInt(targetId);
+        buf.writeFloat(sizeScale);
+        buf.writeVarInt(lifeTicks);
+    }
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, ZapImpactPayload> STREAM_CODEC =
-            StreamCodec.composite(
-                    ByteBufCodecs.VAR_INT, ZapImpactPayload::sourceId,
-                    ByteBufCodecs.VAR_INT, ZapImpactPayload::targetId,
-                    ByteBufCodecs.FLOAT, ZapImpactPayload::sizeScale,
-                    ByteBufCodecs.VAR_INT, ZapImpactPayload::lifeTicks,
-                    ZapImpactPayload::new
-            );
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public static ZapImpactPayload decode(FriendlyByteBuf buf) {
+        return new ZapImpactPayload(buf.readVarInt(), buf.readVarInt(), buf.readFloat(), buf.readVarInt());
     }
 }

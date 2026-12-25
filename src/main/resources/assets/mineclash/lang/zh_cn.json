@@ -84,5 +84,7 @@
   "screen.mineclash.editor.on": "开启",
   "screen.mineclash.editor.title": "正在编辑: %s",
   "attribute.name.mineclash.shield_health": "护盾生命值",
-  "attribute.name.mineclash.excess_health_ratio": "过量生命比例"
+  "attribute.name.mineclash.excess_health_ratio": "过量生命比例",
+  "attribute.name.mineclash.attack_range": "攻击距离",
+  "attribute.name.mineclash.step_height": "跨步高度"
 }

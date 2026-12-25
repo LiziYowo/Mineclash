@@ -80,7 +80,7 @@ public class PekkaGlowLayer extends GeoRenderLayer<Pekka> {
                               VertexConsumer glowBuffer, float partialTick, int packedOverlay, int alpha) {
         getRenderer().reRender(model, poseStack, bufferSource, animatable, GLOW_TYPE, glowBuffer,
                 partialTick, LightTexture.FULL_SKY, packedOverlay,
-                FastColor.ARGB32.color(alpha, GLOW_RED, GLOW_GREEN, GLOW_BLUE));
+                GLOW_RED / 255.0F, GLOW_GREEN / 255.0F, GLOW_BLUE / 255.0F, alpha / 255.0F);
     }
 
     /**

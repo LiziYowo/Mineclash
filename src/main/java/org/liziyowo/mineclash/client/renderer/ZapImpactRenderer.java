@@ -57,7 +57,8 @@ public final class ZapImpactRenderer {
      */
     public static void spawn(int sourceId, int targetId, double sizeScale, int lifeTicks) {
         Minecraft mc = Minecraft.getInstance();
-        if (!(mc.level instanceof ClientLevel level)) {
+        ClientLevel level = mc.level;
+        if (level == null) {
             return;
         }
         Entity entity = level.getEntity(targetId);
@@ -264,6 +265,6 @@ public final class ZapImpactRenderer {
 
     private static void vertex(VertexConsumer out, Matrix4f pose,
                                float r, float g, float bl, float alpha, Vec3 p) {
-        out.addVertex(pose, (float) p.x, (float) p.y, (float) p.z).setColor(r, g, bl, alpha);
+        out.vertex(pose, (float) p.x, (float) p.y, (float) p.z).color(r, g, bl, alpha).endVertex();
     }
 }

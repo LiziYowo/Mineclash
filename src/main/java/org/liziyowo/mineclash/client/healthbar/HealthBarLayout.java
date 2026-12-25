@@ -4,7 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.ChatFormatting;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Team;
 import org.joml.Quaternionf;
 import org.liziyowo.mineclash.CRConfig;
 import org.liziyowo.mineclash.CRLeveled;
@@ -362,7 +362,7 @@ public final class HealthBarLayout {
     }
 
     private static Integer getTeamColor(LivingEntity livingEntity) {
-        PlayerTeam team = livingEntity.getTeam();
+        Team team = livingEntity.getTeam();
         if (team == null) {
             return null;
         }

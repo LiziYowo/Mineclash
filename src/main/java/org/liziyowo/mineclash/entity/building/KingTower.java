@@ -107,7 +107,7 @@ public class KingTower extends Building{
 
             Entity entity = entry.type().create(level());
             if (entity instanceof Mob mob){
-                mob.finalizeSpawn(serverLevel,level().getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.MOB_SUMMONED,null);
+        mob.finalizeSpawn(serverLevel,level().getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.MOB_SUMMONED,null,null);
                 mob.saveWithoutId(tag);
             }
             tag.putString("id", EntityType.getKey(entry.type()).toString());
@@ -158,12 +158,14 @@ public class KingTower extends Building{
                         Vec3 pos = new Vec3(spawnX,spawnY,spawnZ);
                         entity.moveTo(pos);
                         TeamUtils.addEntitiesToTeam(entity.getSelfAndPassengers().toList(),this);
-                        entity.playSound(SoundEvents.TRIAL_SPAWNER_SPAWN_MOB,2f,1f);
+                        // 1.20.1 没有 trial spawner 音效，用幻术师施法音效替代
+                        entity.playSound(SoundEvents.EVOKER_CAST_SPELL,2f,1f);
                         if (entity instanceof Mob mob){
                             mob.playAmbientSound();
                         }
                         serverLevel.sendParticles(ParticleTypes.FLAME, spawnX,spawnY+0.5,spawnZ,20,0.4,0.3,0.4,0.02);
-                        serverLevel.sendParticles(ParticleTypes.TRIAL_SPAWNER_DETECTED_PLAYER, spawnX, spawnY + 0.5, spawnZ, 40,0.2, 2.0, 0.2, 0.05);
+                        // 1.20.1 没有 trial spawner 检测粒子，用附魔粒子替代
+                        serverLevel.sendParticles(ParticleTypes.ENCHANT, spawnX, spawnY + 0.5, spawnZ, 40,0.2, 2.0, 0.2, 0.05);
                         serverLevel.addFreshEntityWithPassengers(entity);
                     }
                 }

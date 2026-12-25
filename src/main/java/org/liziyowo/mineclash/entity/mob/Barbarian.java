@@ -20,6 +20,6 @@ public class Barbarian extends AbstractBarbarian{
     @Override
     protected void onSuccessfulAttack() {
         super.onSuccessfulAttack();
-        if (evolved()) this.addEffect(new MobEffectInstance(CREffects.RAGE, 5 * 20));
+        if (evolved()) this.addEffect(new MobEffectInstance(CREffects.RAGE.get(), 5 * 20));
     }
 }

@@ -7,7 +7,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.network.PacketDistributor;
+import org.liziyowo.mineclash.network.CRPayloads;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
@@ -15,10 +15,11 @@ import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.network.ZapBoltPayload;
 import org.liziyowo.mineclash.network.ZapImpactPayload;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.*;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.*;
 import software.bernie.geckolib.util.GeckoLibUtil;
+import software.bernie.geckolib.core.object.PlayState;
 
 public class Zappies extends ClashMob {
     /**
@@ -59,12 +60,12 @@ public class Zappies extends ClashMob {
 
     public void performRangedAttack(LivingEntity target) {
         if (target.hurt(CRDamageSources.mobElectric(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE))) {
-            target.addEffect(new MobEffectInstance(CREffects.STUN, 10));
+            target.addEffect(new MobEffectInstance(CREffects.STUN.get(), 10));
         }
         this.playSound(CRSoundEvents.ZAP_ATTACK.get());
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(this,
+        CRPayloads.sendToPlayersTrackingEntityAndSelf(this,
                 new ZapBoltPayload(this.getId(), target.getId(), 10, 0.075F));
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(this,
+        CRPayloads.sendToPlayersTrackingEntityAndSelf(this,
                 new ZapImpactPayload(this.getId(), target.getId(), 0.15F, 6));
     }
 

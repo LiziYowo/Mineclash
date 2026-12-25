@@ -47,10 +47,10 @@ public abstract class EntityClashUnitMixin extends Entity implements ClashUnitDa
     }
 
     @Inject(method = "defineSynchedData", at = @At("TAIL"))
-    private void mineclash$defineClashUnitData(SynchedEntityData.Builder builder, CallbackInfo ci) {
-        builder.define(MINECLASH_EVOLVED, false);
-        builder.define(MINECLASH_HEROIC, false);
-        builder.define(MINECLASH_BOOSTED, false);
+    private void mineclash$defineClashUnitData(CallbackInfo ci) {
+        this.getEntityData().define(MINECLASH_EVOLVED, false);
+        this.getEntityData().define(MINECLASH_HEROIC, false);
+        this.getEntityData().define(MINECLASH_BOOSTED, false);
     }
 
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))

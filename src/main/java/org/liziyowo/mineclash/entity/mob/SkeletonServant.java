@@ -13,8 +13,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.scores.PlayerTeam;
-import net.neoforged.neoforge.fluids.FluidType;
+import net.minecraft.world.scores.Team;
+import net.minecraftforge.fluids.FluidType;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRSoundEvents;
@@ -24,10 +24,10 @@ import org.liziyowo.mineclash.entity.ai.FollowSummonerGoal;
 import org.liziyowo.mineclash.entity.ai.SummonOrders;
 import org.liziyowo.mineclash.unit.ClashUnit;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animation.AnimationState;
-import software.bernie.geckolib.animation.PlayState;
-import software.bernie.geckolib.animation.RawAnimation;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.core.object.PlayState;
+import software.bernie.geckolib.core.animation.RawAnimation;
 
 import java.util.UUID;
 
@@ -61,11 +61,11 @@ public class SkeletonServant extends AbstractClashSkeleton {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(SHADOW,false);
-        builder.define(WITCH_HEALER,false);
-        builder.define(EVO_ARMY,false);
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(SHADOW,false);
+        this.entityData.define(WITCH_HEALER,false);
+        this.entityData.define(EVO_ARMY,false);
     }
 
     @Override
@@ -245,7 +245,7 @@ public class SkeletonServant extends AbstractClashSkeleton {
     }
 
     @Override
-    public @Nullable PlayerTeam getTeam() {
+    public @Nullable Team getTeam() {
         Entity owner = getOwner();
         return owner != null ? owner.getTeam() : super.getTeam();
     }

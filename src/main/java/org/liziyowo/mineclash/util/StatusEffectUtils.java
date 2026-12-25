@@ -13,11 +13,11 @@ public final class StatusEffectUtils {
     }
 
     public static boolean isFrozen(LivingEntity entity) {
-        return entity != null && entity.hasEffect(CREffects.FREEZE);
+        return entity != null && entity.hasEffect(CREffects.FREEZE.get());
     }
 
     public static boolean isStunned(LivingEntity entity) {
-        return entity != null && entity.hasEffect(CREffects.STUN);
+        return entity != null && entity.hasEffect(CREffects.STUN.get());
     }
 
     /**
@@ -40,6 +40,6 @@ public final class StatusEffectUtils {
         if (entity.level().isClientSide) {
             return;
         }
-        entity.removeEffect(CREffects.FREEZE);
+        entity.removeEffect(CREffects.FREEZE.get());
     }
 }

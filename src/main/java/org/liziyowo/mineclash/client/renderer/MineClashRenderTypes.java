@@ -25,6 +25,8 @@ public final class MineClashRenderTypes extends RenderStateShard {
                     DefaultVertexFormat.POSITION_TEX_COLOR,
                     VertexFormat.Mode.QUADS,
                     786432,
+                    false,
+                    false,
                     RenderType.CompositeState.builder()
                             .setShaderState(HEALTH_BAR_SHADER)
                             .setTextureState(new TextureStateShard(texture, false, false))
@@ -46,6 +48,8 @@ public final class MineClashRenderTypes extends RenderStateShard {
                     DefaultVertexFormat.POSITION_TEX_COLOR,
                     VertexFormat.Mode.QUADS,
                     4096,
+                    false,
+                    false,
                     RenderType.CompositeState.builder()
                             .setShaderState(BADGE_SILHOUETTE_SHADER)
                             .setTextureState(new TextureStateShard(texture, false, false))
@@ -116,6 +120,8 @@ public final class MineClashRenderTypes extends RenderStateShard {
             DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.QUADS,
             4096,
+            false,
+            false,
             RenderType.CompositeState.builder()
                     .setShaderState(POSITION_COLOR_SHADER)
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
@@ -130,6 +136,8 @@ public final class MineClashRenderTypes extends RenderStateShard {
             DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.QUADS,
             8192,
+            false,
+            false,
             RenderType.CompositeState.builder()
                     .setShaderState(POSITION_COLOR_SHADER)
                     .setTransparencyState(ADDITIVE_TRANSPARENCY)
@@ -144,6 +152,8 @@ public final class MineClashRenderTypes extends RenderStateShard {
             DefaultVertexFormat.POSITION_COLOR,
             VertexFormat.Mode.QUADS,
             4096,
+            false,
+            false,
             RenderType.CompositeState.builder()
                     .setShaderState(POSITION_COLOR_SHADER)
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)

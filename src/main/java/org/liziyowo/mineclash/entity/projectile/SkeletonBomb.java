@@ -29,9 +29,10 @@ import org.liziyowo.mineclash.combat.RangedLaunch;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.unit.ClashUnit;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.*;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.*;
 import software.bernie.geckolib.util.GeckoLibUtil;
+import software.bernie.geckolib.core.object.PlayState;
 
 /**
  * 炸弹人抛出的炸弹。
@@ -111,8 +112,8 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     }
 
     @Override
-    protected double getDefaultGravity() {
-        return THROW_GRAVITY;
+    protected float getGravity() {
+        return (float) THROW_GRAVITY;
     }
 
     @Override
@@ -142,8 +143,8 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        builder.define(BOUNCES_LEFT, 0);
+    protected void defineSynchedData() {
+        this.entityData.define(BOUNCES_LEFT, 0);
     }
 
     public int getBouncesLeft() {

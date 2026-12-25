@@ -20,7 +20,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
+import org.liziyowo.mineclash.network.CRPayloads;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.combat.AimMode;
@@ -33,12 +33,13 @@ import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.network.CameraShakePayload;
 import org.liziyowo.mineclash.network.ShockwavePayload;
 import org.liziyowo.mineclash.util.SplashUtils;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animation.*;
-import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animation.*;
+import software.bernie.geckolib.core.animation.AnimationState;
 
 import java.util.EnumSet;
 import java.util.List;
+import software.bernie.geckolib.core.object.PlayState;
 
 public class MegaKnight extends ClashMob{
     private GenericAttackGoal meleeGoal;
@@ -101,9 +102,9 @@ public class MegaKnight extends ClashMob{
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(JUMPING, false);
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(JUMPING, false);
     }
 
     @Override
@@ -207,7 +208,7 @@ public class MegaKnight extends ClashMob{
                                 entity -> {
                                     float amount = (float) (megaKnight.getAttributeValue(Attributes.ATTACK_DAMAGE) * 2.0f);
                                     if (entity instanceof ServerPlayer player) {
-                                        player.disableShield();
+                                        player.disableShield(true);
                                         CameraShakePayload.sendToPlayer(player, 10.0F, 20);
                                     }
                                     entity.hurt(CRDamageSources.heavyAttack(megaKnight), amount);
@@ -239,7 +240,7 @@ public class MegaKnight extends ClashMob{
                                         0.1
                                 );
                             }
-                            PacketDistributor.sendToPlayersTrackingEntityAndSelf(megaKnight,
+                            CRPayloads.sendToPlayersTrackingEntityAndSelf(megaKnight,
                                     new ShockwavePayload(
                                             (float) megaKnight.getX(),
                                             (float) megaKnight.getY(),

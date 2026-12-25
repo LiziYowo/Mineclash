@@ -6,11 +6,11 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.SpawnEggItem;
-import net.neoforged.neoforge.client.model.generators.ItemModelBuilder;
-import net.neoforged.neoforge.client.model.generators.ItemModelProvider;
-import net.neoforged.neoforge.client.model.generators.loaders.ItemLayerModelBuilder;
-import net.neoforged.neoforge.common.data.ExistingFileHelper;
-import net.neoforged.neoforge.registries.DeferredHolder;
+import net.minecraftforge.client.model.generators.ItemModelBuilder;
+import net.minecraftforge.client.model.generators.ItemModelProvider;
+import net.minecraftforge.client.model.generators.loaders.ItemLayerModelBuilder;
+import net.minecraftforge.common.data.ExistingFileHelper;
+import net.minecraftforge.registries.RegistryObject;
 
 public class CRItemModelProvider extends ItemModelProvider {
     public CRItemModelProvider(PackOutput output, ExistingFileHelper existingFileHelper) {
@@ -19,7 +19,7 @@ public class CRItemModelProvider extends ItemModelProvider {
 
     @Override
     protected void registerModels() {
-        for (DeferredHolder<Item, ?> item : CREntities.SPAWN_EGGS.getEntries()) {
+        for (RegistryObject<?> item : CREntities.SPAWN_EGGS.getEntries()) {
             if (item.get() instanceof SpawnEggItem) {
                 getBuilder(item.getId().getPath()).parent(getExistingFile(ResourceLocation.withDefaultNamespace("item/template_spawn_egg")));
             }

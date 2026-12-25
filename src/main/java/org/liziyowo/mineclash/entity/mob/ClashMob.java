@@ -19,12 +19,13 @@ import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.unit.ClashUnit;
 import org.liziyowo.mineclash.unit.ClashMobDefinitions;
 import org.liziyowo.mineclash.util.TargetUtils;
-import software.bernie.geckolib.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.*;
-import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.*;
+import software.bernie.geckolib.core.animation.AnimationState;
 import software.bernie.geckolib.util.GeckoLibUtil;
+import software.bernie.geckolib.core.object.PlayState;
 
 public abstract class ClashMob extends PathfinderMob implements GeoEntity, ClashUnit {
 
@@ -57,9 +58,9 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity, Clash
         }
     }
 
-    /** 攻击距离统一由原版 {@code player.entity_interaction_range} 属性决定。 */
+    /** 攻击距离统一由 {@code mineclash:attack_range} 属性决定（1.20.1 对 entity_interaction_range 的替代）。 */
     public double interactionRange() {
-        return this.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE);
+        return this.getAttributeValue(CRAttributes.ATTACK_RANGE.get());
     }
 
     /**
@@ -87,12 +88,12 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity, Clash
 
     /** 护盾上限（{@code mineclash:shield_health} 属性）。 */
     public float shieldHealthMax() {
-        return (float) this.getAttributeValue(CRAttributes.SHIELD_HEALTH);
+        return (float) this.getAttributeValue(CRAttributes.SHIELD_HEALTH.get());
     }
 
     /** 过量生命上限相对最大生命值的比例（{@code mineclash:excess_health_ratio} 属性）。 */
     public float excessHealthRatio() {
-        return (float) this.getAttributeValue(CRAttributes.EXCESS_HEALTH_RATIO);
+        return (float) this.getAttributeValue(CRAttributes.EXCESS_HEALTH_RATIO.get());
     }
 
     /**
@@ -144,7 +145,6 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity, Clash
         return name;
     }
 
-    @Override
     protected void playAttackSound() {
         if (getAttackSound() != null) this.playSound(getAttackSound(),1.0f,1.0f);
         if (getHitSound() != null) this.playSound(getHitSound(),1.0F,random.nextFloat()*0.4F + 0.8F);

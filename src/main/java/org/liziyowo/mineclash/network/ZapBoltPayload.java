@@ -1,10 +1,6 @@
 package org.liziyowo.mineclash.network;
 
-import net.minecraft.network.RegistryFriendlyByteBuf;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import org.liziyowo.mineclash.MineClash;
+import net.minecraft.network.FriendlyByteBuf;
 
 /**
  * 服务端 → 客户端：电击车命中瞬间的电弧视觉。
@@ -17,21 +13,16 @@ import org.liziyowo.mineclash.MineClash;
  * @param lifeTicks 电弧存活 tick 数
  * @param width     主干光晕层宽度（格），其余两层与分叉按比例派生
  */
-public record ZapBoltPayload(int sourceId, int targetId, int lifeTicks, float width) implements CustomPacketPayload {
+public record ZapBoltPayload(int sourceId, int targetId, int lifeTicks, float width) {
 
-    public static final Type<ZapBoltPayload> TYPE = new Type<>(MineClash.prefix("zap_bolt"));
+    public void encode(FriendlyByteBuf buf) {
+        buf.writeVarInt(sourceId);
+        buf.writeVarInt(targetId);
+        buf.writeVarInt(lifeTicks);
+        buf.writeFloat(width);
+    }
 
-    public static final StreamCodec<RegistryFriendlyByteBuf, ZapBoltPayload> STREAM_CODEC =
-            StreamCodec.composite(
-                    ByteBufCodecs.VAR_INT, ZapBoltPayload::sourceId,
-                    ByteBufCodecs.VAR_INT, ZapBoltPayload::targetId,
-                    ByteBufCodecs.VAR_INT, ZapBoltPayload::lifeTicks,
-                    ByteBufCodecs.FLOAT, ZapBoltPayload::width,
-                    ZapBoltPayload::new
-            );
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public static ZapBoltPayload decode(FriendlyByteBuf buf) {
+        return new ZapBoltPayload(buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readFloat());
     }
 }

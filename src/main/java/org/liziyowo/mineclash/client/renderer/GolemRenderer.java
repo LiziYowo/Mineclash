@@ -3,14 +3,17 @@ package org.liziyowo.mineclash.client.renderer;
 import org.liziyowo.mineclash.MineClash;
 import org.liziyowo.mineclash.entity.mob.Golem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
-import software.bernie.geckolib.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
 import software.bernie.geckolib.cache.object.BakedGeoModel;
 import software.bernie.geckolib.model.GeoModel;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 
 public class GolemRenderer extends GeoEntityRenderer<Golem> {
+    private final float baseShadowRadius;
+
     public GolemRenderer(EntityRendererProvider.Context renderManager) {
         super(renderManager, new GeoModel() {
             @Override
@@ -28,6 +31,7 @@ public class GolemRenderer extends GeoEntityRenderer<Golem> {
                 return MineClash.getAnimationLocation("golem");
             }
         });
+        this.baseShadowRadius = this.shadowRadius;
     }
 
     @Override
@@ -36,7 +40,8 @@ public class GolemRenderer extends GeoEntityRenderer<Golem> {
     }
 
     @Override
-    protected float getShadowRadius(Golem entity) {
-        return entity.getSize() * super.getShadowRadius(entity);
+    public void render(Golem entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
+        this.shadowRadius = entity.getSize() * this.baseShadowRadius;
+        super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
     }
 }

@@ -15,7 +15,7 @@ import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL13;
@@ -191,8 +191,8 @@ public final class VolumetricVfxRenderer {
         }
 
         Vec3 camera = event.getCamera().getPosition();
-        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        Matrix4f modelView = event.getModelViewMatrix();
+        float partial = event.getPartialTick();
+        Matrix4f modelView = event.getPoseStack().last().pose();
         Frustum frustum = event.getFrustum();
         long now = mc.level.getGameTime();
         float time = (float) now + partial;
@@ -479,19 +479,20 @@ public final class VolumetricVfxRenderer {
     /** 向外绕序的闭合六面；前向剔除后只剩退出面被光栅化。 */
     private static void cube(Vec3 lo, Vec3 hi) {
         double x = lo.x, y = lo.y, z = lo.z, X = hi.x, Y = hi.y, Z = hi.z;
-        BufferBuilder builder = RenderSystem.renderThreadTesselator().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
+        BufferBuilder builder = RenderSystem.renderThreadTesselator().getBuilder();
+        builder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
         quad(builder, x, y, z, x, Y, z, X, Y, z, X, y, z); // -Z
         quad(builder, x, y, Z, X, y, Z, X, Y, Z, x, Y, Z); // +Z
         quad(builder, x, y, z, x, y, Z, x, Y, Z, x, Y, z); // -X
         quad(builder, X, y, z, X, Y, z, X, Y, Z, X, y, Z); // +X
         quad(builder, x, y, z, X, y, z, X, y, Z, x, y, Z); // -Y
         quad(builder, x, Y, z, x, Y, Z, X, Y, Z, X, Y, z); // +Y
-        BufferUploader.drawWithShader(builder.buildOrThrow());
+        BufferUploader.drawWithShader(builder.end());
     }
 
     private static void quad(BufferBuilder builder, double... xyz) {
         for (int i = 0; i < 12; i += 3) {
-            builder.addVertex((float) xyz[i], (float) xyz[i + 1], (float) xyz[i + 2]);
+            builder.vertex((float) xyz[i], (float) xyz[i + 1], (float) xyz[i + 2]).endVertex();
         }
     }
 

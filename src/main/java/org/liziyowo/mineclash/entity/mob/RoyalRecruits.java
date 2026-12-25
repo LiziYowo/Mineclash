@@ -10,20 +10,21 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.liziyowo.mineclash.CRDamageSources;
+import org.liziyowo.mineclash.CRAttributes;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
 import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animation.*;
-import software.bernie.geckolib.animation.AnimationState;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animation.*;
+import software.bernie.geckolib.core.animation.AnimationState;
+import software.bernie.geckolib.core.object.PlayState;
 
 public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
 
@@ -32,7 +33,6 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
     https://clashroyale.fandom.com/wiki/Royal_Recruits/Evolution
     */
 
-    private static final AttributeModifier CHARGE_MODIFIER = new AttributeModifier(ResourceLocation.withDefaultNamespace("charge"), 0.8, AttributeModifier.Operation.ADD_VALUE);
     private static final EntityDataAccessor<Boolean> CHARGING = SynchedEntityData.defineId(RoyalRecruits.class, EntityDataSerializers.BOOLEAN);
     private static final int CHARGE_PREPARE_TICKS = 30;
     public int preChargeTicks = 0;
@@ -82,9 +82,9 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(CHARGING, false);
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(CHARGING, false);
     }
 
     @Override
@@ -106,7 +106,7 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
     protected void onSuccessfulAttack() {
         if (this.isCharging()){
             this.entityData.set(CHARGING, false);
-            this.getAttribute(Attributes.STEP_HEIGHT).removeModifier(CHARGE_MODIFIER);
+            this.setChargingStepHeight(false);
         }
         super.onSuccessfulAttack();
     }
@@ -126,7 +126,7 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
                 if (preChargeTicks++ >= CHARGE_PREPARE_TICKS){
                     this.entityData.set(CHARGING, true);
                     this.preChargeTicks = 0;
-                    this.getAttribute(Attributes.STEP_HEIGHT).addTransientModifier(CHARGE_MODIFIER);
+                    this.setChargingStepHeight(true);
                     this.playSound(CRSoundEvents.RECRUITS_CHARGE.get(),1.0F,1.0F);
                 }
             } else if (preChargeTicks > 0) {
@@ -134,11 +134,11 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
             }
 
         }
-        if (this.hasEffect(CREffects.STUN)){
+        if (this.hasEffect(CREffects.STUN.get())){
             this.entityData.set(CHARGING, false);
             this.preChargeTicks = 0;
             this.setDeltaMovement(Vec3.ZERO);
-            this.getAttribute(Attributes.STEP_HEIGHT).removeModifier(CHARGE_MODIFIER);
+            this.setChargingStepHeight(false);
         }
         if(level().isClientSide() && isCharging()){
             double x = getRandomX(0.8) ;
@@ -147,6 +147,11 @@ public class RoyalRecruits extends ClashMeleeMob implements HealthLayerHooks {
             level().addParticle(ParticleTypes.ANGRY_VILLAGER,x,y,z,0, random.nextDouble(),0);
         }
         super.tick();
+    }
+
+    private void setChargingStepHeight(boolean charging) {
+        float base = (float) this.getAttributeValue(CRAttributes.STEP_HEIGHT.get());
+        this.setMaxUpStep(charging ? base + 0.8F : base);
     }
 
     @Override

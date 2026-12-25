@@ -17,8 +17,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.scores.PlayerTeam;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraft.world.scores.Team;
+import org.liziyowo.mineclash.network.CRPayloads;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRDamageSources;
@@ -27,8 +27,8 @@ import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.liziyowo.mineclash.entity.mob.ClashWitch;
 import org.liziyowo.mineclash.network.MagicBallExplosionPayload;
 import software.bernie.geckolib.animatable.GeoEntity;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.AnimatableManager;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.List;
@@ -48,7 +48,7 @@ public class MagicBall extends AbstractHurtingProjectile implements GeoEntity {
     }
 
     public MagicBall(LivingEntity owner, Vec3 movement, Level level){
-        super(CREntities.MAGIC_BALL.get(),owner,movement, level);
+        super(CREntities.MAGIC_BALL.get(),owner,movement.x,movement.y,movement.z, level);
     }
 
     /**
@@ -94,7 +94,7 @@ public class MagicBall extends AbstractHurtingProjectile implements GeoEntity {
         SplashUtils.forEachEnemyInSphere(this, center, getSplashRadius(),
                 entity -> entity.hurt(CRDamageSources.spellMagic(this, this.getOwner()), damage));
         this.playSound(CRSoundEvents.WITCH_MAGIC_HIT.get(),1.0f,0.8f+random.nextFloat()*0.4f);
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(this,
+        CRPayloads.sendToPlayersTrackingEntityAndSelf(this,
                 new MagicBallExplosionPayload((float) center.x, (float) center.y, (float) center.z,
                         this.getSplashRadius(), this.ownerEvolved()));
         this.discard();
@@ -108,7 +108,7 @@ public class MagicBall extends AbstractHurtingProjectile implements GeoEntity {
                 // 把弹体挪到真正的命中点再处理命中。否则高速飞行时爆炸位置还是本 tick 的起点，
                 // 会落在目标前方接近一个 tick 位移的距离上，溅射范围可能够不到目标。
                 this.setPos(entityHit.getLocation());
-                this.hitTargetOrDeflectSelf(entityHit);
+                this.onHit(entityHit);
                 return;
             }
         }
@@ -220,13 +220,13 @@ public class MagicBall extends AbstractHurtingProjectile implements GeoEntity {
     }
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(SPLASH_RADIUS, 1.0F);
+    protected void defineSynchedData() {
+        super.defineSynchedData();
+        this.entityData.define(SPLASH_RADIUS, 1.0F);
     }
 
     @Override
-    public @Nullable PlayerTeam getTeam() {
+    public @Nullable Team getTeam() {
         return this.getOwner() == null ? super.getTeam() : getOwner().getTeam();
     }
 

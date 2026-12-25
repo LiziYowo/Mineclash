@@ -8,8 +8,8 @@ import net.minecraft.util.FastColor;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
  * 「冰冻」状态共用的视觉常量与渲染入口（参考 royale-spells）。
@@ -119,12 +119,13 @@ public final class FrozenOverlay {
                 {0.0F, 1.0F}
         };
         for (int i = 0; i < 4; i++) {
-            consumer.addVertex(corners[i][0], corners[i][1], corners[i][2])
-                    .setColor(ICE_COLOR)
-                    .setUv(uv[i][0], uv[i][1])
-                    .setOverlay(OverlayTexture.NO_OVERLAY)
-                    .setLight(packedLight)
-                    .setNormal(nx, ny, nz);
+            consumer.vertex(corners[i][0], corners[i][1], corners[i][2])
+                    .color(ICE_COLOR)
+                    .uv(uv[i][0], uv[i][1])
+                    .overlayCoords(OverlayTexture.NO_OVERLAY)
+                    .uv2(packedLight)
+                    .normal(nx, ny, nz)
+                    .endVertex();
         }
     }
 }

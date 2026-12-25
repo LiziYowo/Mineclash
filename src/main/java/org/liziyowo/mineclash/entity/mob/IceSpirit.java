@@ -30,10 +30,11 @@ import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.IceBlast;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.util.SplashUtils;
-import software.bernie.geckolib.animatable.GeoAnimatable;
-import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
-import software.bernie.geckolib.animation.*;
+import software.bernie.geckolib.core.animatable.GeoAnimatable;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.*;
 import software.bernie.geckolib.util.GeckoLibUtil;
+import software.bernie.geckolib.core.object.PlayState;
 
 public class IceSpirit extends ClashMob {
 
@@ -137,7 +138,7 @@ public class IceSpirit extends ClashMob {
                     entity -> !entity.isAlliedTo(this),
                     entity -> {
                         if (entity.hurt(CRDamageSources.mobFreeze(this), attackDamage)) {
-                            entity.addEffect(new MobEffectInstance(CREffects.FREEZE, IceBlast.FREEZE_TICKS));
+                            entity.addEffect(new MobEffectInstance(CREffects.FREEZE.get(), IceBlast.FREEZE_TICKS));
                         }
                     });
             if (this.evolved()){
@@ -177,7 +178,7 @@ public class IceSpirit extends ClashMob {
 
         @Override
         protected void handlePostAttack() {
-            if (this.mob.getBoundingBox().intersects(currentTarget.getHitbox()) || this.mob.onGround()) {
+            if (this.mob.getBoundingBox().intersects(currentTarget.getBoundingBox()) || this.mob.onGround()) {
                this.mob.explode(currentTarget);
             }
         }

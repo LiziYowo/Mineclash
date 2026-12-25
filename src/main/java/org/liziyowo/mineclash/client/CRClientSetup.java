@@ -1,14 +1,14 @@
 package org.liziyowo.mineclash.client;
 
+import net.minecraftforge.fml.common.Mod;
 import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.logging.LogUtils;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.RegisterShadersEvent;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.client.event.RegisterShadersEvent;
 import org.liziyowo.mineclash.MineClash;
 import org.liziyowo.mineclash.client.healthbar.BadgeBoostRenderer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyleReloadListener;
@@ -20,7 +20,7 @@ import java.io.IOException;
 /**
  * 客户端 MOD 总线初始化：注册体积雾特效与等级牌金边剪影着色器。
  */
-@EventBusSubscriber(modid = MineClash.MODID, value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = MineClash.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class CRClientSetup {
 
     private static final Logger LOGGER = LogUtils.getLogger();
