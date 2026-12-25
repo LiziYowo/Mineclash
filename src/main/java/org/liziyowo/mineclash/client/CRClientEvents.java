@@ -14,6 +14,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -29,7 +30,7 @@ import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.liziyowo.mineclash.client.renderer.ZapBoltRenderer;
 import org.liziyowo.mineclash.client.renderer.ZapImpactRenderer;
 
-@EventBusSubscriber(modid = MineClash.MODID)
+@EventBusSubscriber(modid = MineClash.MODID, value = Dist.CLIENT)
 public class CRClientEvents {
     private static float shakeMagnitude = 0.0F;
     private static int shakeDuration = 0;
