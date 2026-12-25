@@ -26,26 +26,28 @@ public final class HealthBarDraw {
         if (width <= 0.0F || height <= 0.0F) {
             return;
         }
+        // 1.20.1 的 BufferVertexConsumer 只接受当前格式元素的调用。
+        // POSITION_TEX_COLOR 的顺序是 Position -> UV0 -> Color，因此必须先写 UV 再写颜色。
         float alpha = (color >> 24 & 255) / 255.0F;
         float red = (color >> 16 & 255) / 255.0F;
         float green = (color >> 8 & 255) / 255.0F;
         float blue = (color & 255) / 255.0F;
 
         consumer.vertex(matrix, x, y + height, 0.0F)
-                .color(red, green, blue, alpha)
                 .uv(u0, v1)
+                .color(red, green, blue, alpha)
                 .endVertex();
         consumer.vertex(matrix, x + width, y + height, 0.0F)
-                .color(red, green, blue, alpha)
                 .uv(u1, v1)
+                .color(red, green, blue, alpha)
                 .endVertex();
         consumer.vertex(matrix, x + width, y, 0.0F)
-                .color(red, green, blue, alpha)
                 .uv(u1, v0)
+                .color(red, green, blue, alpha)
                 .endVertex();
         consumer.vertex(matrix, x, y, 0.0F)
-                .color(red, green, blue, alpha)
                 .uv(u0, v0)
+                .color(red, green, blue, alpha)
                 .endVertex();
     }
 

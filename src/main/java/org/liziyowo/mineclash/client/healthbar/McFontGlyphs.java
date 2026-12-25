@@ -34,8 +34,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * 在 AFTER_LEVEL 阶段用 HUD 着色器绘制原版 MC 字体字形。
  *
  * <p>原版文字着色器依赖 Iris 只在实体渲染循环中更新的 uniform，直接在世界渲染结束后绘制
- * 会不可见。这里读取 MC 字体的 BakedGlyph 与字形贴图，改用血条已经在用的
- * {@code position_tex_color} HUD RenderType 并写入 HUD 专用缓冲区，因此仍然使用原版 MC
+ * 会不可见。这里读取 MC 字体的 BakedGlyph 与字形贴图，改用与 BakedGlyph 写入顺序匹配的
+ * {@code position_color_tex} HUD RenderType 并写入 HUD 专用缓冲区，因此仍然使用原版 MC
  * 字形（默认字体页是 RGBA 彩色贴图），但不依赖原版文字着色器，也不再需要实体阶段回退。</p>
  */
 public final class McFontGlyphs {
@@ -114,7 +114,7 @@ public final class McFontGlyphs {
             float offset = shadowPass ? glyph.info().getShadowOffset() : 0.0F;
             float boldOffset = bold ? glyph.info().getBoldOffset() : 0.0F;
             VertexConsumer consumer = buffer.getBuffer(
-                    MineClashRenderTypes.healthBar(glyph.texture()));
+                    MineClashRenderTypes.glyph(glyph.texture()));
             glyph.baked().render(false, cursor + offset, y + offset, matrix, consumer,
                     red, green, blue, alpha, LightTexture.FULL_BRIGHT);
             if (bold) {

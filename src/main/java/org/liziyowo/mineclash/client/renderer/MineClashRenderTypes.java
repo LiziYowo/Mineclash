@@ -17,6 +17,8 @@ public final class MineClashRenderTypes extends RenderStateShard {
             new ShaderStateShard(GameRenderer::getPositionTexColorShader);
     private static final ShaderStateShard BADGE_SILHOUETTE_SHADER =
             new ShaderStateShard(BadgeBoostRenderer::shader);
+    private static final ShaderStateShard GLYPH_SHADER =
+            new ShaderStateShard(GameRenderer::getPositionColorTexShader);
 
     /** 血条使用的带贴图渲染类型；每种贴图各缓存一个 RenderType。 */
     private static final Function<ResourceLocation, RenderType> HEALTH_BAR = Util.memoize(texture ->
@@ -39,6 +41,32 @@ public final class MineClashRenderTypes extends RenderStateShard {
 
     public static RenderType healthBar(ResourceLocation texture) {
         return HEALTH_BAR.apply(texture);
+    }
+
+    /**
+     * 原版 BakedGlyph 按 Position -> Color -> UV0 写入顶点；这里使用同元素顺序的
+     * POSITION_COLOR_TEX，避免 1.20.1 的按元素顺序校验把颜色/UV 写错位。
+     */
+    private static final Function<ResourceLocation, RenderType> GLYPH = Util.memoize(texture ->
+            RenderType.create(
+                    "mineclash_glyph_" + texture.getNamespace() + "_" + texture.getPath(),
+                    DefaultVertexFormat.POSITION_COLOR_TEX,
+                    VertexFormat.Mode.QUADS,
+                    4096,
+                    false,
+                    false,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(GLYPH_SHADER)
+                            .setTextureState(new TextureStateShard(texture, false, false))
+                            .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                            .setCullState(NO_CULL)
+                            .setDepthTestState(NO_DEPTH_TEST)
+                            .setWriteMaskState(COLOR_WRITE)
+                            .createCompositeState(false)
+            ));
+
+    public static RenderType glyph(ResourceLocation texture) {
+        return GLYPH.apply(texture);
     }
 
     /** 额外升级等级牌用的纯色剪影，只采样贴图 alpha，用于自动生成贴合任意牌型的金色外框。 */
