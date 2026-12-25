@@ -11,6 +11,8 @@
   "death.attack.spellElectric.item": "%1$s被%2$s用%3$s召来的闪电劈死了",
   "death.attack.spellFreeze": "%1$s被%2$s使用的魔法冻成了冰雕",
   "death.attack.spellFreeze.item": "%1$s被%2$s使用%3$s冻成了冰雕",
+  "death.attack.spellMagic": "%1$s被%2$s的魔法炸得粉碎",
+  "death.attack.spellMagic.item": "%1$s被%2$s用%3$s的魔法炸得粉碎",
   "death.attack.tornado": "%1$s被%2$s召唤的龙卷风撕碎了",
   "death.attack.tornado.item": "%1$s被%2$s用%3$s召唤的龙卷风撕碎了",
   "effect.mineclash.freeze": "冻结",

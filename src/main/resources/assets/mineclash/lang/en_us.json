@@ -11,6 +11,8 @@
   "death.attack.spellElectric.item": "%1$s was struck by lightning called down by %2$s with %3$s",
   "death.attack.spellFreeze": "%1$s was frozen into an ice sculpture by %2$s's magic",
   "death.attack.spellFreeze.item": "%1$s was frozen into an ice sculpture by %2$s using %3$s",
+  "death.attack.spellMagic": "%1$s was blasted apart by %2$s's magic",
+  "death.attack.spellMagic.item": "%1$s was blasted apart by %2$s using %3$s",
   "death.attack.tornado": "%1$s was torn apart by a tornado summoned by %2$s",
   "death.attack.tornado.item": "%1$s was torn apart by a tornado summoned by %2$s using %3$s",
   "effect.mineclash.freeze": "Freeze",

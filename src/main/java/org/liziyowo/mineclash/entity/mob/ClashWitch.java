@@ -47,6 +47,12 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
 
     private int preSpawnTicks = 0;
 
+    private int attackAnimationTicks = 0;
+
+    private int summonAnimationTicks = 0;
+
+    private int summonSpawnTicks = 0;
+
     private static final int SUMMON_COUNT = 4;
 
     private static final int SUMMON_INTERVAL = 140;
@@ -56,6 +62,9 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
     private static final int SUMMON_CHARGE_TICKS = 10;
 
     private static final int PRE_SPAWN_TICK = 20;
+
+    /** attack / summon 动画在动画文件里都是 1.0833 秒，约 22 tick。 */
+    private static final int ACTION_ANIMATION_TICKS = 22;
 
     private static final double SPAWN_RING_RADIUS = 2.0D;
     private static final double LAUNCH_FORWARD_RATIO = 0.2D;
@@ -87,6 +96,16 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
                 mob.stopTriggeredAnim("attack",null);
                 mob.triggerAnim("attack","attack");
                 mob.startCharge();
+                mob.attackAnimationTicks = ACTION_ANIMATION_TICKS;
+            }
+
+            @Override
+            protected void handleIdle(LivingEntity target) {
+                if (mob.isSummoning() || mob.isSummonQueued()) {
+                    mob.getNavigation().stop();
+                    return;
+                }
+                super.handleIdle(target);
             }
 
             @Override
@@ -237,26 +256,24 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
     public void aiStep() {
         super.aiStep();
         if (!this.level().isClientSide()){
+            if (this.attackAnimationTicks > 0){
+                this.attackAnimationTicks--;
+            }
+            if (this.summonAnimationTicks > 0){
+                this.summonAnimationTicks--;
+            }
+            if (this.summonSpawnTicks > 0){
+                this.summonSpawnTicks--;
+                if (this.summonSpawnTicks == 0){
+                    this.spawnSummonedSkeletons();
+                }
+            }
             if (this.isAlive()){
                 spawnTicks++;
             }
             if (this.getTarget()!=null){
-                if (spawnTicks == SUMMON_INTERVAL - SUMMON_CHARGE_TICKS){
-                    preSpawnTicks = PRE_SPAWN_TICK;
-                    this.stopTriggeredAnim("attack",null);
-                    this.triggerAnim("attack",random.nextBoolean()? "summon_1" : "summon_2");
-                }
-                if (spawnTicks >= SUMMON_INTERVAL){
-                    for (int i = 0; i < SUMMON_COUNT; i++){
-                        Vec3 pos = skeletonSpawnPos(i);
-                        SkeletonServant skeleton = new SkeletonServant(level(), this, pos.x, pos.y, pos.z);
-                        if (this.evolved() && spawnCount < 1) skeleton.setHealer();
-                        skeleton.playAmbientSound();
-                        level().addFreshEntity(skeleton);
-                    }
-                    this.playSound(this.evolved() ? CRSoundEvents.EVOLVED_WITCH_SUMMON.get() : CRSoundEvents.WITCH_SUMMON.get());
-                    spawnCount++;
-                    spawnTicks = 0;
+                if (!this.isSummoning() && this.attackAnimationTicks <= 0 && this.isSummonQueued()){
+                    this.startSummonAnimation();
                 }
             } else {
                 if (spawnTicks > NO_TARGET_CAP){
@@ -264,6 +281,40 @@ public class ClashWitch extends ClashMob implements HealthLayerHooks {
                 }
             }
         }
+    }
+
+    private boolean isSummoning() {
+        return this.summonAnimationTicks > 0 || this.summonSpawnTicks > 0;
+    }
+
+    private boolean isSummonQueued() {
+        return this.getTarget() != null
+                && !this.isSummoning()
+                && this.spawnTicks >= SUMMON_INTERVAL - SUMMON_CHARGE_TICKS;
+    }
+
+    private void startSummonAnimation() {
+        this.spawnTicks = 0;
+        this.summonAnimationTicks = ACTION_ANIMATION_TICKS;
+        this.summonSpawnTicks = SUMMON_CHARGE_TICKS;
+        this.preSpawnTicks = PRE_SPAWN_TICK;
+        this.stopTriggeredAnim("attack", null);
+        this.triggerAnim("attack", this.random.nextBoolean() ? "summon_1" : "summon_2");
+    }
+
+    private void spawnSummonedSkeletons() {
+        if (this.getTarget() == null) {
+            return;
+        }
+        for (int i = 0; i < SUMMON_COUNT; i++){
+            Vec3 pos = skeletonSpawnPos(i);
+            SkeletonServant skeleton = new SkeletonServant(level(), this, pos.x, pos.y, pos.z);
+            if (this.evolved() && spawnCount < 1) skeleton.setHealer();
+            skeleton.playAmbientSound();
+            level().addFreshEntity(skeleton);
+        }
+        this.playSound(this.evolved() ? CRSoundEvents.EVOLVED_WITCH_SUMMON.get() : CRSoundEvents.WITCH_SUMMON.get());
+        spawnCount++;
     }
 
     public void startCharge() {

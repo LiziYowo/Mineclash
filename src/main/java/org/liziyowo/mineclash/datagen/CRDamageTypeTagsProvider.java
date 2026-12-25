@@ -42,6 +42,7 @@ public class CRDamageTypeTagsProvider extends DamageTypeTagsProvider {
         super.addTags(provider);
         this.tag(IS_SPELL).add(
                 CRDamageSources.SPELL_ELECTRIC,
+                CRDamageSources.SPELL_MAGIC,
                 CRDamageSources.SPELL_FREEZE,
                 CRDamageSources.TORNADO
         );
