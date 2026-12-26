@@ -2,7 +2,6 @@ package org.liziyowo.mineclash.entity.mob;
 
 import org.liziyowo.mineclash.api.CardLevelApi;
 import org.liziyowo.mineclash.util.TargetUtils;
-import org.liziyowo.mineclash.util.TeamUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -114,9 +113,6 @@ public class ClashSkeleton extends AbstractClashSkeleton{
                     child.moveTo(spawnPos.getX() + 0.5,spawnPos.getY(),spawnPos.getZ() + 0.5,random.nextFloat() * 180, 0);
                     if (target != null && target.isAlive()){
                         child.setTarget(target);
-                    }
-                    if (this.getTeam() != null){
-                        TeamUtils.addEntityToTeam(child,this);
                     }
                     child.setEvolved(true);
                     CardLevelApi.inherit(this, child);

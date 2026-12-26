@@ -5,15 +5,16 @@ import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.IntToDoubleFunction;
+import java.util.function.Predicate;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.neoforged.fml.InterModComms;
-import net.neoforged.fml.ModList;
 import net.neoforged.fml.event.lifecycle.InterModEnqueueEvent;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRLeveled;
+import org.liziyowo.mineclash.entity.ai.SummonTeams;
 
 /**
  * 等级联动的唯一入口。两个模组各自可以独立加载。
@@ -30,19 +31,23 @@ public final class CardLevelApi {
         data.setCrMode(mode);
         data.setCrLevel(level);
         data.setCrController(mode == LevelMode.CARD ? player : null);
+        if (mode == LevelMode.CARD && player != null) SummonTeams.controller(unit, player);
     }
 
-    /** 仅继承出牌玩家和等级，不能复制父实体的觉醒状态、当前血量或仇恨。 */
+    /** 分别继承指挥者、阵营和等级。不能复制父实体的觉醒状态、当前血量或仇恨。 */
     public static void inherit(LivingEntity parent, LivingEntity child) {
+        SummonTeams.link(parent, child);
         bind(child, CRLeveled.of(parent), CRLeveled.mode(parent), CRLeveled.controller(parent));
     }
 
     public static void advertise(InterModEnqueueEvent event) {
-        if (ModList.get().isLoaded("royalespells")) {
-            InterModComms.sendTo("royalespells", CHANNEL, () -> Map.of(
+        String target = SpellLink.recipient();
+        if (target != null) {
+            InterModComms.sendTo(target, CHANNEL, () -> Map.of(
                     "scale", (IntToDoubleFunction) LevelScale::factor,
                     "bind", (BiConsumer<LivingEntity, CompoundTag>) CardLevelApi::accept,
                     "controller", (Function<Entity, UUID>) CRLeveled::controller,
+                    "detached", (Predicate<Entity>) SummonTeams::detached,
                     "stats", TroopStats.export()));
         }
     }

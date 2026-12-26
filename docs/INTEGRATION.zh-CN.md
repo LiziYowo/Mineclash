@@ -34,20 +34,42 @@ CardLevelApi.bind(unit, cardLevel, LevelMode.CARD, player.getUUID());
 CardLevelApi.inherit(unit, child);
 ```
 
-可选联动看 [CardLevelApi.advertise](../src/main/java/org/liziyowo/mineclash/api/CardLevelApi.java)。目前只向模组 ID `royalespells` 发送 IMC 消息 `mineclash:cards/v1`，名称保持兼容。接收端检查发送方、协议名和类型，通过 Java 接口消费这些字段。
+可选联动看 [CardLevelApi.advertise](../src/main/java/org/liziyowo/mineclash/api/CardLevelApi.java)。优先向已加载的 `clashspell` 发送一条 `mineclash:cards/v1` 消息。只有旧版本存在时改投 `royalespells`，两者都未安装就跳过。接收端检查发送方、协议名和类型，通过 Java 接口消费这些字段。
 
 | 键 | 类型 | 用途 |
 | --- | --- | --- |
 | scale | IntToDoubleFunction | 计算给定级别的总倍率 |
 | bind | BiConsumer&lt;LivingEntity, CompoundTag&gt; | 传入整数 level、字符串 mode 和可选 UUID player。mode 取 card、external、evolved 或 hero |
 | controller | Function&lt;Entity, UUID&gt; | 获取出牌玩家，未绑定时为 null |
+| detached | Predicate&lt;Entity&gt; | 可选。显式离队后禁止回用控制者的队色 |
 | stats | Map&lt;String, Map&lt;String, Double&gt;&gt; | 用 skeleton、barbarian、recruit、witch 查询 health、damage、shield、range |
 
-网络同步仍复用一个整数。最低 8 位为等级，其他位为模式。NBT 独立保存 `MineClashLevel`、`MineClashLevelMode`、`MineClashCardOwner`。未知模式回落到原生模式。保留旧 `Level` 读取路径。多人联机请让两端使用同一构建。
+等级和模式的网络同步仍复用一个整数。最低 8 位为等级，其他位为模式。NBT 独立保存 `MineClashLevel`、`MineClashLevelMode`、`MineClashCardOwner`。未知模式回落到原生模式。保留旧 `Level` 读取路径。多人联机请让两端使用同一构建。
+
+## 记分板队伍与模型颜色
+
+单装 MineClash 和 GeckoLib 就能使用。管理员或命令方块可以用下面的命令让一名皇家卫队加入队伍并设置外观。执行前请在附近召唤一名卫队。
+
+```mcfunction
+/team add orchard17
+/team modify orchard17 color green
+/team join orchard17 @e[type=mineclash:royal_recruits,sort=nearest,limit=1]
+/mineclash teamcolor set orchard17 #19D5A4
+/mineclash teamcolor get orchard17
+/mineclash teamcolor clear orchard17
+```
+
+- `teamcolor` 需要 2 级权限。原版 16 色来自队伍本身，名称可以任取。任意六位 RGB 覆盖阵营色，清除后回到原版设置。无队和队伍未设色都沿用蓝方外观，接口可区分两者。
+- 同色两队仍然可交战。手动分到敌对队伍后，同一玩家召唤的两名士兵也会交战，召唤者本人仍受保护。玩家不会被自动加入任何队。
+- 仆从优先跟随直接召唤者，再向上追溯控制者。独立召唤者需要编队时创建临时队伍。换队会带上跟随者，手动改派或退出的个体不再跟随自动分配。成员全部消失后只回收模组标记的空队。
+- 服务端线程通过 `org.liziyowo.mineclash.api.TeamColors.set(team, 0x19D5A4)` 或 `clear(team)` 修改队伍。用 `resolve(entity)` 查询当前结果，渲染端读 `synced(entity)`。未分队返回 `UNASSIGNED`，无颜色返回 `COLORLESS`。黑色 `0x000000` 是有效值。
+- 队伍 RGB 随原版记分板保存。单装写入 `mineclash:team_rgb`。若联动方提供队色接口，服务端存储、实体同步和模型着色都交给同一个联动方。读档时优先使用当前接口的键，同时兼容 `clashspell:team_rgb`、`royalespells:team_rgb` 和独立键。
+- 当前贴图的羽饰、制服、腕甲、旗帜等在资源重载时按调色板和 UV 分区生成共享灰度遮罩，渲染时逐实体传入颜色。迷你皮卡的眼部、原生金属、宝石、觉醒紫等保留原色。修改了原贴图调色板的资源包可在单装时提供 `assets/mineclash/textures/team/mineclash/<贴图名>.png`，只在阵营区域使用带明暗的灰度色，其余像素透明。与 ClashSpell 同装时请使用对应版本的联动方资源命名空间。
+- 升级前备份世界。客户端与服务端应使用同一构建与相同模组组合。换装另一作者或另一分支的构建前应单独核对实体注册名。
 
 ## 战斗排查顺序
 
-1. [SquadRelations](../src/main/java/org/liziyowo/mineclash/entity/ai/SquadRelations.java) 只解决“谁与谁是队友”。女巫与自己的仆从共用女巫 UUID，各个波次不会分队。再比较出牌玩家。投射物先追溯一次发射者。不要在这个函数内递归调用双方的 isAlliedTo。
+1. [SquadRelations](../src/main/java/org/liziyowo/mineclash/entity/ai/SquadRelations.java) 只解决“谁与谁是队友”。先保护直接出牌的玩家。双方都有记分板队伍时比较实际队伍，编队 UUID 和出牌者关系用于未分队的情形。投射物先追溯一次发射者。不要在这个函数内递归调用双方的 isAlliedTo。
 2. [SummonOrders](../src/main/java/org/liziyowo/mineclash/entity/ai/SummonOrders.java) 处理玩家给卡牌单位的指令。[SquadCombat](../src/main/java/org/liziyowo/mineclash/entity/ai/SquadCombat.java) 处理士兵命中时的交战关系。队长、出牌玩家与当前攻击目标是三件事。
 3. [WardenTargetMixin](../src/main/java/org/liziyowo/mineclash/mixins/WardenTargetMixin.java) 排除虚化仆从。监守者维护独立的愤怒名单，单独清理普通 Mob 的目标不足以阻止重新锁定。
 4. [RangedAttackGoal](../src/main/java/org/liziyowo/mineclash/entity/ai/RangedAttackGoal.java) 用水平圆形射程、高差不超过 6 格和视线判定。前摇和出手时都检查。测试 11 格边界时，直线 11 格和对角线 (7.77, 7.77) 应在范围内，11.01 和 (7.79, 7.79) 在范围外。

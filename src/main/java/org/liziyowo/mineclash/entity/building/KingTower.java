@@ -1,6 +1,6 @@
 package org.liziyowo.mineclash.entity.building;
 
-import org.liziyowo.mineclash.util.TeamUtils;
+import org.liziyowo.mineclash.entity.ai.SummonTeams;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -157,7 +157,7 @@ public class KingTower extends Building{
                         double spawnZ = this.getZ() + Mth.nextDouble(random,-spawnRadius, spawnRadius);
                         Vec3 pos = new Vec3(spawnX,spawnY,spawnZ);
                         entity.moveTo(pos);
-                        TeamUtils.addEntitiesToTeam(entity.getSelfAndPassengers().toList(),this);
+                        entity.getSelfAndPassengers().forEach(child -> SummonTeams.link(this, child));
                         entity.playSound(SoundEvents.TRIAL_SPAWNER_SPAWN_MOB,2f,1f);
                         if (entity instanceof Mob mob){
                             mob.playAmbientSound();

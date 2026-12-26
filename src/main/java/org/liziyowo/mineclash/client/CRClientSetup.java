@@ -51,5 +51,6 @@ public final class CRClientSetup {
     @SubscribeEvent
     public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(new HealthBarStyleReloadListener());
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) TeamMasks::reload);
     }
 }

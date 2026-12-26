@@ -341,6 +341,10 @@ public final class HealthBarLayout {
     }
 
     private static Integer getTeamColor(LivingEntity livingEntity) {
+        if (!org.liziyowo.mineclash.api.TeamColors.shared()) {
+            int rgb = org.liziyowo.mineclash.api.TeamColors.synced(livingEntity);
+            if (rgb >= 0) return rgb | 0xff000000;
+        }
         PlayerTeam team = livingEntity.getTeam();
         if (team == null) {
             return null;

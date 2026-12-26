@@ -11,10 +11,7 @@ import org.liziyowo.mineclash.entity.mob.SkeletonServant;
 
 import java.util.UUID;
 
-/**
- * 一次召唤的阵营由队长决定。女巫产出的每一波骷髅都保留同一个队长 UUID。
- * 不创建记分板队伍，不改玩家的队名，也不要求队长所在区块保持加载。
- */
+/** 记分板队伍优先。未分队时才使用编队和出牌者关系。 */
 public final class SquadRelations {
     private SquadRelations() {}
 
@@ -36,16 +33,21 @@ public final class SquadRelations {
         return id != null && (id.equals(second.getUUID()) || id.equals(leaderId(second)));
     }
 
-    /** 双向检查。原版记分板仍由 Entity.isAlliedTo 处理，这里不反调它以免递归。 */
+    /** 直接比较记分板队伍，避免在 Entity.isAlliedTo 中互相调用。 */
     public static boolean sameSide(@Nullable Entity first, @Nullable Entity second) {
         if (first == null || second == null) return false;
         Entity a = source(first);
         Entity b = source(second);
-        if (a == b || sameFormation(a, b) || sameFormation(b, a)) return true;
+        if (a == b) return true;
         UUID firstPlayer = CRLeveled.controller(a);
         UUID secondPlayer = CRLeveled.controller(b);
-        return firstPlayer != null && (firstPlayer.equals(b.getUUID()) || firstPlayer.equals(secondPlayer))
-                || secondPlayer != null && secondPlayer.equals(a.getUUID());
+        // Never attack the player who deployed this card, even after a manual split.
+        if (a.getUUID().equals(secondPlayer) || b.getUUID().equals(firstPlayer)) return true;
+        var firstTeam = a.getTeam();
+        var secondTeam = b.getTeam();
+        if (firstTeam != null && secondTeam != null) return firstTeam.isAlliedTo(secondTeam);
+        return sameFormation(a, b) || sameFormation(b, a)
+                || firstPlayer != null && firstPlayer.equals(secondPlayer);
     }
 
     public static boolean shadow(@Nullable Object unit) {

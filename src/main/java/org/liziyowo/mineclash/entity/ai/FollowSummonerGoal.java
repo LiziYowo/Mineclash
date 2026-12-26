@@ -50,7 +50,7 @@ public class FollowSummonerGoal extends Goal {
 
     private @Nullable LivingEntity resolveMother() {
         var owner = mob.getOwner();
-        return owner instanceof LivingEntity living && living.isAlive() ? living : null;
+        return owner instanceof LivingEntity living && living.isAlive() && SquadRelations.sameSide(mob, living) ? living : null;
     }
 
     /**
@@ -73,7 +73,7 @@ public class FollowSummonerGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        if (mother == null || !mother.isAlive() || hasCombat()) {
+        if (mother == null || !mother.isAlive() || !SquadRelations.sameSide(mob, mother) || hasCombat()) {
             return false; // 进入战斗立即退出，交给攻击 Goal 主动压近
         }
         return mob.distanceTo(mother) > stopDistance;

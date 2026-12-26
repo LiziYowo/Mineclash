@@ -1,5 +1,8 @@
 package org.liziyowo.mineclash;
 
+import org.liziyowo.mineclash.api.TeamColors;
+import org.liziyowo.mineclash.entity.ai.SummonTeams;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import org.liziyowo.mineclash.util.StatusEffectUtils;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.FallingBlockEntity;
@@ -33,7 +36,7 @@ public class CREntityEvents {
         Entity direct = event.getSource().getDirectEntity();
         Entity entity = event.getEntity();
         // 武器在前摇中换队，或法球在半路遇上己方新一波小骷髅，也不能结算友伤。
-        if (causer != null && causer != entity && (causer instanceof ClashMob || CRLeveled.controller(causer) != null)
+        if (causer != null && causer != entity && (causer instanceof LivingEntity living && TeamColors.supports(living) || CRLeveled.controller(causer) != null)
                 && SquadRelations.sameSide(causer, entity)) {
             event.setCanceled(true);
             return;
@@ -81,6 +84,7 @@ public class CREntityEvents {
     @SubscribeEvent
     public static void onSummonedEntityJoinLevel(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide()) return;
+        if (event.getEntity() instanceof Mob mob) SummonTeams.joined(mob);
         if (!(event.getEntity() instanceof Vex vex)) return;
         Mob owner = vex.getOwner();
         if (owner != null) {
@@ -89,8 +93,24 @@ public class CREntityEvents {
     }
 
     @SubscribeEvent
+    public static void leave(EntityLeaveLevelEvent event) {
+        if (event.getEntity() instanceof Mob mob) SummonTeams.removed(mob);
+    }
+
+    @SubscribeEvent
+    public static void beforeTick(EntityTickEvent.Pre event) {
+        if (event.getEntity() instanceof Mob mob && !mob.level().isClientSide) {
+            SummonTeams.sync(mob);
+            if (TeamColors.supports(mob) && mob.getTarget() != null && SquadRelations.sameSide(mob, mob.getTarget())) {
+                mob.setTarget(null);
+            }
+        }
+    }
+
+    @SubscribeEvent
     public static void onEntityTick(EntityTickEvent.Post event) {
         if (event.getEntity().level().isClientSide) return;
+        if (event.getEntity() instanceof Mob mob && TeamColors.tracks(mob)) TeamColors.refresh(mob);
         if (!(event.getEntity() instanceof FallingBlockEntity falling)) return;
 
         if (!falling.getPersistentData().getBoolean("SmashRisingBlock")) return;
@@ -111,7 +131,7 @@ public class CREntityEvents {
         if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide()) return;
         LivingEntity proposed = event.getNewAboutToBeSetTarget();
         if (proposed == null) return;
-        if (SquadRelations.shadow(proposed) || (mob instanceof ClashMob && SquadRelations.sameSide(mob, proposed))) {
+        if (SquadRelations.shadow(proposed) || (TeamColors.supports(mob) && SquadRelations.sameSide(mob, proposed))) {
             event.setCanceled(true);
             return;
         }

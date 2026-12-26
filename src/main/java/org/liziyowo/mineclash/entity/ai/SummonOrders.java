@@ -48,6 +48,7 @@ public final class SummonOrders {
 
     public static @Nullable LivingEntity select(SkeletonServant servant, @Nullable LivingEntity master) {
         if (servant.level().isClientSide) return servant.getTarget();
+        if (master != null && !SquadRelations.sameSide(servant, master)) master = null;
         LivingEntity designated = master instanceof Mob mob && mob.isAlive() ? mob.getTarget() : null;
         boolean confirmed = servant.watch().confirmed(designated);
         LivingEntity own = servant.getTarget();

@@ -4,7 +4,7 @@ import org.liziyowo.mineclash.CRLeveled;
 import org.liziyowo.mineclash.api.LevelMode;
 import org.liziyowo.mineclash.api.CardLevelApi;
 import org.liziyowo.mineclash.util.SplashUtils;
-import org.liziyowo.mineclash.util.TeamUtils;
+import org.liziyowo.mineclash.entity.ai.SummonTeams;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -163,16 +163,18 @@ public class Golem extends PathfinderMob implements GeoEntity {
                             golem.setNoAi(this.isNoAi());
                             golem.setInvulnerable(this.isInvulnerable());
                             golem.setTarget(this.getTarget());
-                            TeamUtils.addEntityToTeam(golem,this);
                             golem.setSize(getSize()/2, true);
                             golem.moveTo(this.getX() + (double)f2, this.getY() + 0.5, this.getZ() + (double)f3, this.random.nextFloat() * 360.0F, 0.0F);
-                            if (CRLeveled.mode(this) == LevelMode.CARD) CardLevelApi.inherit(this, golem);
                             children.add(golem);
                         }
                     }
 
                     if (!net.neoforged.neoforge.event.EventHooks.onMobSplit(this, children).isCanceled()) {
-                        children.forEach(this.level()::addFreshEntity);
+                        for (Mob child : children) {
+                            if (CRLeveled.mode(this) == LevelMode.CARD) CardLevelApi.inherit(this, child);
+                            else SummonTeams.link(this, child);
+                            this.level().addFreshEntity(child);
+                        }
                     }
                     this.discard();
                     return;

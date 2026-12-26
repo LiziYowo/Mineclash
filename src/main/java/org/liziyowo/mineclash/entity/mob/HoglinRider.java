@@ -1,5 +1,7 @@
 package org.liziyowo.mineclash.entity.mob;
 
+import org.liziyowo.mineclash.entity.ai.SummonTeams;
+
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
@@ -48,8 +50,10 @@ public class HoglinRider extends Monster {
         if (hoglin != null){
             hoglin.moveTo(this.getEyePosition());
             hoglin.finalizeSpawn(level,difficulty,spawnType,spawnGroupData);
-            level.addFreshEntity(hoglin);
-            this.startRiding(hoglin);
+            if (level.addFreshEntity(hoglin)) {
+                SummonTeams.link(this, hoglin);
+                this.startRiding(hoglin);
+            }
         }
         return super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
     }

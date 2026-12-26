@@ -13,7 +13,6 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.scores.PlayerTeam;
 import net.neoforged.neoforge.fluids.FluidType;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CREntities;
@@ -234,12 +233,6 @@ public class SkeletonServant extends AbstractClashSkeleton implements OwnableEnt
 
     public void setOwner(Entity owner) {
         this.ownerUUID = owner.getUUID();
-    }
-
-    @Override
-    public @Nullable PlayerTeam getTeam() {
-        Entity owner = getOwner();
-        return owner != null ? owner.getTeam() : super.getTeam();
     }
 
     /**

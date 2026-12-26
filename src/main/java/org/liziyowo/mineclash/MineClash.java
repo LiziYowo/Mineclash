@@ -32,6 +32,8 @@ public class MineClash
 
     public MineClash(IEventBus modEventBus, ModContainer modContainer) {
         NeoForge.EVENT_BUS.register(this);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
+                event.getDispatcher().register(net.minecraft.commands.Commands.literal(MODID).then(TeamColorCommand.branch())));
 
         modContainer.registerConfig(ModConfig.Type.CLIENT, CRConfig.CLIENT_SPEC);
 

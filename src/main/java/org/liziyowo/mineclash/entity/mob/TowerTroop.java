@@ -1,6 +1,6 @@
 package org.liziyowo.mineclash.entity.mob;
 
-import org.liziyowo.mineclash.util.TeamUtils;
+import org.liziyowo.mineclash.entity.ai.SummonTeams;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.damagesource.DamageSource;
@@ -41,7 +41,7 @@ public abstract class TowerTroop extends PathfinderMob implements GeoEntity {
     }
 
     public CrownTower getTower() {
-        if (level().isClientSide()) {
+        if (towerUUID == null || level().isClientSide()) {
             return null;
         }
         Entity entity = ((ServerLevel) level()).getEntity(towerUUID);
@@ -78,22 +78,29 @@ public abstract class TowerTroop extends PathfinderMob implements GeoEntity {
     @Override
     public void tick() {
         if (!level().isClientSide()){
-            if (getTower() != null){
-                if (!getTower().isAlive()){
+            CrownTower current = getTower();
+            if (current != null) {
+                if (!current.isAlive()) {
                     discard();
+                    return;
                 }
-                this.setTarget(getTower().getTarget());
-                TeamUtils.addEntityToTeam(this,getTower());
-                setPos(getTower().getX(),getTower().getY(1.0),getTower().getZ());
+                // The server increments tickCount before dispatching the first tick.
+                if (tickCount <= 10) SummonTeams.restoreTower(current, this);
+                this.setTarget(current.getTarget());
+                setPos(current.getX(), current.getY(1.0), current.getZ());
                 setDeltaMovement(Vec3.ZERO);
-            }else if (tickCount < 10){
+            } else if (towerUUID != null) {
+                // A saved tower can arrive after the troop. Do not spawn a duplicate.
+                if (tickCount >= 10) discard();
+                return;
+            } else if (tickCount < 10) {
                     CrownTower crownTower = new CrownTower(CREntities.CROWN_TOWER.get(), level());
                     crownTower.setPos(this.getX(), this.getY(), this.getZ());
                     crownTower.setYRot(this.getYRot());
                     crownTower.getAttribute(Attributes.MAX_HEALTH).setBaseValue(getTowerHealth());
                     crownTower.setAttackRadius(attackRadius);
-                    TeamUtils.addEntityToTeam(crownTower,this);
-                    level().addFreshEntity(crownTower);
+                    if (!level().addFreshEntity(crownTower)) return;
+                    SummonTeams.link(this, crownTower);
                     setTower(crownTower);
                     setPos(getTower().getX(), getTower().getY(1.0), getTower().getZ());
             }else discard();
@@ -108,7 +115,8 @@ public abstract class TowerTroop extends PathfinderMob implements GeoEntity {
 
     @Override
     public boolean is(Entity entity) {
-        return super.is(entity) || getTower().is(entity);
+        CrownTower tower = getTower();
+        return super.is(entity) || tower != null && tower.is(entity);
     }
 
     @Override
