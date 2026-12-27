@@ -10,6 +10,7 @@ public final class RangedAttackProfile {
     private final AimMode aimMode;
     private final LaunchPoint launchPoint;
     private final double aimHeight;
+    private final double straightFlightTicks;
     private final double aimDistanceLiftPerDistanceSquared;
     private final double minSpeed;
     private final double maxSpeed;
@@ -20,6 +21,7 @@ public final class RangedAttackProfile {
         this.aimMode = builder.aimMode;
         this.launchPoint = builder.launchPoint;
         this.aimHeight = builder.aimHeight;
+        this.straightFlightTicks = builder.straightFlightTicks;
         this.aimDistanceLiftPerDistanceSquared = builder.aimDistanceLiftPerDistanceSquared;
         this.minSpeed = builder.minSpeed;
         this.maxSpeed = builder.maxSpeed;
@@ -44,6 +46,13 @@ public final class RangedAttackProfile {
 
     public double aimHeight() {
         return aimHeight;
+    }
+
+    /**
+     * STRAIGHT 轨迹用于按飞行时间预判的 tick 数；由调用方根据弹体的飞行模型计算。
+     */
+    public double straightFlightTicks() {
+        return straightFlightTicks;
     }
 
     public double aimDistanceLiftPerDistanceSquared() {
@@ -105,6 +114,7 @@ public final class RangedAttackProfile {
         private AimMode aimMode = AimMode.CURRENT;
         private LaunchPoint launchPoint = LaunchPoint.feet(0.0D, 0.0D);
         private double aimHeight;
+        private double straightFlightTicks;
         private double aimDistanceLiftPerDistanceSquared;
         private double minSpeed;
         private double maxSpeed;
@@ -130,6 +140,14 @@ public final class RangedAttackProfile {
             return this;
         }
 
+        public Builder straightFlightTicks(double straightFlightTicks) {
+            if (!Double.isFinite(straightFlightTicks) || straightFlightTicks < 0.0D) {
+                throw new IllegalArgumentException("straightFlightTicks must be non-negative");
+            }
+            this.straightFlightTicks = straightFlightTicks;
+            return this;
+        }
+
         public Builder speed(double speed) {
             return speedRange(speed, speed);
         }
@@ -149,10 +167,14 @@ public final class RangedAttackProfile {
             if (trajectory == TrajectoryMode.BALLISTIC && ballistic == null) {
                 throw new IllegalStateException("BALLISTIC trajectory requires ballistic parameters");
             }
-            if (aimMode == AimMode.LEAD_BY_FLIGHT
-                    && (trajectory != TrajectoryMode.BALLISTIC
-                    || ballistic.constraint() instanceof BallisticConstraint.FixedVelocity)) {
-                throw new IllegalStateException("LEAD_BY_FLIGHT requires a target-solving BALLISTIC trajectory");
+            if (aimMode == AimMode.LEAD_BY_FLIGHT) {
+                if (trajectory == TrajectoryMode.BALLISTIC) {
+                    if (ballistic.constraint() instanceof BallisticConstraint.FixedVelocity) {
+                        throw new IllegalStateException("LEAD_BY_FLIGHT requires a target-solving BALLISTIC trajectory");
+                    }
+                } else if (straightFlightTicks <= 0.0D) {
+                    throw new IllegalStateException("STRAIGHT LEAD_BY_FLIGHT requires straightFlightTicks");
+                }
             }
             if (trajectory == TrajectoryMode.STRAIGHT && maxSpeed <= 0.0D) {
                 throw new IllegalStateException("STRAIGHT trajectory requires a positive speed");

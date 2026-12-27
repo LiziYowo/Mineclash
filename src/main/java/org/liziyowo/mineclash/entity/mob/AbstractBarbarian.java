@@ -25,24 +25,8 @@ public abstract class AbstractBarbarian extends ClashMeleeMob{
     }
 
     @Override
-    protected double getAttackRange() {
-        return 0.7D;
-    }
-
-
-    @Override
     protected DamageSource getSource() {
         return CRDamageSources.mediumAttack(this);
-    }
-
-    @Override
-    public Rarity getRarity() {
-        return Rarity.COMMON;
-    }
-
-    @Override
-    public boolean evolvable() {
-        return true;
     }
 
     @Override

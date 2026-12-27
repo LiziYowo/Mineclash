@@ -1,0 +1,30 @@
+{
+  "type": "bar",
+  "priority": 100,
+  "entityId": "mineclash:king_tower",
+  "minMaxHealth": 0,
+  "width": 128,
+  "barHeight": 14,
+  "fillInset": 3,
+  "barSlice": {
+    "textureWidth": 16,
+    "textureHeight": 12,
+    "left": 4,
+    "right": 4,
+    "top": 3,
+    "bottom": 3
+  },
+  "healthNumber": {
+    "show": true,
+    "color": "#FFFFFF",
+    "shadow": true,
+    "offsetX": 0,
+    "offsetY": -4,
+    "align": "center"
+  },
+  "showWhenFull": true,
+  "trackTexture": "mineclash:textures/gui/healthbar/king_tower_track.png",
+  "fillTexture": "mineclash:textures/gui/healthbar/tower_fill.png",
+  "anchorOffset": 1.4,
+  "scale": 1.33
+}

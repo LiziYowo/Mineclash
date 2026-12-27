@@ -1,10 +1,11 @@
 package org.liziyowo.mineclash;
 
+import net.minecraft.world.damagesource.DamageSource;
 import org.liziyowo.mineclash.api.LevelMode;
 import org.liziyowo.mineclash.api.LevelScale;
 import org.liziyowo.mineclash.entity.health.HealthLayer;
+import org.liziyowo.mineclash.entity.health.HealthLayerDefinition;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
-import org.liziyowo.mineclash.entity.health.SimpleHealthLayer;
 
 import java.util.List;
 
@@ -30,26 +31,19 @@ public final class RegressionChecks {
                 check(LevelMode.modeOf(packed) == mode, "mode round trip");
                 if (mode == LevelMode.NATIVE) check(packed == n, "legacy data");
                 boolean scale = mode == LevelMode.NATIVE || mode == LevelMode.CARD;
-                close(mode.multiplier(n), scale ? Math.pow(1.1, n-1) : 1, "exactly one multiplier");
+                close(mode.multiplier(n), scale ? Math.pow(1.1, n - 1) : 1, "exactly one multiplier");
             }
         }
     }
 
-    /** 实际调用服务端结算函数。测试层只读计数器，无需世界、注册表或伤害来源。 */
+    /** 实际调用服务端结算函数。测试层只读计数器，无需世界或注册表。 */
     private static void absorb() {
-        class Pools {
-            float extra = 10, armor = 5;
-            int blocks, breaks;
-            boolean canBlock = true;
-        }
         Pools pools = new Pools();
-        var overflow = SimpleHealthLayer.overflow(() -> pools.extra, () -> 10, value -> pools.extra = value);
-        var shield = SimpleHealthLayer.shield(() -> pools.armor, () -> 5, value -> pools.armor = value,
-                () -> pools.armor > 0, () -> true, source -> pools.canBlock,
-                source -> pools.blocks++, source -> pools.breaks++);
+        var overflow = new TestLayer(pools, false);
+        var shield = new TestLayer(pools, true);
         List<HealthLayer> stack = List.of(overflow, shield);
-        close(overflow.amount() / overflow.maxAmount(), 1, "full extra");
-        close(shield.amount() / shield.maxAmount(), 1, "full shield");
+        close(overflow.amount() / overflow.capacity(), 1, "full extra");
+        close(shield.amount() / shield.capacity(), 1, "full shield");
         close(HealthLayers.absorb(stack, null, 7, 1), 0, "extra first");
         check(pools.extra == 3 && pools.armor == 5 && pools.blocks == 0, "only extra changed");
         close(HealthLayers.absorb(stack, null, 4, 1), 0, "one hit crosses layers");
@@ -78,11 +72,69 @@ public final class RegressionChecks {
     }
 
     private static void close(double a, double b, String rule) {
-        check(Math.abs(a-b)<.00001, rule);
+        check(Math.abs(a - b) < .00001, rule);
     }
 
     private static void check(boolean valid, String rule) {
         if (!valid) throw new AssertionError(rule);
         checked++;
+    }
+
+    private static final class Pools {
+        float extra = 10, armor = 5;
+        int blocks, breaks;
+        boolean canBlock = true;
+    }
+
+    /** 只实现结算需要的生命层行为，避免依赖数据包或实体注册表。 */
+    private static final class TestLayer implements HealthLayer {
+        private final Pools pools;
+        private final boolean shield;
+
+        private TestLayer(Pools pools, boolean shield) {
+            this.pools = pools;
+            this.shield = shield;
+        }
+
+        @Override
+        public HealthLayerDefinition definition() {
+            return null;
+        }
+
+        @Override
+        public float amount() {
+            return shield ? pools.armor : pools.extra;
+        }
+
+        @Override
+        public float capacity() {
+            return shield ? 5.0F : 10.0F;
+        }
+
+        @Override
+        public void setAmount(float amount) {
+            if (shield) pools.armor = amount;
+            else pools.extra = amount;
+        }
+
+        @Override
+        public boolean canBlock(DamageSource source) {
+            return !shield || pools.canBlock;
+        }
+
+        @Override
+        public boolean passesExcess() {
+            return !shield;
+        }
+
+        @Override
+        public void onBlocked(DamageSource source) {
+            if (shield) pools.blocks++;
+        }
+
+        @Override
+        public void onBroken(DamageSource source) {
+            if (shield) pools.breaks++;
+        }
     }
 }

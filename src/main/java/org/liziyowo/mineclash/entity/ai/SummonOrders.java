@@ -3,7 +3,10 @@ package org.liziyowo.mineclash.entity.ai;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import org.jetbrains.annotations.Nullable;
+import org.liziyowo.mineclash.entity.mob.ClashMob;
 import org.liziyowo.mineclash.entity.mob.SkeletonServant;
+import org.liziyowo.mineclash.util.TargetUtils;
+import org.liziyowo.mineclash.util.TeamUtils;
 
 import java.util.UUID;
 
@@ -69,8 +72,20 @@ public final class SummonOrders {
     public static boolean legal(LivingEntity self, @Nullable LivingEntity candidate) {
         return candidate != null && candidate != self && self.level() == candidate.level()
                 && candidate.isAlive() && candidate.isAttackable() && !candidate.isInvulnerable()
-                && !candidate.isSpectator() && !SquadRelations.shadow(candidate)
+                && !candidate.isSpectator() && !TargetUtils.isPlayerInCreativeOrSpectator(candidate)
+                && !SquadRelations.shadow(candidate)
                 && !self.isAlliedTo(candidate) && !candidate.isAlliedTo(self)
+                && !TeamUtils.isInSameTeam(self, candidate)
+                && !isPeaceful(candidate)
+                && (!(self instanceof ClashMob clashMob) || clashMob.canTargetByState(candidate))
                 && self.canAttack(candidate);
+    }
+
+    /** 无仇恨的和平生物（按刷怪类别判断），不主动打。 */
+    private static boolean isPeaceful(LivingEntity entity) {
+        return switch (entity.getType().getCategory()) {
+            case CREATURE, WATER_CREATURE, AMBIENT, WATER_AMBIENT -> true;
+            default -> false;
+        };
     }
 }

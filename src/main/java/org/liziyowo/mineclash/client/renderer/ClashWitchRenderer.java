@@ -20,12 +20,12 @@ public class ClashWitchRenderer extends GeoEntityRenderer<ClashWitch> {
         super(renderManager, new GeoModel<ClashWitch>() {
             @Override
             public ResourceLocation getModelResource(ClashWitch animatable) {
-                return MineClash.getGeoModelLocation("witch");
+                return MineClash.getGeoModelLocation(animatable.evolved() ? "evolved_witch" : "witch");
             }
 
             @Override
             public ResourceLocation getTextureResource(ClashWitch animatable) {
-                return MineClash.getTextureLocation("witch");
+                return MineClash.getTextureLocation(animatable.evolved() ? "evolved_witch" : "witch");
             }
 
             @Override

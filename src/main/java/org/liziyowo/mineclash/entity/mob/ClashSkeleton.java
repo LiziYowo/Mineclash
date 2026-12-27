@@ -36,11 +36,6 @@ public class ClashSkeleton extends AbstractClashSkeleton{
     }
 
     @Override
-    public boolean evolvable() {
-        return true;
-    }
-
-    @Override
     protected void triggerPreAnim() {
         this.triggerAnim("attack",attackAnim ? "attack_1" : "attack_2");
         this.attackAnim = !attackAnim;
@@ -121,11 +116,6 @@ public class ClashSkeleton extends AbstractClashSkeleton{
                 }
             }
         }
-    }
-
-    @Override
-    public Rarity getRarity() {
-        return Rarity.COMMON;
     }
 
     @Override

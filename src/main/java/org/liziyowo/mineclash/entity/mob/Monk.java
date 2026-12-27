@@ -11,7 +11,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -50,20 +49,6 @@ public class Monk extends ClashMob {
 
     public Monk(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
-    }
-
-    public static AttributeSupplier.Builder createAttributes() {
-        return ClashMob.createAttributes()
-                .add(Attributes.MAX_HEALTH, 90.0D)
-                .add(Attributes.ATTACK_DAMAGE, 5.5D)
-                .add(Attributes.MOVEMENT_SPEED, 0.20D)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 0.75D)
-                .add(Attributes.FOLLOW_RANGE, 64.0D);
-    }
-
-    @Override
-    public Rarity getRarity() {
-        return Rarity.HERO;
     }
 
     @Override
@@ -135,7 +120,8 @@ public class Monk extends ClashMob {
                 return true;
             }
         });
-        goalSelector.addGoal(1, new GenericAttackGoal<>(this,1.2D,4,6,6,1.2D){
+        goalSelector.addGoal(1, new GenericAttackGoal<>(this, this::interactionRange,
+                () -> this.getBbHeight() * 0.75D, 4, 6, 6, 1.2D){
             @Override
             public void onAttackStart() {
                 mob.triggerAnim("attack","attack"+mob.getCombo());
@@ -273,6 +259,7 @@ public class Monk extends ClashMob {
 
     @Override
     protected void configureMain(AnimationController<ClashMob> main) {
+        super.configureMain(main);
         main.triggerableAnim("skill_start", RawAnimation.begin().thenPlay("skill_start"));
         main.triggerableAnim("skill_out", RawAnimation.begin().thenPlay("skill_out"));
     }

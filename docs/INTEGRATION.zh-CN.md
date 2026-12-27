@@ -72,7 +72,7 @@ CardLevelApi.inherit(unit, child);
 1. [SquadRelations](../src/main/java/org/liziyowo/mineclash/entity/ai/SquadRelations.java) 只解决“谁与谁是队友”。先保护直接出牌的玩家。双方都有记分板队伍时比较实际队伍，编队 UUID 和出牌者关系用于未分队的情形。投射物先追溯一次发射者。不要在这个函数内递归调用双方的 isAlliedTo。
 2. [SummonOrders](../src/main/java/org/liziyowo/mineclash/entity/ai/SummonOrders.java) 处理玩家给卡牌单位的指令。[SquadCombat](../src/main/java/org/liziyowo/mineclash/entity/ai/SquadCombat.java) 处理士兵命中时的交战关系。队长、出牌玩家与当前攻击目标是三件事。
 3. [WardenTargetMixin](../src/main/java/org/liziyowo/mineclash/mixins/WardenTargetMixin.java) 排除虚化仆从。监守者维护独立的愤怒名单，单独清理普通 Mob 的目标不足以阻止重新锁定。
-4. [RangedAttackGoal](../src/main/java/org/liziyowo/mineclash/entity/ai/RangedAttackGoal.java) 用水平圆形射程、高差不超过 6 格和视线判定。前摇和出手时都检查。测试 11 格边界时，直线 11 格和对角线 (7.77, 7.77) 应在范围内，11.01 和 (7.79, 7.79) 在范围外。
+4. [RangedAttackGoal](../src/main/java/org/liziyowo/mineclash/entity/ai/RangedAttackGoal.java) 与 [GenericAttackGoal](../src/main/java/org/liziyowo/mineclash/entity/ai/GenericAttackGoal.java) 共用射程规则：射程来自 `player.entity_interaction_range` 属性（女巫 11、精英火枪手 12、电车 9、冰精灵 8），以攻击者碰撞箱中心为轴的圆柱判定，并检查视线；前摇和出手时都检查。整合时请分别验证直线、斜向、遮挡以及地面/空中目标。
 5. [ServerPayloadHandler](../src/main/java/org/liziyowo/mineclash/network/ServerPayloadHandler.java) 把调试棒会话限定为该玩家刚右击的实体。提交时复核权限、距离、视线和数据范围，避免把外部实体的显示等级改成与实际属性不一致的数值。
 
 6. [HealthLayers.absorb](../src/main/java/org/liziyowo/mineclash/entity/health/HealthLayers.java) 先按受击者等级换算本次伤害，再按宿主声明的顺序扣减各层。真盾能挡住击碎它的那一击，溢出生命只抵扣实际剩余量。原生单位和卡牌单位都只换算一次，外部已缩放单位的倍率为 1。以 2 级单位为例，受到 11 点伤害时先除以 1.1，若剩余 3 点溢出生命，本体只扣 7 点。

@@ -1,0 +1,29 @@
+{
+  "type": "bar",
+  "priority": 100,
+  "entityId": "mineclash:crown_tower",
+  "minMaxHealth": 0,
+  "width": 96,
+  "barHeight": 10,
+  "fillInset": 1,
+  "barSlice": {
+    "textureWidth": 16,
+    "textureHeight": 6,
+    "left": 4,
+    "right": 4,
+    "top": 2,
+    "bottom": 2
+  },
+  "healthNumber": {
+    "show": true,
+    "color": "#FFFFFF",
+    "shadow": true,
+    "offsetX": 4,
+    "offsetY": -4
+  },
+  "showWhenFull": true,
+  "trackTexture": "mineclash:textures/gui/healthbar/track.png",
+  "fillTexture": "mineclash:textures/gui/healthbar/tower_fill.png",
+  "anchorOffset": 2.0,
+  "scale": 1.0
+}

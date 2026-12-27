@@ -4,8 +4,11 @@
   "compatibilityLevel": "JAVA_21",
   "plugin": "org.liziyowo.mineclash.mixins.OptionalCompatibility",
   "mixins": [
-    "LivingEntityMixin",
-    "LivingEntityLevelMixin",
+    "EntityEffectsMixin",
+    "EntityLevelMixin",
+    "EntityClashUnitMixin",
+    "EntityHealthLayerMixin",
+    "EntityLifecycleMixin",
     "MobTeamMixin",
     "LegacyDetachedTeamMixin",
     "TeamChangeMixin",
@@ -28,8 +31,8 @@
   },
   "client": [
     "GeoEntityRendererMixin",
+    "LivingRendererMixin",
     "TeamGeoMixin",
-    "LivingEntityRendererMixin",
     "ClientPoseHolderMixin",
     "VanillaPoseFreezeMixin",
     "AnimationStateMixin",

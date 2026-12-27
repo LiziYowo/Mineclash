@@ -22,7 +22,9 @@ public abstract class ClashMeleeMob extends ClashMob {
 
     @Override
     protected void registerCustomGoals() {
-        meleeGoal = new GenericAttackGoal<>(this,getAttackRange(),getPreAttackTicks(),getPostAttackTicks(),getPostAttackTicks(),getSpeedModifier()){
+        meleeGoal = new GenericAttackGoal<>(this, this::getAttackRange,
+                () -> this.getBbHeight() * 0.75D,
+                getPreAttackTicks(), getPostAttackTicks(), getPostAttackTicks(), getSpeedModifier()){
             @Override
             public void tick() {
                 super.tick();
@@ -87,7 +89,9 @@ public abstract class ClashMeleeMob extends ClashMob {
 
     protected abstract int getPostAttackTicks();
 
-    protected abstract double getAttackRange();
+    protected double getAttackRange(){
+        return interactionRange();
+    }
 
     protected float getDamageMultiplier(){return 1.0f;}
 

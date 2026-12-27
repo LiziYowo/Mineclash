@@ -1,25 +1,27 @@
 package org.liziyowo.mineclash.entity.mob;
 
-import org.liziyowo.mineclash.entity.ai.SquadRelations;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.syncher.EntityDataAccessor;
-import net.minecraft.network.syncher.EntityDataSerializers;
-import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
-import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.ai.goal.WrappedGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import org.liziyowo.mineclash.CRAttributes;
 import org.liziyowo.mineclash.CRLeveled;
+import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
+import org.liziyowo.mineclash.entity.ai.SquadRelations;
+import org.liziyowo.mineclash.unit.ClashUnit;
+import org.liziyowo.mineclash.unit.ClashMobDefinitions;
+import org.liziyowo.mineclash.util.TargetUtils;
 import software.bernie.geckolib.animatable.GeoAnimatable;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
@@ -27,45 +29,22 @@ import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.AnimationState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
-public abstract class ClashMob extends PathfinderMob implements GeoEntity {
+public abstract class ClashMob extends PathfinderMob implements GeoEntity, ClashUnit {
 
     // 只复用只读的动作定义。控制器和播放进度必须由每个实体自己的缓存持有。
     protected static final RawAnimation WALK = RawAnimation.begin().thenLoop("walk");
     protected static final RawAnimation IDLE = RawAnimation.begin().thenLoop("idle");
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
-    private static final EntityDataAccessor<Boolean> EVOLVED = SynchedEntityData.defineId(ClashMob.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Boolean> HEROIC = SynchedEntityData.defineId(ClashMob.class, EntityDataSerializers.BOOLEAN);
-    private static final EntityDataAccessor<Boolean> BOOSTED = SynchedEntityData.defineId(ClashMob.class, EntityDataSerializers.BOOLEAN);
-
-    private static final String TAG_SKILL_USED = "usedHeroSkill";
-
     protected ClashMob(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
     }
-
-    public static AttributeSupplier.Builder createAttributes() {
-        return createMobAttributes()
-                .add(Attributes.FOLLOW_RANGE, 64.0D);
-    }
-
-    protected enum Rarity{
-        UNDEFINED,
-        COMMON,
-        RARE,
-        EPIC,
-        LEGENDARY,
-        HERO
-    }
-
-    public abstract Rarity getRarity();
 
     @Override
     public boolean isAlliedTo(Entity other) {
         return other != null && (super.isAlliedTo(other)
                 || SquadRelations.sameSide(this, other));
     }
-
 
     @Override
     protected void registerGoals() {
@@ -80,98 +59,92 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity {
     protected void registerCustomGoals(){}
 
     @Override
-    protected void defineSynchedData(SynchedEntityData.Builder builder) {
-        super.defineSynchedData(builder);
-        builder.define(EVOLVED, false);
-        builder.define(HEROIC,false);
-        builder.define(BOOSTED,false);
+    public void tick() {
+        super.tick();
+        if (!this.level().isClientSide()) {
+            LivingEntity target = this.getTarget();
+            if (target != null && !this.canTargetByState(target)) {
+                this.setTarget(null);
+            }
+        }
     }
 
-    @Override
-    public void addAdditionalSaveData(CompoundTag compound) {
-        super.addAdditionalSaveData(compound);
-        compound.putBoolean("Evolved",this.evolved());
-        compound.putBoolean("Heroic",this.heroic());
-        compound.putBoolean("Boosted",this.boosted());
+    /** 攻击距离统一由原版 {@code player.entity_interaction_range} 属性决定。 */
+    public double interactionRange() {
+        return this.getAttributeValue(Attributes.ENTITY_INTERACTION_RANGE);
+    }
+
+    /**
+     * 该单位任意一种攻击可达到的最大竖直半高。
+     *
+     * <p>用于目标选择的合法性判断：例如精英火枪手远程攻击可对空，
+     * 即使近战保底攻击不能对空，也不应让整个单位拒绝空中目标。</p>
+     */
+    public double targetReachHalfHeight() {
+        double max = -1.0D;
+        for (WrappedGoal wrapped : this.goalSelector.getAvailableGoals()) {
+            if (wrapped.getGoal() instanceof GenericAttackGoal<?> goal && !goal.usesLegacyRange()) {
+                max = Math.max(max, goal.verticalHalfHeight());
+            }
+        }
+        return max < 0.0D ? this.getBbHeight() * 0.75D : max;
+    }
+
+    /** 目标当前是否在单位的可攻击高度范围内。 */
+    public boolean canTargetByState(LivingEntity target) {
+        return TargetUtils.isTargetReachableInHeight(this, target, targetReachHalfHeight());
+    }
+
+    /** 护盾上限（{@code mineclash:shield_health} 属性）。 */
+    public float shieldHealthMax() {
+        return (float) this.getAttributeValue(CRAttributes.SHIELD_HEALTH);
+    }
+
+    /** 过量生命上限相对最大生命值的比例（{@code mineclash:excess_health_ratio} 属性）。 */
+    public float excessHealthRatio() {
+        return (float) this.getAttributeValue(CRAttributes.EXCESS_HEALTH_RATIO);
+    }
+
+    /** 定义版本变化后（数据包重载 / 服务端同步）重新应用基础属性。 */
+    public void refreshDefinitionIfNeeded() {
+        ClashMobDefinitions.refreshIfNeeded(this);
+    }
+
+    /** 定义变化后的单位级刷新；目前仅 ClashMob 需要重建 AI 目标。 */
+    public void onDefinitionChanged(boolean rebuildGoals) {
+        if (rebuildGoals && !this.level().isClientSide()) {
+            this.goalSelector.removeAllGoals(goal -> true);
+            this.targetSelector.removeAllGoals(goal -> true);
+            this.registerGoals();
+        }
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag compound) {
         super.readAdditionalSaveData(compound);
-        if (!compound.contains("MineClashLevel") && compound.contains("Level")) setLevel(compound.getInt("Level"));
-        if (compound.contains("Evolved")) this.setEvolved(compound.getBoolean("Evolved"));
-        if (compound.contains("Heroic")) this.setHeroic(compound.getBoolean("Heroic"));
-        if (compound.contains("Boosted")) this.setBoosted(compound.getBoolean("Boosted"));
+        // 旧存档的 Level 字段迁移到 LivingEntity 上的统一等级字段。
+        if (!compound.contains("MineClashLevel") && compound.contains("Level")) {
+            CRLeveled.set(this, compound.getInt("Level"));
+        }
     }
 
-    private int getMinLevel(){
-        return switch (this.getRarity()){
-            case COMMON -> 1;
-            case RARE -> 3;
-            case EPIC -> 6;
-            case LEGENDARY -> 9;
-            case HERO -> 11;
-            default -> 1;
-        };
+    @Override
+    public void die(DamageSource damageSource) {
+        super.die(damageSource);
+        this.triggerAnim("main","death");
     }
-
-    /** 等级实际存放在 {@link CRLeveled}（LivingEntity 层），这里只是保留原有调用入口。 */
-    public void setLevel(int l){
-        CRLeveled.set(this, l);
-    }
-
-    public int getLevel(){
-        return CRLeveled.of(this);
-    }
-
-    protected double getLevelMultiplier(){
-        return CRLeveled.multiplier(this);
-    }
-
-    public void setEvolved(boolean e){
-        boolean evolve = evolvable() && e;
-        entityData.set(EVOLVED,evolve);
-        if (evolve) setHeroic(false);
-    }
-
-    public boolean evolved(){
-        return evolvable() && entityData.get(EVOLVED);
-    }
-
-    /** 被技能（例如勇者小皮卡的煎饼强化）升级过的单位使用强化等级牌。 */
-    public void setBoosted(boolean boosted){
-        entityData.set(BOOSTED,boosted);
-    }
-
-    public boolean boosted(){
-        return entityData.get(BOOSTED);
-    }
-
-    public boolean evolvable(){
-        return false;
-    }
-
-    public void setHeroic(boolean h){
-        boolean heroic = enableHeroic() && h;
-        entityData.set(HEROIC,heroic);
-        if (heroic) setEvolved(false);
-    }
-
-    public boolean heroic(){
-        return enableHeroic() && entityData.get(HEROIC);
-    }
-
-    public boolean enableHeroic(){
-        return false;
-    }
-
-    protected void useHeroSkill(){this.getPersistentData().putBoolean(TAG_SKILL_USED,true);}
-
-    protected boolean canUseHeroSkill(){return !this.getPersistentData().getBoolean(TAG_SKILL_USED) && this.heroic() && this.enableHeroic();}
 
     @Override
     protected void tickDeath() {
-        super.tickDeath();
+        this.deathTime++;
+        if (this.deathTime >= customDeathTime() && !this.level().isClientSide() && !this.isRemoved()) {
+            this.level().broadcastEntityEvent(this, (byte)60);
+            this.remove(Entity.RemovalReason.KILLED);
+        }
+    }
+
+    protected int customDeathTime(){
+        return 20;
     }
 
     @Override
@@ -218,6 +191,7 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity {
 
     /** 每个控制器创建时只调用一次。死亡等特殊动作应在这里登记，避免漏掉首帧之前的事件。 */
     protected void configureMain(AnimationController<ClashMob> main) {
+        main.triggerableAnim("death", RawAnimation.begin().thenPlayAndHold("death"));
     }
 
     /** 有独立招式的兵种覆写此方法。保留默认攻击时，先调用 super.configureAttack。 */

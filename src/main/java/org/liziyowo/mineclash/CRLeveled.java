@@ -12,6 +12,9 @@ public interface CRLeveled {
 
     int MAX_LEVEL = LevelScale.MAX;
 
+    /** 全模组统一的等级成长倍率。 */
+    double LEVEL_GROWTH = 1.1d;
+
     int crLevel();
 
     void setCrLevel(int level);

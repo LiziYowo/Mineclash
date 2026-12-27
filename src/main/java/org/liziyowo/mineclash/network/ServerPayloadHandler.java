@@ -13,7 +13,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.liziyowo.mineclash.CRLeveled;
 import org.liziyowo.mineclash.api.LevelMode;
-import org.liziyowo.mineclash.entity.mob.ClashMob;
+import org.liziyowo.mineclash.unit.ClashUnit;
 
 /** 调试棒只编辑刚刚右键打开的单位。打开界面和提交数值都由服务器核实。 */
 public final class ServerPayloadHandler {
@@ -58,10 +58,11 @@ public final class ServerPayloadHandler {
                 || !edit.matches(player, unit) || !allowed(player, unit)) return;
         if (payload.level() < CRLeveled.MIN_LEVEL || payload.level() > CRLeveled.MAX_LEVEL
                 || payload.evolved() && payload.heroic()) return;
-        if (unit instanceof ClashMob mob) {
-            if (payload.evolved() && !mob.evolvable() || payload.heroic() && !mob.enableHeroic()) return;
-            mob.setEvolved(payload.evolved());
-            mob.setHeroic(payload.heroic());
+        ClashUnit clashUnit = ClashUnit.of(unit);
+        if (clashUnit != null) {
+            if (payload.evolved() && !clashUnit.evolvable() || payload.heroic() && !clashUnit.enableHeroic()) return;
+            clashUnit.setEvolved(payload.evolved());
+            clashUnit.setHeroic(payload.heroic());
         } else if (payload.evolved() || payload.heroic()) return;
         CRLeveled.set(unit, payload.level());
         remember(player, unit);

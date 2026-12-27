@@ -14,12 +14,6 @@ import org.liziyowo.mineclash.combat.RangedAttackService;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
 
 public class TowerPrincess extends TowerTroop implements RangedAttackMob {
-    private static final RangedAttackProfile RANGED_PROFILE = RangedAttackProfile.builder(TrajectoryMode.STRAIGHT)
-            .launchPoint(RangedAttackProfile.LaunchPoint.eye(0.0D, 0.0D))
-            .aim(AimMode.LEAD_ONE_TICK, 1.0D, 1.0D / 250.0D)
-            .speed(2.0D)
-            .build();
-
     public TowerPrincess(EntityType<? extends TowerPrincess> entityType, Level level) {
         super(entityType, level);
     }
@@ -34,7 +28,12 @@ public class TowerPrincess extends TowerTroop implements RangedAttackMob {
     @Override
     public void performRangedAttack(LivingEntity target, float velocity) {
         TowerPrincess self = this;
-        RangedAttackService.fireProjectile(level(), this, target, RANGED_PROFILE,
+        RangedAttackProfile profile = RangedAttackProfile.builder(TrajectoryMode.STRAIGHT)
+                .launchPoint(RangedAttackProfile.LaunchPoint.eye(0.0D, 0.0D))
+                .aim(AimMode.LEAD_ONE_TICK, target.getBbHeight() * 0.6D, 1.0D / 250.0D)
+                .speed(2.0D)
+                .build();
+        RangedAttackService.fireProjectile(level(), this, target, profile,
                 (level, shooter, launch) -> {
                     Arrow arrow = new Arrow(EntityType.ARROW, level) {
                         @Override

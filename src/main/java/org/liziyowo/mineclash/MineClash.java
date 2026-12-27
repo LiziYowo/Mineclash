@@ -18,6 +18,8 @@ import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.item.CRItems;
 import org.liziyowo.mineclash.network.CRPayloads;
 import org.liziyowo.mineclash.network.ServerPayloadHandler;
+import org.liziyowo.mineclash.unit.ClashMobDefinitionEvents;
+import org.liziyowo.mineclash.unit.ClashUnit;
 
 import java.util.Locale;
 
@@ -34,12 +36,18 @@ public class MineClash
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) ->
                 event.getDispatcher().register(net.minecraft.commands.Commands.literal(MODID).then(TeamColorCommand.branch())));
+        NeoForge.EVENT_BUS.addListener(ClashMobDefinitionEvents::onAddReloadListener);
+        NeoForge.EVENT_BUS.addListener(ClashMobDefinitionEvents::onDatapackSync);
+        NeoForge.EVENT_BUS.addListener(ClashMobDefinitionEvents::onEntityTick);
 
         modContainer.registerConfig(ModConfig.Type.CLIENT, CRConfig.CLIENT_SPEC);
 
         modEventBus.addListener(CRPayloads::register);
         modEventBus.addListener(CardLevelApi::advertise);
+        modEventBus.addListener(ClashUnit.Registration::onEntityAttributeCreation);
+        modEventBus.addListener(CRAttributes::onAttributeModification);
 
+        CRAttributes.ATTRIBUTES.register(modEventBus);
         CRItems.ITEMS.register(modEventBus);
         CREntities.SPAWN_EGGS.register(modEventBus);
         CRSoundEvents.SOUND_EVENTS.register(modEventBus);

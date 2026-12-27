@@ -1,7 +1,6 @@
 {
   "type": "bar",
   "priority": 0,
-  "tower": false,
   "minMaxHealth": 0,
   "width": 32,
   "barHeight": 6,

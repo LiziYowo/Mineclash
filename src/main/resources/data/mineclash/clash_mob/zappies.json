@@ -1,0 +1,12 @@
+{
+  "rarity": "undefined",
+  "evolvable": false,
+  "heroic": false,
+  "attributes": {
+    "minecraft:generic.max_health": 21,
+    "minecraft:generic.attack_damage": 4.5,
+    "minecraft:generic.movement_speed": 0.22,
+    "minecraft:generic.knockback_resistance": 1,
+    "minecraft:player.entity_interaction_range": 9
+  }
+}

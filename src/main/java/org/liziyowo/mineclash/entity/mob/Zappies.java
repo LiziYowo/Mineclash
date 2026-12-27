@@ -2,14 +2,14 @@ package org.liziyowo.mineclash.entity.mob;
 
 import org.liziyowo.mineclash.entity.ai.RangedAttackGoal;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
-import org.jetbrains.annotations.Nullable;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.effect.CREffects;
@@ -23,26 +23,13 @@ public class Zappies extends ClashMob {
         super(entityType, level);
     }
 
-    public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH,21.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.22D)
-                .add(Attributes.ATTACK_DAMAGE,4.5D)
-                .add(Attributes.KNOCKBACK_RESISTANCE,1.0D)
-                .add(Attributes.FOLLOW_RANGE,64.0D);
-    }
-
-    @Override
-    public Rarity getRarity() {
-        return null;
-    }
-
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1,new RangedAttackGoal<>(this, 9.0D, 16,14,14,1.2D){
+        goalSelector.addGoal(1, new RangedAttackGoal<>(this, this::interactionRange,
+                this::interactionRange, 16, 14, 14, 1.2D) {
             @Override
             public void onAttackStart() {
-                mob.triggerAnim("attack","attack");
+                mob.triggerAnim("attack", "attack");
             }
 
             @Override
@@ -55,9 +42,9 @@ public class Zappies extends ClashMob {
 
     @Override
     public void tick() {
-        if (!this.level().isClientSide()){
+        if (!this.level().isClientSide()) {
             if (this.isInWaterRainOrBubble()) {
-                this.hurt(CRDamageSources.mobElectric(this),1.0f);
+                this.hurt(CRDamageSources.mobElectric(this), 1.0f);
             }
         }
         super.tick();
@@ -65,7 +52,7 @@ public class Zappies extends ClashMob {
 
     public void performRangedAttack(LivingEntity target) {
         if (target.hurt(CRDamageSources.mobElectric(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE))) {
-            target.addEffect(new MobEffectInstance(CREffects.STUN,10));
+            target.addEffect(new MobEffectInstance(CREffects.STUN, 10));
         }
         this.playSound(CRSoundEvents.ZAP_ATTACK.get());
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(this,
@@ -75,18 +62,8 @@ public class Zappies extends ClashMob {
     }
 
     @Override
-    public void die(DamageSource damageSource) {
-        super.die(damageSource);
-        this.triggerAnim("main","death");
-    }
-
-    @Override
-    protected void tickDeath() {
-        this.deathTime++;
-        if (this.deathTime >= 40 && !this.level().isClientSide() && !this.isRemoved()) {
-            this.level().broadcastEntityEvent(this, (byte)60);
-            this.remove(Entity.RemovalReason.KILLED);
-        }
+    protected int customDeathTime() {
+        return 40;
     }
 
     @Override
@@ -106,7 +83,7 @@ public class Zappies extends ClashMob {
 
     @Override
     protected void configureMain(AnimationController<ClashMob> main) {
-        main.triggerableAnim("death", RawAnimation.begin().thenPlayAndHold("death"));
+        super.configureMain(main);
     }
 
     @Override

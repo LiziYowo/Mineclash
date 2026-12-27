@@ -1,5 +1,7 @@
 package org.liziyowo.mineclash.api;
 
+import org.liziyowo.mineclash.CRLeveled;
+
 /**
  * 等级只有一个起点。1 级用原值，每升一级乘 1.1。
  * 预先算完 99 个倍率，战斗中直接查表。此类不引用 Minecraft，可单独测试。
@@ -11,7 +13,7 @@ public final class LevelScale {
     private static final double[] FACTORS = new double[MAX + 1];
 
     static {
-        for (int i = MIN; i <= MAX; i++) FACTORS[i] = Math.pow(1.1, i - MIN);
+        for (int i = MIN; i <= MAX; i++) FACTORS[i] = Math.pow(CRLeveled.LEVEL_GROWTH, i - MIN);
     }
 
     private LevelScale() {}

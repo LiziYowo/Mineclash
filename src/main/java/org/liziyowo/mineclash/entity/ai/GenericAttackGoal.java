@@ -6,8 +6,10 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.level.pathfinder.Path;
+import org.liziyowo.mineclash.util.TargetUtils;
 
 import java.util.EnumSet;
+import java.util.function.DoubleSupplier;
 
 import static org.liziyowo.mineclash.util.TargetUtils.isInRange;
 import static org.liziyowo.mineclash.util.TargetUtils.isWithinDistance;
@@ -19,6 +21,11 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
     protected LivingEntity currentTarget;
 
     protected double attackRange;
+    protected DoubleSupplier attackRangeSupplier;
+    protected double verticalHalfHeight;
+    protected DoubleSupplier verticalHalfHeightSupplier;
+    /** 旧构造方式：保留原始 AABB 外扩判定，不参与地面/空中规则。 */
+    protected final boolean legacyRange;
     protected final int windupTicks;
     protected final int postAttackTicks;
     protected final int cooldownTicksMax;
@@ -46,14 +53,70 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
             int cooldownTicks,
             double moveSpeedModifier
     ) {
+        this(mob, attackRange, 0.0D, windupTicks, postAttackTicks, cooldownTicks, moveSpeedModifier, true);
+    }
+
+    /**
+     * 使用圆柱范围判定。
+     *
+     * @param verticalHalfHeight 圆柱的竖直半高；近战和不可对空远程取 {@code 高度 * 0.75}，
+     *                           可对空远程取攻击距离
+     */
+    public GenericAttackGoal(
+            T mob,
+            double attackRange,
+            double verticalHalfHeight,
+            int windupTicks,
+            int postAttackTicks,
+            int cooldownTicks,
+            double moveSpeedModifier
+    ) {
+        this(mob, attackRange, verticalHalfHeight, windupTicks, postAttackTicks, cooldownTicks, moveSpeedModifier, false);
+    }
+
+    private GenericAttackGoal(
+            T mob,
+            double attackRange,
+            double verticalHalfHeight,
+            int windupTicks,
+            int postAttackTicks,
+            int cooldownTicks,
+            double moveSpeedModifier,
+            boolean legacyRange
+    ) {
         this.mob = mob;
         this.attackRange = attackRange;
+        this.verticalHalfHeight = verticalHalfHeight;
+        this.legacyRange = legacyRange;
         this.windupTicks = windupTicks;
         this.postAttackTicks = postAttackTicks;
         this.cooldownTicksMax = cooldownTicks;
         this.moveSpeedModifier = moveSpeedModifier;
 
         this.setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+    }
+
+    /**
+     * 攻击距离由供应商每 tick 读取（例如绑定 {@code player.entity_interaction_range} 属性）。
+     */
+    public GenericAttackGoal(T mob, DoubleSupplier attackRangeSupplier, int windupTicks,
+                             int postAttackTicks, int cooldownTicks, double moveSpeedModifier) {
+        this(mob, attackRangeSupplier.getAsDouble(), 0.0D, windupTicks, postAttackTicks, cooldownTicks,
+                moveSpeedModifier, true);
+        this.attackRangeSupplier = attackRangeSupplier;
+    }
+
+    /**
+     * 攻击距离与圆柱竖直半高都由供应商每 tick 读取。
+     */
+    public GenericAttackGoal(T mob, DoubleSupplier attackRangeSupplier,
+                             DoubleSupplier verticalHalfHeightSupplier,
+                             int windupTicks, int postAttackTicks, int cooldownTicks,
+                             double moveSpeedModifier) {
+        this(mob, attackRangeSupplier.getAsDouble(), verticalHalfHeightSupplier.getAsDouble(),
+                windupTicks, postAttackTicks, cooldownTicks, moveSpeedModifier, false);
+        this.attackRangeSupplier = attackRangeSupplier;
+        this.verticalHalfHeightSupplier = verticalHalfHeightSupplier;
     }
 
     public enum AttackState {
@@ -67,7 +130,8 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
         LivingEntity target = mob.getTarget();
         // 授权战斗的最大距离：超出则不主动开战 / 继续追猎，避免无限追一个逃跑的敌人
         return SummonOrders.legal(mob, target)
-                && isWithinDistance(mob, target, MAX_CHASE_RANGE);
+                && isWithinDistance(mob, target, MAX_CHASE_RANGE)
+                && isTargetReachable(target);
     }
 
     @Override
@@ -104,6 +168,12 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
 
     @Override
     public void tick() {
+        if (this.attackRangeSupplier != null) {
+            this.attackRange = this.attackRangeSupplier.getAsDouble();
+        }
+        if (this.verticalHalfHeightSupplier != null) {
+            this.verticalHalfHeight = this.verticalHalfHeightSupplier.getAsDouble();
+        }
 
         LivingEntity target = mob.getTarget();
         // 攻击前摇锁定具体目标。死亡、转阵营、虚化或改目标都必须先清空旧动作。
@@ -157,12 +227,15 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
         } else if (mob.tickCount >= nextPathTick && !isNavigatingTo(target)) {
             // 较远的不可达目标不应让一整队士兵每刻重复建路。
             nextPathTick = mob.tickCount + 5 + Math.floorMod(mob.getId(), 3);
-            mob.getNavigation().moveTo(target, moveSpeedModifier);
+            Path path = mob.getNavigation().createPath(target, 0);
+            if (path == null || !mob.getNavigation().moveTo(path, moveSpeedModifier)) {
+                mob.getNavigation().moveTo(target.getX(), target.getY(), target.getZ(), moveSpeedModifier);
+            }
         }
     }
 
     protected boolean inReach(LivingEntity target) {
-        return isInRange(mob, target, attackRange) && mob.hasLineOfSight(target);
+        return isInAttackRange(target) && mob.hasLineOfSight(target);
     }
 
     /** 导航当前是否已在朝向目标行进（路径未走完且终点接近目标当前位置） */
@@ -203,6 +276,30 @@ public class GenericAttackGoal<T extends Mob> extends Goal {
 
     protected boolean canPerformAttack(LivingEntity entity) {
         return SummonOrders.legal(mob, entity) && inReach(entity);
+    }
+
+    /** 攻击范围判定；旧构造方式保持原始 AABB 判定。 */
+    protected boolean isInAttackRange(LivingEntity target) {
+        if (legacyRange) {
+            return isInRange(mob, target, attackRange);
+        }
+        return TargetUtils.isInAttackRange(mob, target, attackRange, verticalHalfHeight);
+    }
+
+    /** 目标在竖直方向上是否仍可能被本次攻击命中。 */
+    protected boolean isTargetReachable(LivingEntity target) {
+        if (legacyRange) {
+            return true;
+        }
+        return TargetUtils.isTargetReachableInHeight(mob, target, verticalHalfHeight);
+    }
+
+    public double verticalHalfHeight() {
+        return this.verticalHalfHeight;
+    }
+
+    public boolean usesLegacyRange() {
+        return this.legacyRange;
     }
 
     private void cancelWindup() {

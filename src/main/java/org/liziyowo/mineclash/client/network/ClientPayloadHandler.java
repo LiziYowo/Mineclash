@@ -3,16 +3,21 @@ package org.liziyowo.mineclash.client.network;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.Vec3;
 import org.liziyowo.mineclash.client.CRClientEvents;
 import org.liziyowo.mineclash.client.gui.ClashMobEditorScreen;
 import org.liziyowo.mineclash.client.renderer.ShockwaveRenderer;
+import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.liziyowo.mineclash.client.renderer.ZapBoltRenderer;
 import org.liziyowo.mineclash.client.renderer.ZapImpactRenderer;
 import org.liziyowo.mineclash.network.CameraShakePayload;
+import org.liziyowo.mineclash.network.MagicBallExplosionPayload;
 import org.liziyowo.mineclash.network.OpenMobEditorPayload;
 import org.liziyowo.mineclash.network.ShockwavePayload;
+import org.liziyowo.mineclash.network.SyncClashMobDefinitionsPayload;
 import org.liziyowo.mineclash.network.ZapBoltPayload;
 import org.liziyowo.mineclash.network.ZapImpactPayload;
+import org.liziyowo.mineclash.unit.ClashMobDefinitions;
 
 /**
  * 客户端专用：处理服务端发来的网络包（打开界面、相机震动、视觉特效）。
@@ -47,5 +52,15 @@ public final class ClientPayloadHandler {
 
     public static void handleShockwave(ShockwavePayload payload) {
         ShockwaveRenderer.spawn(payload.x(), payload.y(), payload.z(), payload.maxRadius(), payload.lifeTicks());
+    }
+
+    public static void handleMagicBallExplosion(MagicBallExplosionPayload payload) {
+        float scale = payload.evolved() ? 1.25F : 1.0F;
+        VolumetricVfxRenderer.spawnExplosion(new Vec3(payload.x(), payload.y(), payload.z()),
+                payload.radius(), VolumetricVfxRenderer.VfxPalette.evolved(payload.evolved()), scale);
+    }
+
+    public static void handleSyncClashMobDefinitions(SyncClashMobDefinitionsPayload payload) {
+        ClashMobDefinitions.applySync(payload.definitions());
     }
 }

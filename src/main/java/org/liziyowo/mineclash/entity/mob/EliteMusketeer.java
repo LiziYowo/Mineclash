@@ -10,7 +10,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
@@ -22,8 +21,11 @@ import net.minecraft.world.level.ServerLevelAccessor;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.combat.AimMode;
+import org.liziyowo.mineclash.combat.BallisticConstraint;
+import org.liziyowo.mineclash.combat.BallisticPhysics;
 import org.liziyowo.mineclash.combat.RangedAttackProfile;
 import org.liziyowo.mineclash.combat.RangedAttackService;
+import org.liziyowo.mineclash.combat.TargetMotionTracker;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.projectile.MusketBullet;
@@ -36,28 +38,10 @@ public class EliteMusketeer extends ClashMob {
 
     private static final EntityDataAccessor<Integer> MUSKETEER_TYPE = SynchedEntityData.defineId(EliteMusketeer.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> PREPARED = SynchedEntityData.defineId(EliteMusketeer.class, EntityDataSerializers.BOOLEAN);
-    private static final RangedAttackProfile RANGED_PROFILE = RangedAttackProfile.builder(TrajectoryMode.STRAIGHT)
-            .launchPoint(RangedAttackProfile.LaunchPoint.feet(1.0D, 0.5D))
-            .aim(AimMode.CURRENT, 0.5D)
-            .speedRange(1.5D, 2.5D)
-            .build();
+    private final TargetMotionTracker targetMotionTracker = new TargetMotionTracker();
 
     public EliteMusketeer(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
-    }
-
-    public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH,35.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.20D)
-                .add(Attributes.ATTACK_DAMAGE,12.5D)
-                .add(Attributes.KNOCKBACK_RESISTANCE,0.5D)
-                .add(Attributes.FOLLOW_RANGE,64.0D);
-    }
-
-    @Override
-    public Rarity getRarity() {
-        return Rarity.EPIC;
     }
 
     @Override
@@ -81,7 +65,7 @@ public class EliteMusketeer extends ClashMob {
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(0,new GenericAttackGoal<>(this,2.0D,10,8,8,0D){
+        goalSelector.addGoal(0,new GenericAttackGoal<>(this,2.0D,this.getBbHeight() * 0.75D,10,8,8,0D){
             @Override
             public boolean canUse() {
                 if (mob.getTarget() == null) {
@@ -100,7 +84,8 @@ public class EliteMusketeer extends ClashMob {
                 mob.triggerAnim("attack","attack");
             }
         });
-        goalSelector.addGoal(1,new RangedAttackGoal<>(this, 12.0D, 10,8,8,1.2D){
+        goalSelector.addGoal(1,new RangedAttackGoal<>(this, this::interactionRange, this::interactionRange,
+                10, 8, 8, 1.2D){
             @Override
             protected void performAttack(LivingEntity target) {
                 mob.triggerAnim("attack","fire");
@@ -131,22 +116,32 @@ public class EliteMusketeer extends ClashMob {
     }
 
     @Override
-    public void die(DamageSource damageSource) {
-        super.die(damageSource);
-        this.triggerAnim("main","death");
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        this.targetMotionTracker.sample(this.getTarget(), this.tickCount);
     }
 
     @Override
-    protected void tickDeath() {
-        this.deathTime++;
-        if (this.deathTime >= 30 && !this.level().isClientSide() && !this.isRemoved()) {
-            this.level().broadcastEntityEvent(this, (byte)60);
-            this.remove(Entity.RemovalReason.KILLED);
-        }
+    protected int customDeathTime() {
+        return 30;
     }
 
     public void performRangedAttack(LivingEntity target, float velocity) {
-        RangedAttackService.fireProjectile(this.level(), this, target, RANGED_PROFILE,
+        double speed = 1.5D + this.random.nextDouble() * 1.0D;
+        RangedAttackProfile profile = RangedAttackProfile.builder(TrajectoryMode.BALLISTIC)
+                // 枪口在模型中的高度约为身高的一半，水平方向上位于身前约 3/4 身高处。
+                .launchPoint(RangedAttackProfile.LaunchPoint.feet(
+                        this.getBbHeight() * 0.75D, this.getBbHeight() * 0.5D))
+                .aim(AimMode.LEAD_BY_FLIGHT, target.getBbHeight() * 0.8D)
+                .ballistic(new RangedAttackProfile.BallisticParameters(
+                        BallisticPhysics.projectile(0.03D, 0.99D),
+                        new BallisticConstraint.FixedSpeed(speed, false, 1.0D, 60.0D),
+                        0.5D,
+                        4
+                ))
+                .build();
+        RangedAttackService.fireProjectile(this.level(), this, target, profile,
+                this.targetMotionTracker.getMotion(),
                 (level, shooter, launch) -> {
                     MusketBullet bullet = new MusketBullet(shooter, level);
                     bullet.setBaseDamage((float) shooter.getAttributeValue(Attributes.ATTACK_DAMAGE) * 0.64F);

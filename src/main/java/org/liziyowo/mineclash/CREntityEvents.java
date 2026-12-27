@@ -128,11 +128,16 @@ public class CREntityEvents {
 
     @SubscribeEvent
     public static void onLivingChangeTarget(LivingChangeTargetEvent event) {
+        if (event.isCanceled()) return;
         if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide()) return;
         LivingEntity proposed = event.getNewAboutToBeSetTarget();
         if (proposed == null) return;
         if (SquadRelations.shadow(proposed) || (TeamColors.supports(mob) && SquadRelations.sameSide(mob, proposed))) {
             event.setCanceled(true);
+            return;
+        }
+        if (mob instanceof ClashMob clashMob && !clashMob.canTargetByState(proposed)) {
+            event.setNewAboutToBeSetTarget(null);
             return;
         }
         LivingEntity chosen = WitchTargeting.choose(mob, proposed);

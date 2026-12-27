@@ -74,6 +74,32 @@ public final class BallisticsUtils {
     }
 
     /**
+     * 固定初速度在允许的飞行时间内没有精确解时的兜底：
+     * 选取所需初速度与目标速度最接近的飞行时间，尽量保持弹道形状。
+     * 目标过近或过远时固定速度本来就不可能恰好命中，这里保证仍能发射而不是抛异常。
+     */
+    public static BallisticSolution solveFixedSpeedClosest(Vec3 launchPoint, Vec3 aimPoint, double speed,
+                                                           BallisticPhysics physics, double minFlightTicks,
+                                                           double maxFlightTicks) {
+        int steps = Math.max(1, (int) Math.ceil((maxFlightTicks - minFlightTicks) / SCAN_STEP_TICKS));
+        double bestTicks = minFlightTicks;
+        double bestError = Double.POSITIVE_INFINITY;
+        for (int i = 0; i <= steps; i++) {
+            double ticks = minFlightTicks + (maxFlightTicks - minFlightTicks) * i / steps;
+            double requiredSpeed = solveVelocityForTime(launchPoint, aimPoint, ticks, physics).length();
+            if (!Double.isFinite(requiredSpeed)) {
+                continue;
+            }
+            double error = Math.abs(requiredSpeed - speed);
+            if (error < bestError) {
+                bestError = error;
+                bestTicks = ticks;
+            }
+        }
+        return new BallisticSolution(solveVelocityForTime(launchPoint, aimPoint, bestTicks, physics), bestTicks);
+    }
+
+    /**
      * 固定发射俯仰角，搜索满足落点的飞行 tick 数并求出初速度大小。
      */
     public static BallisticSolution solveFixedPitch(Vec3 launchPoint, Vec3 aimPoint, double pitchRadians,

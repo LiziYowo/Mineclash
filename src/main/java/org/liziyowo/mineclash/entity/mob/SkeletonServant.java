@@ -22,6 +22,7 @@ import org.liziyowo.mineclash.entity.Soulmote;
 import org.liziyowo.mineclash.entity.ai.FollowSummonerGoal;
 import org.liziyowo.mineclash.entity.ai.SummonOrders;
 import org.liziyowo.mineclash.entity.ai.SquadCombat;
+import org.liziyowo.mineclash.unit.ClashUnit;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
 import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
@@ -32,6 +33,7 @@ public class SkeletonServant extends AbstractClashSkeleton implements OwnableEnt
 
     private static final EntityDataAccessor<Boolean> SHADOW = SynchedEntityData.defineId(SkeletonServant.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> WITCH_HEALER = SynchedEntityData.defineId(SkeletonServant.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> EVO_ARMY = SynchedEntityData.defineId(SkeletonServant.class, EntityDataSerializers.BOOLEAN);
 
     private boolean attackAnim = true;
     private UUID ownerUUID;
@@ -57,11 +59,12 @@ public class SkeletonServant extends AbstractClashSkeleton implements OwnableEnt
     }
 
     @Override
-    public Rarity getRarity() {
-        if (getOwner() instanceof ClashMob mob){
+    public ClashUnit.Rarity getRarity() {
+        ClashUnit mob = ClashUnit.of(getOwner());
+        if (mob != null){
             return mob.getRarity();
         }
-        return Rarity.UNDEFINED;
+        return ClashUnit.Rarity.UNDEFINED;
     }
 
     public SkeletonServant(Level level,Entity owner,double x,double y,double z){
@@ -76,6 +79,7 @@ public class SkeletonServant extends AbstractClashSkeleton implements OwnableEnt
         super.defineSynchedData(builder);
         builder.define(SHADOW,false);
         builder.define(WITCH_HEALER,false);
+        builder.define(EVO_ARMY,false);
     }
 
     @Override
@@ -96,19 +100,26 @@ public class SkeletonServant extends AbstractClashSkeleton implements OwnableEnt
         if (compound.contains("Owner")){
             ownerUUID = compound.getUUID("Owner");
         }
+        if (!level().isClientSide()) {
+            this.updateEvoArmyFlag();
+        }
     }
 
     @Override
     public void tick() {
         if (!level().isClientSide()){
+            this.updateEvoArmyFlag();
             LivingEntity master = getOwner();
             if (hasOwner()) {
                 LivingEntity next = SummonOrders.select(this, master);
                 if (next != getTarget()) setTarget(next);
             }
-            if (master instanceof ClashMob mob && getLevel() != mob.getLevel()) setLevel(mob.getLevel());
-            if (isShadow() && isAlive() && !(master instanceof SkeletonGeneral g && g.evolved() && g.isAlive())) {
-                setHealth(0);
+            ClashUnit owner = ClashUnit.of(master);
+            if (owner != null && getLevel() != owner.getLevel()) {
+                setLevel(owner.getLevel());
+            }
+            if (isShadow() && isAlive() && !(isEvoArmy() && master != null && master.isAlive())) {
+                this.setHealth(0);
             }
         } else if (this.isHealer()) {
             float pulse = 0.85F + 0.15F * (float) Math.sin(this.tickCount * 0.18D);
@@ -200,22 +211,23 @@ public class SkeletonServant extends AbstractClashSkeleton implements OwnableEnt
         return isEvoArmy() || super.evolved();
     }
 
+    @Override
+    public boolean shouldRenderHud() {
+        return !this.isShadow();
+    }
+
     /** 骷髅随从不能自行觉醒，是否表现出觉醒状态完全取决于所属的骷髅将军。 */
-    @Override
-    public boolean evolvable() {
-        return false;
-    }
-
     /** 骷髅随从没有英雄形态，不能成为 Heroic。 */
-    @Override
-    public boolean enableHeroic() {
-        return false;
-    }
-
     public boolean isShadow() {return entityData.get(SHADOW);}
 
-    public boolean isEvoArmy() {
-        return getOwner() instanceof SkeletonGeneral general && general.isAlive() && general.evolved();
+    public boolean isEvoArmy(){
+        if (level().isClientSide()) {
+            return entityData.get(EVO_ARMY);
+        }
+        if (getOwner() != null && getOwner() instanceof SkeletonGeneral gerry){
+            return gerry.isAlive() && gerry.evolved();
+        }else
+            return false;
     }
 
     public void setHealer(){
@@ -233,6 +245,18 @@ public class SkeletonServant extends AbstractClashSkeleton implements OwnableEnt
 
     public void setOwner(Entity owner) {
         this.ownerUUID = owner.getUUID();
+        if (!level().isClientSide()) {
+            this.updateEvoArmyFlag();
+        }
+    }
+
+    private void updateEvoArmyFlag() {
+        boolean evoArmy = false;
+        Entity owner = this.getOwner();
+        if (owner instanceof SkeletonGeneral general) {
+            evoArmy = general.isAlive() && general.evolved();
+        }
+        this.entityData.set(EVO_ARMY, evoArmy);
     }
 
     /**

@@ -16,6 +16,7 @@ public class CRDamageSources {
 
     public static final ResourceKey<DamageType> MOB_ELECTRIC = create("mob_electric");
     public static final ResourceKey<DamageType> SPELL_ELECTRIC = create("spell_electric");
+    public static final ResourceKey<DamageType> SPELL_MAGIC = create("spell_magic");
     public static final ResourceKey<DamageType> MOB_FREEZE = create("mob_freeze");
     public static final ResourceKey<DamageType> SPELL_FREEZE = create("spell_freeze");
     public static final ResourceKey<DamageType> TORNADO = create("tornado");
@@ -38,6 +39,10 @@ public class CRDamageSources {
 
     public static DamageSource spellElectric(Entity directEntity, @Nullable Entity causer) {
         return source(SPELL_ELECTRIC, directEntity, causer);
+    }
+
+    public static DamageSource spellMagic(Entity directEntity, @Nullable Entity causer) {
+        return source(SPELL_MAGIC, directEntity, causer);
     }
 
     public static DamageSource tornado(Entity directEntity, @Nullable Entity causer) {

@@ -390,6 +390,40 @@
 		"attack": {
 			"animation_length": 1.125,
 			"bones": {
+				"Body": {
+					"position": {
+						"0.0": {
+							"post": {
+								"vector": [0, 0, 0]
+							},
+							"lerp_mode": "catmullrom"
+						},
+						"0.125": {
+							"post": {
+								"vector": [0, 0, 2]
+							},
+							"lerp_mode": "catmullrom"
+						},
+						"0.2917": {
+							"post": {
+								"vector": [0, 0, 2.22]
+							},
+							"lerp_mode": "catmullrom"
+						},
+						"0.5": {
+							"post": {
+								"vector": [0, 0, -2]
+							},
+							"lerp_mode": "catmullrom"
+						},
+						"1.125": {
+							"post": {
+								"vector": [0, 0, 0]
+							},
+							"lerp_mode": "catmullrom"
+						}
+					}
+				},
 				"Head": {
 					"rotation": {
 						"0.0": {
@@ -664,7 +698,7 @@
 						},
 						"0.125": {
 							"post": {
-								"vector": [0, 0, -1]
+								"vector": [0, 0, -2]
 							},
 							"lerp_mode": "catmullrom"
 						},
@@ -676,7 +710,7 @@
 						},
 						"0.5": {
 							"post": {
-								"vector": [0, 0, -1.5]
+								"vector": [0, 0, -0.5]
 							},
 							"lerp_mode": "catmullrom"
 						},
@@ -859,7 +893,7 @@
 							},
 							"lerp_mode": "catmullrom"
 						},
-						"0.5": {
+						"0.3333": {
 							"vector": [0, 0, 0]
 						},
 						"0.9583": {

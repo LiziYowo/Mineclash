@@ -3,6 +3,7 @@ package org.liziyowo.mineclash.entity.projectile;
 import org.liziyowo.mineclash.util.SplashUtils;
 import org.liziyowo.mineclash.util.TeamUtils;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -26,7 +27,7 @@ import org.liziyowo.mineclash.combat.RangedAttackProfile;
 import org.liziyowo.mineclash.combat.RangedAttackService;
 import org.liziyowo.mineclash.combat.RangedLaunch;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
-import org.liziyowo.mineclash.entity.mob.ClashMob;
+import org.liziyowo.mineclash.unit.ClashUnit;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.animation.*;
@@ -91,6 +92,8 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
 
     private double damage;
     private double splashRadius = SPLASH_RADIUS;
+    /** 爆炸目标可命中高度半高；由投掷者按攻击类型写入。 */
+    private double targetHalfHeight = Double.POSITIVE_INFINITY;
     /** 投掷时的水平前进方向，只在炸弹几乎垂直砸下来、没有水平速度时兜底用。 */
     private Vec3 forward = Vec3.ZERO;
     /** 当前这一段（上次弹跳以来）已经飞行的距离。 */
@@ -110,6 +113,20 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
     @Override
     protected double getDefaultGravity() {
         return THROW_GRAVITY;
+    }
+
+    @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putDouble("TargetHalfHeight", this.targetHalfHeight);
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.contains("TargetHalfHeight")) {
+            this.targetHalfHeight = tag.getDouble("TargetHalfHeight");
+        }
     }
 
     @Override
@@ -141,8 +158,13 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
         this.splashRadius = splashRadius;
     }
 
+    public void setTargetHalfHeight(double targetHalfHeight) {
+        this.targetHalfHeight = targetHalfHeight;
+    }
+
     public boolean isEvolved(){
-        if (this.getOwner() instanceof ClashMob mob){
+        ClashUnit mob = ClashUnit.of(this.getOwner());
+        if (mob != null){
             return mob.evolved();
         }
         return false;
@@ -254,7 +276,8 @@ public class SkeletonBomb extends ThrowableProjectile implements GeoEntity {
         }
         Entity owner = this.getOwner();
         DamageSource source = damageSources().explosion(this, owner);
-        SplashUtils.forEachEnemyInSphere(this, this.getBoundingBox().getCenter(), this.splashRadius, entity -> {
+        SplashUtils.forEachEnemyInSphere(this, this.getBoundingBox().getCenter(), this.splashRadius,
+                this.targetHalfHeight, entity -> {
             // 不误伤投掷者本人和它的队友
             if (entity == owner || (owner != null && TeamUtils.isInSameTeam(owner, entity))) {
                 return;

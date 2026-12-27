@@ -11,16 +11,13 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CRDamageSources;
 import org.liziyowo.mineclash.CRSoundEvents;
@@ -34,8 +31,6 @@ import org.liziyowo.mineclash.effect.CREffects;
 import org.liziyowo.mineclash.entity.IceBlast;
 import org.liziyowo.mineclash.util.SplashUtils;
 import software.bernie.geckolib.animation.*;
-
-import java.util.List;
 
 public class IceSpirit extends ClashMob {
 
@@ -57,24 +52,6 @@ public class IceSpirit extends ClashMob {
 
     public IceSpirit(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
-    }
-
-    public static AttributeSupplier.Builder createAttributes() {
-        return Mob.createMobAttributes()
-                .add(Attributes.MAX_HEALTH, 8.5D)
-                .add(Attributes.ATTACK_DAMAGE, 4.5D)
-                .add(Attributes.MOVEMENT_SPEED, 0.25D)
-                .add(Attributes.FOLLOW_RANGE, 64.0D);
-    }
-
-    @Override
-    public Rarity getRarity() {
-        return Rarity.COMMON;
-    }
-
-    @Override
-    public boolean evolvable() {
-        return true;
     }
 
     @Override
@@ -118,15 +95,8 @@ public class IceSpirit extends ClashMob {
     }
 
     @Override
-    public void die(DamageSource damageSource) {
-        super.die(damageSource);
-        this.triggerAnim("main","death");
-        this.deathTime = -10;
-    }
-
-    @Override
-    protected void tickDeath() {
-        super.tickDeath();
+    protected int customDeathTime() {
+        return 25;
     }
 
     @Override
@@ -171,7 +141,7 @@ public class IceSpirit extends ClashMob {
     public static class IceSpiritGoal extends RangedAttackGoal<IceSpirit> {
 
         public IceSpiritGoal(IceSpirit mob) {
-            super(mob, 8.0D, 8, 0, 0, 1.5D);
+            super(mob, mob::interactionRange, mob::interactionRange, 8, 0, 0, 1.5D);
         }
 
         @Override

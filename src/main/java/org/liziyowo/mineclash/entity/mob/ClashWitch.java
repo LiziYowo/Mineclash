@@ -2,17 +2,16 @@ package org.liziyowo.mineclash.entity.mob;
 
 import org.liziyowo.mineclash.api.CardLevelApi;
 import org.liziyowo.mineclash.entity.ai.RangedAttackGoal;
-import org.liziyowo.mineclash.api.TroopStats;
 import org.liziyowo.mineclash.entity.ai.SummonOrders;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -22,26 +21,15 @@ import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.liziyowo.mineclash.combat.AimMode;
 import org.liziyowo.mineclash.combat.RangedAttackProfile;
 import org.liziyowo.mineclash.combat.RangedAttackService;
+import org.liziyowo.mineclash.combat.TargetMotionTracker;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
-import org.liziyowo.mineclash.entity.health.HealthLayer;
-import org.liziyowo.mineclash.entity.health.HealthLayerHost;
-import org.liziyowo.mineclash.entity.health.SimpleHealthLayer;
+import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
+import org.liziyowo.mineclash.entity.health.HealthLayerDefinitions;
 import org.liziyowo.mineclash.entity.projectile.MagicBall;
 import software.bernie.geckolib.animation.AnimationController;
 import software.bernie.geckolib.animation.RawAnimation;
 
-import java.util.List;
-
-public class ClashWitch extends ClashMob implements HealthLayerHost {
-
-    private static final EntityDataAccessor<Float> EXTRA_HEALTH = SynchedEntityData.defineId(ClashWitch.class, EntityDataSerializers.FLOAT);
-    private static final float EXTRA_HEALTH_CAP = 0.75F;
-    private final HealthLayer overflowLayer = SimpleHealthLayer.overflow(
-            this::getExtraHealth,
-            () -> this.getMaxHealth() * EXTRA_HEALTH_CAP,
-            this::setExtraHealth
-    );
-    private final List<HealthLayer> healthLayers = List.of(overflowLayer);
+public class ClashWitch extends ClashMob implements HealthLayerHooks {
 
     private static final EntityDataAccessor<Integer> ATTACK_TICK = SynchedEntityData.defineId(ClashWitch.class, EntityDataSerializers.INT);
 
@@ -59,6 +47,12 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
 
     private int preSpawnTicks = 0;
 
+    private int attackAnimationTicks = 0;
+
+    private int summonAnimationTicks = 0;
+
+    private int summonSpawnTicks = 0;
+
     private static final int SUMMON_COUNT = 4;
 
     private static final int SUMMON_INTERVAL = 140;
@@ -69,39 +63,29 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
 
     private static final int PRE_SPAWN_TICK = 20;
 
+    /** attack / summon 动画在动画文件里都是 1.0833 秒，约 22 tick。 */
+    private static final int ACTION_ANIMATION_TICKS = 22;
+
     private static final double SPAWN_RING_RADIUS = 2.0D;
-    private static final RangedAttackProfile RANGED_PROFILE = RangedAttackProfile.builder(TrajectoryMode.STRAIGHT)
-            .launchPoint(RangedAttackProfile.LaunchPoint.feet(0.5D, 0.5D))
-            .aim(AimMode.CURRENT, 0.5D)
-            .speed(3.0D)
-            .build();
+    private static final double LAUNCH_FORWARD_RATIO = 0.2D;
+    private static final double LAUNCH_HEIGHT_RATIO = 0.55D;
+    private static final double AIM_HEIGHT_RATIO = 0.6D;
+
+    private final TargetMotionTracker targetMotionTracker = new TargetMotionTracker();
 
     public ClashWitch(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
     }
 
-    public static AttributeSupplier.Builder createAttributes() {
-        return ClashMob.createAttributes()
-                .add(Attributes.MAX_HEALTH, TroopStats.WITCH.health())
-                .add(Attributes.MOVEMENT_SPEED,0.2D)
-                .add(Attributes.ATTACK_DAMAGE, TroopStats.WITCH.damage())
-                .add(Attributes.KNOCKBACK_RESISTANCE,0.5D)
-                .add(Attributes.STEP_HEIGHT,1.0D);
-    }
-
     @Override
-    public Rarity getRarity() {
-        return Rarity.EPIC;
-    }
-
-    @Override
-    public boolean evolvable() {
-        return true;
+    public ResourceLocation excessLayerId() {
+        return HealthLayerDefinitions.WITCH_EXCESS;
     }
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(1,new RangedAttackGoal<ClashWitch>(this, TroopStats.WITCH.range(), 14,4,4,1.2d){
+        goalSelector.addGoal(1,new RangedAttackGoal<ClashWitch>(this, this::interactionRange,
+                this::interactionRange, 14, 4, 4, 1.2d){
             @Override
             public boolean canUse() {
                 return super.canUse() && preSpawnTicks<=0;
@@ -112,11 +96,32 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
                 mob.stopTriggeredAnim("attack",null);
                 mob.triggerAnim("attack","attack");
                 mob.startCharge();
+                mob.attackAnimationTicks = ACTION_ANIMATION_TICKS;
+            }
+
+            @Override
+            protected void handleIdle(LivingEntity target) {
+                if (mob.isSummoning() || mob.isSummonQueued()) {
+                    mob.getNavigation().stop();
+                    return;
+                }
+                super.handleIdle(target);
             }
 
             @Override
             protected void performAttack(LivingEntity target) {
-                RangedAttackService.fireProjectile(mob.level(), mob, target, RANGED_PROFILE,
+                double flightTicks = mob.estimateMagicBallFlightTicks(target);
+                RangedAttackProfile profile = RangedAttackProfile.builder(TrajectoryMode.STRAIGHT)
+                        // 手掌大致位于身前 1/5 身高、0.55 倍身高高度处。
+                        .launchPoint(RangedAttackProfile.LaunchPoint.feet(
+                                mob.getBbHeight() * LAUNCH_FORWARD_RATIO,
+                                mob.getBbHeight() * LAUNCH_HEIGHT_RATIO))
+                        .aim(AimMode.LEAD_BY_FLIGHT, target.getBbHeight() * AIM_HEIGHT_RATIO)
+                        .straightFlightTicks(flightTicks)
+                        .speed(3.0D)
+                        .build();
+                RangedAttackService.fireProjectile(mob.level(), mob, target, profile,
+                        mob.targetMotionTracker.getMotion(),
                         (level, shooter, launch) -> {
                             MagicBall ball = new MagicBall(shooter, launch.velocity(), level);
                             ball.setDamage((float) shooter.getAttributeValue(Attributes.ATTACK_DAMAGE));
@@ -138,7 +143,6 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
-        builder.define(EXTRA_HEALTH,0f);
         builder.define(ATTACK_TICK,0);
         builder.define(HEAL_AURA,0);
     }
@@ -146,14 +150,12 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
     @Override
     public void addAdditionalSaveData(CompoundTag compound) {
         super.addAdditionalSaveData(compound);
-        compound.putFloat("ExtraHealth",getExtraHealth());
         compound.putInt("SpawnCount",this.spawnCount);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag compound) {
         super.readAdditionalSaveData(compound);
-        this.setExtraHealth(compound.getFloat("ExtraHealth"));
         this.spawnCount = compound.getInt("SpawnCount");
     }
 
@@ -222,30 +224,56 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
     }
 
     @Override
+    protected void customServerAiStep() {
+        super.customServerAiStep();
+        this.targetMotionTracker.sample(this.getTarget(), this.tickCount);
+    }
+
+    /**
+     * 按魔法球的实际加速模型估算飞行 tick 数，并迭代加上目标水平移动的提前量。
+     */
+    private double estimateMagicBallFlightTicks(LivingEntity target) {
+        double height = this.getBbHeight();
+        Vec3 look = this.getLookAngle();
+        double forward = height * LAUNCH_FORWARD_RATIO;
+        Vec3 launch = new Vec3(
+                this.getX() + look.x * forward,
+                this.getY() + height * LAUNCH_HEIGHT_RATIO,
+                this.getZ() + look.z * forward);
+        Vec3 motion = this.targetMotionTracker.getMotion();
+        double aimHeight = target.getBbHeight() * AIM_HEIGHT_RATIO;
+        Vec3 aim = target.position().add(0.0D, aimHeight, 0.0D);
+        double ticks = 0.0D;
+        for (int i = 0; i < 4; i++) {
+            double distance = launch.distanceTo(aim);
+            ticks = MagicBall.estimateFlightTicks(distance);
+            aim = target.position().add(motion.scale(ticks)).add(0.0D, aimHeight, 0.0D);
+        }
+        return Math.max(1.0D, ticks);
+    }
+
+    @Override
     public void aiStep() {
         super.aiStep();
         if (!this.level().isClientSide()){
+            if (this.attackAnimationTicks > 0){
+                this.attackAnimationTicks--;
+            }
+            if (this.summonAnimationTicks > 0){
+                this.summonAnimationTicks--;
+            }
+            if (this.summonSpawnTicks > 0){
+                this.summonSpawnTicks--;
+                if (this.summonSpawnTicks == 0){
+                    this.spawnSummonedSkeletons();
+                }
+            }
             if (this.isAlive()){
                 spawnTicks++;
             }
-            if (isAlive() && SummonOrders.legal(this, getTarget())) {
-                if (spawnTicks == SUMMON_INTERVAL - SUMMON_CHARGE_TICKS){
-                    preSpawnTicks = PRE_SPAWN_TICK;
-                    this.stopTriggeredAnim("attack",null);
-                    this.triggerAnim("attack",random.nextBoolean()? "summon_1" : "summon_2");
-                }
-                if (spawnTicks >= SUMMON_INTERVAL){
-                    for (int i = 0; i < SUMMON_COUNT; i++){
-                        Vec3 pos = skeletonSpawnPos(i);
-                        SkeletonServant skeleton = new SkeletonServant(level(), this, pos.x, pos.y, pos.z);
-                        if (this.evolved() && spawnCount < 1) skeleton.setHealer();
-                        CardLevelApi.inherit(this, skeleton);
-                        skeleton.playAmbientSound();
-                        level().addFreshEntity(skeleton);
-                    }
-                    this.playSound(this.evolved() ? CRSoundEvents.EVOLVED_WITCH_SUMMON.get() : CRSoundEvents.WITCH_SUMMON.get());
-                    spawnCount++;
-                    spawnTicks = 0;
+            if (isAlive() && SummonOrders.legal(this, getTarget())){
+                if (!this.isSummoning() && this.attackAnimationTicks <= 0 && this.isSummonQueued()){
+                    this.startSummonAnimation();
                 }
             } else {
                 if (spawnTicks > NO_TARGET_CAP){
@@ -253,6 +281,41 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
                 }
             }
         }
+    }
+
+    private boolean isSummoning() {
+        return this.summonAnimationTicks > 0 || this.summonSpawnTicks > 0;
+    }
+
+    private boolean isSummonQueued() {
+        return isAlive() && SummonOrders.legal(this, getTarget())
+                && !this.isSummoning()
+                && this.spawnTicks >= SUMMON_INTERVAL - SUMMON_CHARGE_TICKS;
+    }
+
+    private void startSummonAnimation() {
+        this.spawnTicks = 0;
+        this.summonAnimationTicks = ACTION_ANIMATION_TICKS;
+        this.summonSpawnTicks = SUMMON_CHARGE_TICKS;
+        this.preSpawnTicks = PRE_SPAWN_TICK;
+        this.stopTriggeredAnim("attack", null);
+        this.triggerAnim("attack", this.random.nextBoolean() ? "summon_1" : "summon_2");
+    }
+
+    private void spawnSummonedSkeletons() {
+        if (!isAlive() || !SummonOrders.legal(this, getTarget())) {
+            return;
+        }
+        for (int i = 0; i < SUMMON_COUNT; i++){
+            Vec3 pos = skeletonSpawnPos(i);
+            SkeletonServant skeleton = new SkeletonServant(level(), this, pos.x, pos.y, pos.z);
+            if (this.evolved() && spawnCount < 1) skeleton.setHealer();
+            CardLevelApi.inherit(this, skeleton);
+            skeleton.playAmbientSound();
+            level().addFreshEntity(skeleton);
+        }
+        this.playSound(this.evolved() ? CRSoundEvents.EVOLVED_WITCH_SUMMON.get() : CRSoundEvents.WITCH_SUMMON.get());
+        spawnCount++;
     }
 
     public void startCharge() {
@@ -293,34 +356,11 @@ public class ClashWitch extends ClashMob implements HealthLayerHost {
     }
 
     @Override
-    public void heal(float healAmount) {
+    public void onHealed(float amount) {
         // 受到治疗：触发身体周围的萦绕体积雾（20 tick，客户端淡入淡出）
-        if (healAmount > 0.0F && this.isAlive() && !this.level().isClientSide()) {
+        if (amount > 0.0F && this.isAlive() && !this.level().isClientSide()) {
             this.entityData.set(HEAL_AURA, HEAL_AURA_TICKS);
         }
-        float postHealth = this.getHealth() + healAmount;
-        if (postHealth > this.getMaxHealth()){
-            setExtraHealth(postHealth-getMaxHealth());
-        }
-        super.heal(healAmount);
-    }
-
-    @Override
-    public float getHealth() {
-        return super.getHealth()+getExtraHealth();
-    }
-
-    public float getExtraHealth() {
-        return this.entityData.get(EXTRA_HEALTH);
-    }
-
-    public void setExtraHealth(float amount) {
-        this.entityData.set(EXTRA_HEALTH,Math.min(amount,getMaxHealth()*EXTRA_HEALTH_CAP));
-    }
-
-    @Override
-    public List<HealthLayer> healthLayers() {
-        return healthLayers;
     }
 
     @Override

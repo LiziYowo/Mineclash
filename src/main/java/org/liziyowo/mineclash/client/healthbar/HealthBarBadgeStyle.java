@@ -12,7 +12,6 @@ import java.util.Objects;
  */
 public record HealthBarBadgeStyle(
         int priority,
-        boolean tower,
         boolean hero,
         boolean evolved,
         boolean shield,
@@ -28,12 +27,16 @@ public record HealthBarBadgeStyle(
         BadgeColorMode colorMode,
         int color,
         int textColor,
-        boolean textShadow
+        boolean textShadow,
+        boolean textOutline,
+        int textOutlineColor,
+        HealthBarStyle.EntityMatch entityMatch
 ) {
     public HealthBarBadgeStyle {
         Objects.requireNonNull(texture, "texture");
         Objects.requireNonNull(slice, "slice");
         Objects.requireNonNull(colorMode, "colorMode");
+        Objects.requireNonNull(entityMatch, "entityMatch");
         if (paddingX < 0.0F || paddingY < 0.0F || gap < 0.0F || minWidth < 0.0F || topHeight < 0.0F) {
             throw new IllegalArgumentException("badge paddings must be non-negative");
         }
@@ -46,16 +49,14 @@ public record HealthBarBadgeStyle(
         FIXED
     }
 
-    public boolean matches(boolean tower, boolean hero, boolean evolved, boolean shield) {
-        return this.tower == tower
-                && this.hero == hero
+    public boolean matches(boolean hero, boolean evolved, boolean shield) {
+        return this.hero == hero
                 && this.evolved == evolved
                 && this.shield == shield;
     }
 
     public static final HealthBarBadgeStyle DEFAULT = new HealthBarBadgeStyle(
             0,
-            false,
             false,
             false,
             false,
@@ -71,7 +72,10 @@ public record HealthBarBadgeStyle(
             BadgeColorMode.TEAM,
             0xFFFFFFFF,
             0xFFFFFFFF,
-            true
+            true,
+            false,
+            0xFF3A260E,
+            HealthBarStyle.EntityMatch.ANY
     );
 
 }
