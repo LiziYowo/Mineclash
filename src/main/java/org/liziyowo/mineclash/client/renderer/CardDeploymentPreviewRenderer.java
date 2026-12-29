@@ -2,171 +2,251 @@ package org.liziyowo.mineclash.client.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Camera;
+import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
-import org.liziyowo.mineclash.card.CardDefinition;
-import org.liziyowo.mineclash.card.CardDefinitions;
-import org.liziyowo.mineclash.card.CardDeckRules;
-import org.liziyowo.mineclash.card.CardDeploymentGroup;
-import org.liziyowo.mineclash.card.CardEvolution;
-import org.liziyowo.mineclash.card.CardPlacement;
-import org.liziyowo.mineclash.card.CardSlotType;
-import org.liziyowo.mineclash.card.LocalOffset;
+import org.liziyowo.mineclash.api.HandPartner;
+import org.liziyowo.mineclash.card.*;
 import org.liziyowo.mineclash.client.card.ClientCardState;
+import org.liziyowo.mineclash.unit.ClashUnit;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * 卡牌模式下、真正释放之前的部署投影。
- *
- * <p>投影只依赖卡牌数据里的阵型与实体类型尺寸，因此原版生物、其他模组生物和本模组
- * 生物都能显示。每个生物用半透明投影柱表示其落点和碰撞范围，目标位置额外绘制落点圆环。</p>
- */
+/** Owner-local preview. Never insert these render-only entities into the world. */
 public final class CardDeploymentPreviewRenderer {
-    private static final double MAX_DIST_SQ = 64.0D * 64.0D;
-    private static final int RING_SEGMENTS = 48;
-    private static final float COLOR_R = 0.32F;
-    private static final float COLOR_G = 0.78F;
-    private static final float COLOR_B = 1.0F;
+    private CardDeploymentPreviewRenderer() {}
+    private static ClientLevel ownerLevel;
+    private static CardDefinition source;
+    private static boolean evolved;
+    private static ResourceLocation rejected;
+    private static final List<LivingEntity> models=new ArrayList<>();
+    private static final List<LocalOffset> offsets=new ArrayList<>();
+    private static long checkedAt=-1;
+    private static boolean valid;
+    private static boolean visible;
+    private static int checkedYaw;
+    private static BlockPos lastBlock;
+    private static Vec3 lastAim;
+    private static final List<Vec3> footprints=new ArrayList<>();
 
-    private CardDeploymentPreviewRenderer() {
+    public static void clear(){
+        models.clear();
+        offsets.clear();
+        footprints.clear();
+        ownerLevel=null;
+        source=null;
+        rejected=null;
+        checkedAt=-1;
+        lastBlock=null;
+        lastAim=null;
+        visible=false;
     }
 
-    private record Marker(double x, double y, double z, float width, float height) {
-    }
-
-    public static void render(Minecraft minecraft, Camera camera, PoseStack poseStack,
-                              MultiBufferSource bufferSource, float partialTick) {
-        if (!ClientCardState.isActive()) return;
-        Player player = minecraft.player;
-        if (player == null || !player.isAlive() || player.isSpectator()) return;
-        ResourceLocation cardId = ClientCardState.selectedCard();
-        if (cardId == null) return;
-        CardDefinition definition = CardDefinitions.cardOrNull(cardId);
-        if (definition == null) return;
-        ClientLevel level = minecraft.level;
-        if (level == null) return;
-
-        BlockPos target = CardPlacement.findTarget(level, player, partialTick);
-        if (target == null) return;
-        Vec3 cameraPos = camera.getPosition();
-        double centerX = target.getX() + 0.5D;
-        double centerZ = target.getZ() + 0.5D;
-        List<Marker> markers = new ArrayList<>();
-        double maxDistance = 0.0D;
-        float maxWidth = 0.0F;
-        int deckSlot = ClientCardState.deck().indexOf(cardId);
-        CardSlotType slotType = deckSlot < 0 ? CardSlotType.NORMAL : CardDeckRules.slotType(player, deckSlot);
-        CardEvolution evolution = definition.evolution().orElse(null);
-        boolean useEvolution = evolution != null && slotType.evolutionCapable()
-                && ClientCardState.evolutionCycles(cardId) >= evolution.cycles();
-        List<CardDeploymentGroup> groups = useEvolution
-                ? evolution.deploy().orElse(definition.deployment())
-                : definition.deployment();
-        for (CardDeploymentGroup group : groups) {
-            EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(group.unit()).orElse(null);
-            if (type == null) continue;
-            float width = Math.max(0.2F, type.getWidth());
-            float height = Math.max(0.35F, type.getHeight());
-            for (LocalOffset offset : group.localPositions()) {
-                Integer feetY = CardPlacement.findPreviewFeetY(level, target, player, offset);
-                if (feetY == null) continue;
-                Vec3 pos = CardPlacement.horizontal(target, player, offset);
-                markers.add(new Marker(pos.x(), feetY, pos.z(), width, height));
-                double dx = pos.x() - centerX;
-                double dz = pos.z() - centerZ;
-                maxDistance = Math.max(maxDistance, Math.sqrt(dx * dx + dz * dz));
-                maxWidth = Math.max(maxWidth, width);
+    private static boolean construct(ClientLevel level,CardPlay play){
+        if(ownerLevel==level && source==play.shown() && evolved==play.evolved())
+            return rejected==null&&!models.isEmpty();
+        clear();
+        ownerLevel=level;
+        source=play.shown();
+        evolved=play.evolved();
+        for (CardDeploymentGroup group:play.groups()){
+            EntityType<?> kind=BuiltInRegistries.ENTITY_TYPE.getOptional(group.unit()).orElse(null);
+            if (kind==null)return reject(play);
+            for (var offset:group.localPositions()){
+                var copy=kind.create(level);
+                if (!(copy instanceof LivingEntity model))return reject(play);
+                model.setSilent(true);
+                model.setNoGravity(true);
+                var unit=ClashUnit.of(model);
+                if (unit!=null)unit.setEvolved(evolved);
+                offsets.add(offset);
+                models.add(model);
             }
         }
-        if (markers.isEmpty()) return;
+        return !models.isEmpty();
+    }
+    private static boolean reject(CardPlay play){
+        rejected=play.face();
+        models.clear();
+        offsets.clear();
+        visible=false;
+        return false;
+    }
 
-        double targetDistanceSq = (centerX - cameraPos.x) * (centerX - cameraPos.x)
-                + (target.getY() - cameraPos.y) * (target.getY() - cameraPos.y)
-                + (centerZ - cameraPos.z) * (centerZ - cameraPos.z);
-        if (targetDistanceSq > MAX_DIST_SQ) return;
-        VertexConsumer out = bufferSource.getBuffer(MineClashRenderTypes.CARD_DEPLOY_PREVIEW);
-        float pulse = 0.85F + 0.15F * Mth.sin((level.getGameTime() + partialTick) * 0.3F);
+    /** Exposed for render inspection. No gameplay state, world edits or network packets. */
+    public static List<Vec3> positions(){
+        return visible?models.stream().map(LivingEntity::position).toList():List.of();
+    }
 
-        poseStack.pushPose();
-        poseStack.translate(centerX - cameraPos.x, target.getY() + 0.03D - cameraPos.y,
-                centerZ - cameraPos.z);
-        double ringRadius = Math.max(0.7D, maxDistance + maxWidth / 2.0F + 0.25D);
-        drawRing(out, poseStack.last().pose(), ringRadius, 0.07D, COLOR_R, COLOR_G, COLOR_B, 0.65F * pulse);
-        poseStack.popPose();
-
-        for (Marker marker : markers) {
-            poseStack.pushPose();
-            poseStack.translate(marker.x() - cameraPos.x, marker.y() - cameraPos.y, marker.z() - cameraPos.z);
-            drawPrism(out, poseStack.last().pose(), marker.width() / 2.0F, marker.height(),
-                    COLOR_R, COLOR_G, COLOR_B, 0.11F * pulse, 0.25F * pulse);
-            poseStack.popPose();
+    private static void update(Player player,BlockPos target,Vec3 aim,HandPartner.Entry external){
+        int heading=Float.floatToIntBits(player.getYRot());
+        long now=player.level().getGameTime();
+        if (checkedAt==now && checkedYaw==heading && target.equals(lastBlock)
+                && (external==null || aim.distanceToSqr(lastAim)<.000001))return;
+        checkedAt=now;
+        checkedYaw=heading;
+        lastBlock=target;
+        lastAim=aim;
+        valid=true;
+        if(external!=null){
+            var points=external.locate().apply(player,models);
+            valid=points.size()==models.size();
+            if (valid) for(int i=0;i<models.size();i++) models.get(i).setPos(points.get(i));
+        }else{
+            for(int i=0;i<models.size();i++) {
+                var unit=models.get(i);
+                if(!CardPlacement.place(player.level(),unit,player,target,offsets.get(i))) {
+                    valid=false;
+                    break;
+                }
+            }
+        }
+        footprints.clear();
+        if (!valid) return;
+        for (var body:models){
+            // Winged units can be above the player's viewport while aiming down. Leave a
+            // soft pool of light directly under each one without moving the actual ghost.
+            if(body.getY()>aim.y+.65) {
+                Vec3 foot=body.position().add(0,.02,0);
+                var ground=player.level().clip(new ClipContext(foot,foot.add(0,-9,0),
+                        ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,player));
+                if (ground.getType()==HitResult.Type.BLOCK && foot.y-ground.getLocation().y>.57)
+                    footprints.add(ground.getLocation().add(0,.027,0));
+            }
+            body.tickCount=80+(int)(now%24000);
+            body.setYHeadRot(player.getYRot());body.yHeadRotO=body.yHeadRot;
+            body.setYBodyRot(player.getYRot());body.yBodyRotO=body.yBodyRot;
+            body.setYRot(player.getYRot());body.yRotO=body.getYRot();
+            body.setXRot(0);body.xRotO=0;
+            body.xo=body.getX();body.yo=body.getY();body.zo=body.getZ();
+            body.xOld=body.getX();body.yOld=body.getY();body.zOld=body.getZ();
         }
     }
 
-    private static void drawPrism(VertexConsumer out, Matrix4f pose, float halfWidth, float height,
-                                  float r, float g, float b, float sideAlpha, float topAlpha) {
-        float x0 = -halfWidth;
-        float z0 = -halfWidth;
-        float x1 = halfWidth;
-        float z1 = halfWidth;
-        float y0 = 0.0F;
-        float y1 = height;
-
-        quad(out, pose, r, g, b, sideAlpha,
-                x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
-        quad(out, pose, r, g, b, sideAlpha,
-                x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
-        quad(out, pose, r, g, b, sideAlpha,
-                x1, y0, z0, x1, y0, z1, x1, y1, z1, x1, y1, z0);
-        quad(out, pose, r, g, b, sideAlpha,
-                x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0);
-        quad(out, pose, r, g, b, sideAlpha,
-                x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
-        quad(out, pose, r, g, b, topAlpha,
-                x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0);
-    }
-
-    private static void drawRing(VertexConsumer out, Matrix4f pose, double radius, double thickness,
-                                 float r, float g, float b, float alpha) {
-        double inner = Math.max(0.0D, radius - thickness);
-        for (int i = 0; i < RING_SEGMENTS; i++) {
-            double a0 = i * (Math.PI * 2.0D / RING_SEGMENTS);
-            double a1 = (i + 1) * (Math.PI * 2.0D / RING_SEGMENTS);
-            double c0 = Math.cos(a0);
-            double s0 = Math.sin(a0);
-            double c1 = Math.cos(a1);
-            double s1 = Math.sin(a1);
-            quad(out, pose, r, g, b, alpha,
-                    (float) (c0 * inner), 0.0F, (float) (s0 * inner),
-                    (float) (c0 * radius), 0.0F, (float) (s0 * radius),
-                    (float) (c1 * radius), 0.0F, (float) (s1 * radius),
-                    (float) (c1 * inner), 0.0F, (float) (s1 * inner));
+    public static void render(RenderLevelStageEvent event){
+        Minecraft mc=Minecraft.getInstance();
+        var player=mc.player;var level=mc.level;
+        visible=false;
+        if(!ClientCardState.isActive() || player==null || level==null || mc.screen!=null
+                || !player.isAlive() || player.isSpectator()){
+            if (ownerLevel!=null)clear();
+            return;
+        }
+        var play=ClientCardState.play(ClientCardState.selectedSlot());
+        if(play==null || play.skill() || ClientCardState.waitForAim()) return;
+        var other=HandPartner.card(play.face());
+        float partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        float time=((level.getGameTime()%24000)+partial)*.05f;
+        BlockPos target;
+        Vec3 aim;
+        if(other==null){
+            target=CardPlacement.findTarget(level,player);
+            if(target==null)return;
+            aim=Vec3.atBottomCenterOf(target);
+        }else{
+            aim=other.aim().apply(player);
+            target=BlockPos.containing(aim);
+        }
+        if(aim.distanceToSqr(event.getCamera().getPosition())>64*64)return;
+        if(other!=null && other.spell()){
+            double radius=Math.max(.46,play.evolved()?other.evolvedRadius():other.radius());
+            if(other.run()>0) swath(event,aim,radius,other.run(),time,player);
+            else if(!other.projects() || play.face().getPath().equals("graveyard") || play.face().getPath().equals("royal_delivery"))
+                spell(event,aim,radius,time);
+            if(!other.projects())return;
+        }
+        if (rejected!=null && rejected.equals(play.face()) && source==play.shown() && ownerLevel==level)return;
+        try {
+            if(!construct(level,play))return;
+            update(player,target,aim,other);
+            if(!valid)return; // an incomplete formation cannot be deployed
+            visible=true;
+            if(!footprints.isEmpty()) footprints(event,time);
+            DeploymentMist.draw(event,models,time,false);
+        } catch (RuntimeException | LinkageError problem) {
+            LogUtils.getLogger().warn("Cannot preview card {}, other cards remain available",play.face(),problem);
+            reject(play);
         }
     }
 
-    private static void quad(VertexConsumer out, Matrix4f pose, float r, float g, float b, float a,
-                             float x0, float y0, float z0, float x1, float y1, float z1,
-                             float x2, float y2, float z2, float x3, float y3, float z3) {
-        vertex(out, pose, r, g, b, a, x0, y0, z0);
-        vertex(out, pose, r, g, b, a, x1, y1, z1);
-        vertex(out, pose, r, g, b, a, x2, y2, z2);
-        vertex(out, pose, r, g, b, a, x3, y3, z3);
+    private static void footprints(RenderLevelStageEvent event,float t) {
+        var batch=Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer out=batch.getBuffer(MineClashRenderTypes.CARD_DEPLOY_PREVIEW);
+        var eye=event.getCamera().getPosition();
+        var m=new Matrix4f();
+        for(int i=0;i<footprints.size();i++) {
+            Vec3 p=footprints.get(i).subtract(eye);
+            m.set(event.getModelViewMatrix()).translate((float)p.x,(float)p.y,(float)p.z);
+            float pulse=.74f+.22f*Mth.sin(t*3+i*2.74f);
+            double r=.32+.08*pulse;
+            for(int j=0;j<16;j++) {
+                double a=j*Math.PI/8,b=(j+1)*Math.PI/8;
+                double ra=r*(1+.1*Math.sin(3*a+t*3)),rb=r*(1+.1*Math.sin(3*b+t*3));
+                arc(out,m,a,0,.67f*pulse); arc(out,m,a,ra*.55,.31f*pulse);
+                arc(out,m,b,rb*.55,.31f*pulse); arc(out,m,b,0,.67f*pulse);
+                arc(out,m,a,ra*.55,.31f*pulse); arc(out,m,a,ra,0);
+                arc(out,m,b,rb,0); arc(out,m,b,rb*.55,.31f*pulse);
+            }
+        }
+        batch.endBatch(MineClashRenderTypes.CARD_DEPLOY_PREVIEW);
     }
 
-    private static void vertex(VertexConsumer out, Matrix4f pose, float r, float g, float b, float a,
-                               float x, float y, float z) {
-        out.addVertex(pose, x, y, z).setColor(r, g, b, a);
+    private static void swath(RenderLevelStageEvent event,Vec3 end,double radius,double range,float t,Player player) {
+        var batch=Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer out=batch.getBuffer(MineClashRenderTypes.CARD_DEPLOY_PREVIEW);
+        Vec3 d=player.getViewVector(1).multiply(1,0,1).normalize();
+        Vec3 cross=new Vec3(-d.z,0,d.x);
+        Vec3 pos=end.subtract(event.getCamera().getPosition()).add(0,.043,0);
+        var m=new Matrix4f(event.getModelViewMatrix()).translate((float)pos.x,(float)pos.y,(float)pos.z);
+        int steps=(int)Math.ceil(range*3.2);
+        for (int side=-1;side<=1;side+=2) {
+            for (int j=0;j<steps;j++) {
+                float alpha=.54f+.21f*Mth.sin((float)(j*.68+t*3));
+                Vec3 a=cross.scale(side*radius).subtract(d.scale(range*j/steps));
+                Vec3 b=a.subtract(d.scale(range*.68/steps));
+                Vec3 s=cross.scale(.052);
+                strip(out,m,a,alpha); strip(out,m,a.add(s),alpha);
+                strip(out,m,b.add(s),alpha); strip(out,m,b,alpha);
+            }
+        }
+        batch.endBatch(MineClashRenderTypes.CARD_DEPLOY_PREVIEW);
+    }
+
+    private static void strip(VertexConsumer v,Matrix4f m,Vec3 p,float opacity) {
+        v.addVertex(m,(float)p.x,(float)p.y,(float)p.z).setColor(.92f,.976f,1f,opacity);
+    }
+
+    private static void spell(RenderLevelStageEvent event,Vec3 at,double radius,float time){
+        var mesh=Minecraft.getInstance().renderBuffers().bufferSource();
+        var vertices=mesh.getBuffer(MineClashRenderTypes.CARD_DEPLOY_PREVIEW);
+        var pos=at.subtract(event.getCamera().getPosition());
+        PoseStack pose=new PoseStack();
+        pose.mulPose(event.getModelViewMatrix());
+        pose.translate(pos.x,pos.y+.045,pos.z);
+        var m=pose.last().pose();
+        int steps=Mth.clamp((int)(radius*17),20,96);
+        for(int j=0;j<steps;j++){
+            double lo=2*Math.PI*j/steps,hi=2*Math.PI*(j+.76)/steps;
+            float alpha=.56f+.19f*Mth.sin((float)lo*3-time*2.45f);
+            arc(vertices,m,lo,radius-.032,alpha);arc(vertices,m,lo,radius+.032,alpha);
+            arc(vertices,m,hi,radius+.032,alpha);arc(vertices,m,hi,radius-.032,alpha);
+        }
+        mesh.endBatch(MineClashRenderTypes.CARD_DEPLOY_PREVIEW);
+    }
+    private static void arc(VertexConsumer v,Matrix4f mat,double a,double r,float opacity){
+        v.addVertex(mat,(float)(Math.cos(a)*r),0,(float)(Math.sin(a)*r)).setColor(.92f,.976f,1f,opacity);
     }
 }

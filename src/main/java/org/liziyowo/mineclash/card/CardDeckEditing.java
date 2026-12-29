@@ -62,9 +62,13 @@ public final class CardDeckEditing {
         return List.copyOf(next);
     }
 
-    /** 默认牌组：按稀有度下限、id 排序后取前 {@code slotLimit} 张已定义且已解锁的卡。 */
+    /** Only used for first login and explicit resets. Never reshuffle a saved deck to add an integration. */
     public static List<ResourceLocation> defaultDeck(Set<ResourceLocation> unlocked, int slotLimit) {
         if (slotLimit <= 0) return List.of();
+        var starter = org.liziyowo.mineclash.api.HandPartner.starter();
+        if (starter.size()==slotLimit && unlocked.containsAll(starter)
+                && starter.stream().distinct().count()==slotLimit
+                && starter.stream().allMatch(id -> CardDefinitions.cardOrNull(id)!=null)) return starter;
         return unlocked.stream()
                 .filter(cardId -> CardDefinitions.cardOrNull(cardId) != null)
                 .sorted(Comparator

@@ -25,6 +25,8 @@ public final class CardPlayerEvents {
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            CardCasting.clear(player);
+            CardCollection.syncCollection(player);
             CardCollection.syncDeck(player);
             CardCollection.syncElixir(player);
             CardCooldowns.sync(player);
@@ -44,6 +46,7 @@ public final class CardPlayerEvents {
     public static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             CardCooldowns.clear(player);
+            CardCasting.clear(player);
         }
     }
 }

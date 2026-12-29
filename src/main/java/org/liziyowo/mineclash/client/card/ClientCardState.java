@@ -20,11 +20,47 @@ public final class ClientCardState {
     private static int selectedSlot;
     private static int deckRevision;
     private static boolean active;
+    private static ResourceLocation lastPlay;
+    private static ResourceLocation pending;
+    private static int pendingAge;
+    private static boolean hasSnapshots;
+    private static Map<ResourceLocation,Integer> levels = Map.of();
+    private static int ranksVersion;
+    private static boolean pendingSkill;
+    private static int recoil;
+    private static ResourceLocation deployed;
+    private static float deployedYaw, deployedPitch;
+    private static net.minecraft.world.phys.Vec3 deployedFrom;
+    private static int denied;
     private static double elixir;
     private static final Map<ResourceLocation, Integer> cooldowns = new HashMap<>();
     private static final Map<ResourceLocation, Integer> evolutionCycles = new HashMap<>();
 
     private ClientCardState() {
+    }
+
+    public static void acknowledge(org.liziyowo.mineclash.network.SyncHandStatePayload reply) {
+        hasSnapshots = true;
+        lastPlay = reply.last().orElse(null);
+        var used = reply.used().orElse(null);
+        if (used == null) {
+            ranksVersion++;
+            levels = reply.levels();
+        } else {
+            if (used.equals(pending)) { pending = null; pendingAge = 0; }
+            if (used.equals(selectedCard())) {
+                if (reply.accepted()) deployed(used);
+                else denied = 7;
+            }
+        }
+    }
+
+    static int ranksVersion() { return ranksVersion; }
+
+    static int level(ResourceLocation id) {
+        var value = levels.get(id);
+        var player = Minecraft.getInstance().player;
+        return value != null ? value : player == null ? 1 : CardCollection.level(player,id);
     }
 
     public static void setDeck(List<ResourceLocation> newDeck) {
@@ -64,6 +100,11 @@ public final class ClientCardState {
     }
 
     public static void setCooldowns(Map<ResourceLocation, Integer> remaining) {
+        if (!hasSnapshots && pending!=null && remaining.getOrDefault(pending,0)>0) {
+            if (!pendingSkill && !org.liziyowo.mineclash.api.HandPartner.mirror(pending)) lastPlay=pending;
+            deployed(pending);
+            pending=null;
+        }
         cooldowns.clear();
         remaining.forEach((cardId, ticks) -> {
             if (cardId != null && ticks != null && ticks > 0) {
@@ -76,7 +117,66 @@ public final class ClientCardState {
         return cooldowns.getOrDefault(cardId, 0);
     }
 
+    public static org.liziyowo.mineclash.card.CardPlay play(int slot) {
+        Minecraft game=Minecraft.getInstance();
+        if (game.player==null || slot<0 || slot>=deck.size())return null;
+        ResourceLocation id=deck.get(slot);
+        return org.liziyowo.mineclash.card.CardPlay.resolve(game.player,id,slot,evolutionCycles(id),lastPlay);
+    }
+
+    public static int cost(int slot){
+        var move=play(slot);
+        if(move!=null)return move.cost();
+        if(slot<0||slot>=deck.size())return 0;
+        var def=org.liziyowo.mineclash.card.CardDefinitions.cardOrNull(deck.get(slot));
+        return def==null?0:def.elixirCost();
+    }
+
+    /** Only a server-confirmed play may become the target of a mirror. */
+    public static boolean request(ResourceLocation id) {
+        if (cooldownRemaining(id)>0 || (pendingAge>0&&id.equals(pending))) return false;
+        var action=play(selectedSlot);
+        if(action==null || elixir+.00001<action.cost()){
+            denied=7;
+            return false;
+        }
+        pending=id;
+        pendingSkill=action.skill();
+        pendingAge=10;
+        return true;
+    }
+
+    private static void deployed(ResourceLocation card) {
+        var player=Minecraft.getInstance().player;
+        recoil=6;
+        if (player==null) return;
+        deployed=card;
+        deployedFrom=player.position();
+        deployedYaw=player.getYRot();
+        deployedPitch=player.getXRot();
+    }
+
+    /** Do not draw a second ghost squad inside the real unit as it spawns. Re-aiming rearms immediately. */
+    public static boolean waitForAim() {
+        var player=Minecraft.getInstance().player;
+        var id=selectedCard();
+        if (id==null || player==null) return false;
+        if (id.equals(pending)) return true;
+        if (id.equals(deployed)) {
+            if (Math.abs(net.minecraft.util.Mth.wrapDegrees(player.getYRot()-deployedYaw))<1.4f
+                    && Math.abs(player.getXRot()-deployedPitch)<1.4f
+                    && player.position().distanceToSqr(deployedFrom)<.08) return true;
+            deployed=null;
+        }
+        return false;
+    }
+
+    public static float failed() { return denied/7f; }
+    public static float played() { return recoil/6f; }
     public static void tickCooldowns() {
+        if(denied>0)denied--;
+        if(recoil>0)recoil--;
+        if(pendingAge>0&&--pendingAge==0)pending=null;
         if (cooldowns.isEmpty()) return;
         cooldowns.replaceAll((cardId, ticks) -> ticks - 1);
         cooldowns.values().removeIf(ticks -> ticks <= 0);
@@ -107,26 +207,28 @@ public final class ClientCardState {
         return selectedSlot >= 0 && selectedSlot < deck.size() ? deck.get(selectedSlot) : null;
     }
 
-    /** 进入或离开卡牌模式。进入时从当前常规物品栏槽位开始选牌。 */
+    /** The selected card survives closing the hand. It never changes the hotbar selection. */
     public static void toggle() {
         if (active) {
-            active = false;
+            setActive(false);
             return;
         }
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.player.isSpectator()) return;
         active = true;
-        selectedSlot = Math.max(0, Math.min(minecraft.player.getInventory().selected, deck.size() - 1));
+        clampSelected();
     }
 
     public static void setActive(boolean value) {
         active = value;
+        if (!active) deployed=null;
         if (value) clampSelected();
     }
 
     public static void selectSlot(int slot) {
         if (slot >= 0 && slot < deck.size()) {
             selectedSlot = slot;
+            deployed=null;
         }
     }
 
@@ -136,6 +238,7 @@ public final class ClientCardState {
             return;
         }
         selectedSlot = Math.floorMod(selectedSlot + direction, deck.size());
+        deployed=null;
     }
 
     public static void reset() {
@@ -144,6 +247,12 @@ public final class ClientCardState {
         deckRevision++;
         selectedSlot = 0;
         active = false;
+        hasSnapshots = false;
+        levels = Map.of();
+        ranksVersion++;
+        lastPlay=null;pending=null;pendingSkill=false;
+        deployed=null;deployedFrom=null;
+        pendingAge=denied=recoil=0;
         elixir = 0.0D;
         cooldowns.clear();
         evolutionCycles.clear();

@@ -48,7 +48,7 @@ public final class CardLevelApi {
                     "bind", (BiConsumer<LivingEntity, CompoundTag>) CardLevelApi::accept,
                     "controller", (Function<Entity, UUID>) CRLeveled::controller,
                     "detached", (Predicate<Entity>) SummonTeams::detached,
-                    "stats", TroopStats.export()));
+                    "stats", TroopStats.export(), "hand/v1", HandPartner.capabilities()));
         }
     }
 

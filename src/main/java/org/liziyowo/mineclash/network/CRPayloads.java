@@ -46,6 +46,8 @@ public final class CRPayloads {
                 (payload, context) -> ClientPayloadHandler.handleSyncEvolutionCycles(payload));
         registrar.playToClient(SyncCardCollectionPayload.TYPE, SyncCardCollectionPayload.STREAM_CODEC,
                 (payload, context) -> ClientPayloadHandler.handleSyncCardCollection(payload));
+        registrar.optional().playToClient(SyncHandStatePayload.TYPE, SyncHandStatePayload.STREAM_CODEC,
+                (payload, context) -> ClientPayloadHandler.handleHandState(payload));
         registrar.playToServer(EditClashMobPayload.TYPE, EditClashMobPayload.STREAM_CODEC,
                 ServerPayloadHandler::handleEditClashMob);
         registrar.playToServer(CastCardPayload.TYPE, CastCardPayload.STREAM_CODEC,

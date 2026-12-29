@@ -3,67 +3,76 @@ package org.liziyowo.mineclash.client.card;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
-import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RenderGuiEvent;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
-import net.neoforged.neoforge.client.event.ScreenEvent;
+import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.client.settings.KeyConflictContext;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.lwjgl.glfw.GLFW;
 import org.liziyowo.mineclash.MineClash;
+import org.liziyowo.mineclash.client.renderer.CardDeploymentPreviewRenderer;
+import org.liziyowo.mineclash.client.renderer.DeploymentMist;
 import org.liziyowo.mineclash.network.CastCardPayload;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.Set;
+import java.util.function.Supplier;
 
-/**
- * 客户端卡牌模式：热键注册、输入接管与 HUD 避让。
- * 卡牌栏显示时取代原版物品栏，经验条、生命值、饥饿值、聊天等其它 HUD 图层整体上移。
- *
- * <p>原版的数字键与滚轮会在对应的 KeyMapping 上累加点击计数；在 {@link InputEvent.Key}
- * 中消费掉这些点击，就能阻止 {@code Minecraft.handleKeybinds} 再切一次物品快捷栏。
- * 右键在进入原版物品/方块交互前取消，改为发送释放卡牌的请求。</p>
- */
+/** Tap for the hand, hold the same binding for the collection. Never change the real selected item. */
 @EventBusSubscriber(modid = MineClash.MODID, value = Dist.CLIENT)
 public final class CardClientEvents {
-    public static final KeyMapping CARD_MODE = new KeyMapping(
-            "key.mineclash.card_mode", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, "key.categories.mineclash");
-    public static final KeyMapping CARD_COLLECTION = new KeyMapping(
-            "key.mineclash.card_collection", InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K,
-            "key.categories.mineclash");
-
-    private static final Set<ResourceLocation> HIDDEN_WHILE_CARD_UI = Set.of(
-            VanillaGuiLayers.HOTBAR,
-            VanillaGuiLayers.SELECTED_ITEM_NAME
-    );
-
+    // New IDs avoid accidentally restoring the old conflicting default V / K bindings from options.txt.
+    public static final KeyMapping CARD_MODE = new KeyMapping("key.mineclash.hand", KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_GRAVE_ACCENT, "key.categories.mineclash");
+    public static final KeyMapping CARD_COLLECTION = new KeyMapping("key.mineclash.album", KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "key.categories.mineclash");
+    private static final int HOLD_TICKS = 9;
+    private static int hold = -1;
+    private static boolean closeOnRelease;
+    private static boolean resume;
+    private static boolean useDown;
+    private static boolean resumeSound;
     private static final Set<ResourceLocation> SHIFTED_LAYERS = Set.of(
-            VanillaGuiLayers.JUMP_METER,
-            VanillaGuiLayers.EXPERIENCE_BAR,
-            VanillaGuiLayers.PLAYER_HEALTH,
-            VanillaGuiLayers.ARMOR_LEVEL,
-            VanillaGuiLayers.FOOD_LEVEL,
-            VanillaGuiLayers.VEHICLE_HEALTH,
-            VanillaGuiLayers.AIR_LEVEL,
-            VanillaGuiLayers.EXPERIENCE_LEVEL,
-            VanillaGuiLayers.OVERLAY_MESSAGE,
-            VanillaGuiLayers.CHAT,
-            VanillaGuiLayers.SUBTITLE_OVERLAY,
-            VanillaGuiLayers.SAVING_INDICATOR
-    );
-
+            VanillaGuiLayers.HOTBAR, VanillaGuiLayers.SELECTED_ITEM_NAME, VanillaGuiLayers.JUMP_METER,
+            VanillaGuiLayers.EXPERIENCE_BAR, VanillaGuiLayers.EXPERIENCE_LEVEL, VanillaGuiLayers.ARMOR_LEVEL,
+            VanillaGuiLayers.AIR_LEVEL, VanillaGuiLayers.VEHICLE_HEALTH, VanillaGuiLayers.OVERLAY_MESSAGE,
+            VanillaGuiLayers.CHAT, VanillaGuiLayers.SUBTITLE_OVERLAY, VanillaGuiLayers.SAVING_INDICATOR);
     private static ResourceLocation pendingShift;
 
-    private CardClientEvents() {
+    /** Only move companion HUDs attached to the bottom. A top-corner mana bar stays where the user put it. */
+    private static final class SpellBars {
+        private static final Supplier<?> MANA = anchor("MANA_BAR_ANCHOR");
+        private static final Supplier<?> SPELL = anchor("SPELL_BAR_ANCHOR");
+        private static Supplier<?> anchor(String field) {
+            try {
+                var config = Class.forName("io.redspace.ironsspellbooks.config.ClientConfigs");
+                if (config.getField(field).get(null) instanceof Supplier<?> supplier) return supplier;
+            } catch (ReflectiveOperationException | LinkageError ignored) {
+                // Optional integration. Older versions use the bottom anchors as their defaults.
+            }
+            return () -> "Hotbar";
+        }
+        static boolean atBottom(ResourceLocation name) {
+            var supplier = switch (name.getPath()) {
+                case "mana_overlay" -> MANA;
+                case "spell_bar" -> SPELL;
+                default -> null;
+            };
+            if (supplier == null) return false;
+            Object v = supplier.get();
+            String pos = v instanceof Enum<?> e ? e.name() : String.valueOf(v);
+            return switch (pos) {
+                case "Hotbar", "Hunger", "XP", "BottomLeft", "BottomRight" -> true;
+                default -> false;
+            };
+        }
     }
+
+    private CardClientEvents() {}
 
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
@@ -72,107 +81,189 @@ public final class CardClientEvents {
     }
 
     @SubscribeEvent
-    public static void registerGuiLayers(RegisterGuiLayersEvent event) {
+    public static void registerHud(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.HOTBAR, MineClash.prefix("card_bar"), CardHud::render);
+    }
+
+    private static boolean playing(Minecraft mc) {
+        return mc.player != null && mc.player.isAlive() && !mc.player.isSpectator() && mc.screen == null;
+    }
+
+    private static void deactivate() {
+        hold = -1;
+        useDown = false;
+        ClientCardState.setActive(false);
+        CardDeploymentPreviewRenderer.clear();
+    }
+
+    private static void openCollection(Minecraft mc) {
+        boolean wasActive = ClientCardState.isActive();
+        deactivate();
+        mc.setScreen(new CardCollectionScreen());
+        resume = wasActive && mc.screen instanceof CardCollectionScreen;
     }
 
     @SubscribeEvent
     public static void onScreenOpening(ScreenEvent.Opening event) {
-        if (ClientCardState.isActive()) ClientCardState.setActive(false);
+        if (ClientCardState.isActive() && event.getNewScreen() instanceof PauseScreen pause && pause.showsPauseMenu()) {
+            // Single-player pauseGame pauses audio after setScreen, even when opening is cancelled.
+            var server = Minecraft.getInstance().getSingleplayerServer();
+            resumeSound = server != null && !server.isPublished();
+            deactivate();
+            event.setCanceled(true);
+            return;
+        }
+        if (event.getNewScreen() != null) {
+            resume = false;
+            deactivate();
+        }
     }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (!minecraft.isPaused()) {
-            ClientCardState.tickCooldowns();
+        Minecraft mc = Minecraft.getInstance();
+        if (resumeSound) {
+            if (mc.screen == null && !mc.isPaused()) mc.getSoundManager().resume();
+            resumeSound = false;
         }
-        if (ClientCardState.isActive()
-                && (minecraft.screen != null || minecraft.player == null || minecraft.player.isSpectator())) {
-            ClientCardState.setActive(false);
+        if (!mc.isPaused()) ClientCardState.tickCooldowns();
+        if (!playing(mc)) {
+            if (ClientCardState.isActive()) deactivate();
+            if (!(mc.screen instanceof CardCollectionScreen)) resume = false;
+            return;
+        }
+        if (resume) {
+            ClientCardState.setActive(true);
+            resume = false;
+        }
+        if (hold >= 0 && ++hold >= HOLD_TICKS) openCollection(mc);
+    }
+
+    static float holdProgress() { return Math.max(0, hold) / (float) HOLD_TICKS; }
+
+    private static void shortcut(Minecraft mc, boolean album, int action) {
+        drain(album ? CARD_COLLECTION : CARD_MODE);
+        if (album) {
+            if (action == GLFW.GLFW_PRESS) openCollection(mc);
+        } else if (action == GLFW.GLFW_PRESS && hold < 0) {
+            hold = 0;
+            closeOnRelease = ClientCardState.isActive();
+            if (!closeOnRelease) ClientCardState.setActive(true);
+        } else if (action == GLFW.GLFW_RELEASE && hold >= 0) {
+            hold = -1;
+            if (closeOnRelease) deactivate();
         }
     }
 
     @SubscribeEvent
     public static void onKey(InputEvent.Key event) {
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.screen != null) return;
-
-        if (CARD_COLLECTION.matches(event.getKey(), event.getScanCode())) {
-            if (event.getAction() == GLFW.GLFW_PRESS) {
-                minecraft.setScreen(new CardCollectionScreen());
-            }
-            drain(CARD_COLLECTION);
+        Minecraft mc = Minecraft.getInstance();
+        int key = event.getKey(), scan = event.getScanCode(), action = event.getAction();
+        if (mc.screen instanceof CardCollectionScreen book && book.acceptsShortcut()) {
+            // A held key generates GUI repeats. Only a fresh physical press may close the book.
+            if (action == GLFW.GLFW_PRESS && (CARD_MODE.matches(key, scan)
+                    || !CARD_COLLECTION.isUnbound() && CARD_COLLECTION.matches(key, scan))) book.onClose();
             return;
         }
-        if (CARD_MODE.matches(event.getKey(), event.getScanCode())) {
-            if (event.getAction() == GLFW.GLFW_PRESS) {
-                ClientCardState.toggle();
-            }
-            drain(CARD_MODE);
+        if (!playing(mc) || resume) return;
+        if (CARD_MODE.matches(key, scan)) {
+            shortcut(mc, false, action);
             return;
         }
-        if (!ClientCardState.isActive() || event.getAction() == GLFW.GLFW_RELEASE) return;
-
-        for (int slot = 0; slot < 9; slot++) {
-            KeyMapping hotbarSlot = minecraft.options.keyHotbarSlots[slot];
-            if (hotbarSlot.matches(event.getKey(), event.getScanCode())) {
-                ClientCardState.selectSlot(slot);
-                drain(hotbarSlot);
+        if (!CARD_COLLECTION.isUnbound() && CARD_COLLECTION.matches(key, scan)) {
+            shortcut(mc, true, action);
+            return;
+        }
+        if (!ClientCardState.isActive()) return;
+        if (mc.options.keyUse.matches(key, scan)) {
+            drain(mc.options.keyUse);
+            mc.options.keyUse.setDown(false);
+            if (action == GLFW.GLFW_RELEASE) useDown = false;
+            else if (action == GLFW.GLFW_PRESS) cast(mc);
+            return;
+        }
+        if (action == GLFW.GLFW_RELEASE) return;
+        for (int i = 0; i < mc.options.keyHotbarSlots.length; i++) {
+            KeyMapping slot = mc.options.keyHotbarSlots[i];
+            if (slot.matches(key, scan)) {
+                drain(slot);
+                ClientCardState.selectSlot(i);
                 break;
             }
         }
     }
 
+    private static void cast(Minecraft mc) {
+        if (useDown) return;
+        useDown = true;
+        ResourceLocation card = ClientCardState.selectedCard();
+        if (card == null || !ClientCardState.request(card)) return;
+        PacketDistributor.sendToServer(new CastCardPayload(card));
+        mc.player.swing(InteractionHand.MAIN_HAND);
+    }
+
     @SubscribeEvent
     public static void onMouseButton(InputEvent.MouseButton.Pre event) {
-        if (!ClientCardState.isActive() || event.getButton() != GLFW.GLFW_MOUSE_BUTTON_RIGHT
-                || event.getAction() != GLFW.GLFW_PRESS) {
-            return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!playing(mc)) return;
+        int button = event.getButton(), action = event.getAction();
+        if (CARD_MODE.matchesMouse(button) || CARD_COLLECTION.matchesMouse(button)) {
+            event.setCanceled(true);
+            shortcut(mc, !CARD_MODE.matchesMouse(button), action);
+        } else if (ClientCardState.isActive() && mc.options.keyUse.matchesMouse(button)) {
+            if (action == GLFW.GLFW_RELEASE) {
+                useDown = false;
+                return; // Always release a key that was already pressed before opening the hand.
+            }
+            event.setCanceled(true);
+            cast(mc);
+        } else if (ClientCardState.isActive() && action == GLFW.GLFW_PRESS) {
+            for (int i = 0; i < mc.options.keyHotbarSlots.length; i++) {
+                if (mc.options.keyHotbarSlots[i].matchesMouse(button)) {
+                    event.setCanceled(true);
+                    ClientCardState.selectSlot(i);
+                    break;
+                }
+            }
         }
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.screen != null) return;
-
-        event.setCanceled(true);
-        ResourceLocation cardId = ClientCardState.selectedCard();
-        if (cardId == null) return;
-
-        PacketDistributor.sendToServer(new CastCardPayload(cardId));
-        minecraft.player.swing(InteractionHand.MAIN_HAND);
     }
 
     @SubscribeEvent
     public static void onScroll(InputEvent.MouseScrollingEvent event) {
-        if (!ClientCardState.isActive()) return;
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.screen != null) return;
-
-        event.setCanceled(true);
+        if (!ClientCardState.isActive() || !playing(Minecraft.getInstance())) return;
         double delta = event.getScrollDeltaY();
-        if (delta != 0.0D) {
-            ClientCardState.cycle(delta > 0.0D ? -1 : 1);
+        if (delta != 0.0) {
+            event.setCanceled(true);
+            ClientCardState.cycle(delta > 0.0 ? -1 : 1);
         }
     }
 
     @SubscribeEvent
+    public static void beforeHud(RenderGuiEvent.Pre event) {
+        CardHud.prepare(event.getGuiGraphics(), event.getPartialTick());
+    }
+
+    @SubscribeEvent
     public static void onRenderGuiLayerPre(RenderGuiLayerEvent.Pre event) {
-        // 上一个被平移的图层如果被其它模组取消渲染，Post 不会触发，先把姿势栈恢复。
+        // If a different listener cancelled a shifted layer there is no Post for it.
         if (pendingShift != null) {
             event.getGuiGraphics().pose().popPose();
             pendingShift = null;
         }
-
-        boolean cardUi = ClientCardState.isActive() || CardHud.isVisible();
-        if (cardUi && HIDDEN_WHILE_CARD_UI.contains(event.getName())) {
+        if (!CardHud.isVisible()) return;
+        ResourceLocation name = event.getName();
+        if ((CardHud.showVitals() && (VanillaGuiLayers.PLAYER_HEALTH.equals(name) || VanillaGuiLayers.FOOD_LEVEL.equals(name)))
+                || (CardHud.compactMeters() && (VanillaGuiLayers.ARMOR_LEVEL.equals(name) || VanillaGuiLayers.AIR_LEVEL.equals(name)))) {
             event.setCanceled(true);
             return;
         }
-
-        float shift = CardHud.currentHudShift();
-        if (shift > 0.01F && SHIFTED_LAYERS.contains(event.getName())) {
+        if (SHIFTED_LAYERS.contains(name)
+                || name.getNamespace().equals("irons_spellbooks") && SpellBars.atBottom(name)) {
             event.getGuiGraphics().pose().pushPose();
-            event.getGuiGraphics().pose().translate(0.0F, -shift, 0.0F);
-            pendingShift = event.getName();
+            float lift=CardHud.currentHudShift();
+            if (name.getPath().equals("mana_overlay")) lift+=Math.min(4f,lift*.09f);
+            event.getGuiGraphics().pose().translate(0,-lift,0);
+            pendingShift = name;
         }
     }
 
@@ -194,13 +285,15 @@ public final class CardClientEvents {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        deactivate();
+        resume = resumeSound = false;
         ClientCardState.reset();
         CardHud.resetAnimation();
+        CardPaint.clear();
+        DeploymentMist.release();
     }
 
     private static void drain(KeyMapping mapping) {
-        while (mapping.consumeClick()) {
-            // 清掉这次按键产生的点击计数，防止原版快捷栏再切一次。
-        }
+        while (mapping.consumeClick()) { /* prevent a second vanilla action */ }
     }
 }

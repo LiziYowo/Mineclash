@@ -1,1263 +1,627 @@
 package org.liziyowo.mineclash.client.card;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.math.Axis;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
-import org.jetbrains.annotations.Nullable;
-import org.liziyowo.mineclash.card.CardCollection;
-import org.liziyowo.mineclash.card.CardDefinition;
-import org.liziyowo.mineclash.card.CardDefinitions;
-import org.liziyowo.mineclash.card.CardDeckEditing;
-import org.liziyowo.mineclash.card.CardDeckRules;
-import org.liziyowo.mineclash.card.CardEvolution;
-import org.liziyowo.mineclash.card.CardRarityDefinition;
-import org.liziyowo.mineclash.card.CardSlotType;
+import org.liziyowo.mineclash.MineClash;
+import org.liziyowo.mineclash.api.HandPartner;
+import org.liziyowo.mineclash.card.*;
+import org.liziyowo.mineclash.client.card.DeckLayout.Box;
 import org.liziyowo.mineclash.network.SetCardDeckPayload;
+import org.lwjgl.glfw.GLFW;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.EnumMap;
-import java.util.HashMap;
-import java.util.Iterator;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 
-/**
- * 卡牌收藏与出战卡组编辑界面（客户端）。
- *
- * <p>上方是全部已定义卡牌的收藏网格，支持按等级、费用、稀有度或模组排序以及名称/ID 搜索；
- * 下方是当前出战牌组。点击收藏卡牌可以加入或移出牌组；点击卡槽后会选中该槽位，再点击
- * 收藏卡牌即可替换；右键卡槽或收藏中已在牌组内的卡牌可以移除。卡牌也可以直接拖拽：
- * 收藏卡牌拖到卡槽即可放入，卡槽之间拖拽可以换位，卡槽卡牌拖回收藏区即可移除。</p>
- *
- * <p>牌组卡牌在换位时会平滑滑动，新增卡牌从拖拽/点击位置飞入，移除卡牌会淡出；
- * 鼠标悬停有轻微上浮，拖拽中的卡牌跟随鼠标并带有轻微倾斜。每次修改都会提交完整牌组
- * 给服务端，由服务端校验后回传权威牌组。</p>
- */
-public class CardCollectionScreen extends Screen {
-    private static final int CARD_WIDTH = 36;
-    private static final int CARD_HEIGHT = 48;
-    private static final int GRID_GAP = 8;
-    private static final int GRID_ROW_GAP = 10;
-    private static final int MARGIN = 12;
-    private static final int BUTTON_HEIGHT = 20;
-    private static final int CONTROL_HEIGHT = 18;
-    private static final int CONTROLS_Y = 20;
-    private static final int COLLECTION_TOP = 44;
+import static org.liziyowo.mineclash.client.card.CardPaint.*;
 
-    private static final float DRAG_THRESHOLD = 5.0F;
-    private static final float DRAG_FOLLOW_SPEED = 24.0F;
-    private static final float DECK_SLIDE_SPEED = 16.0F;
-    private static final float HOVER_SPEED = 18.0F;
-    private static final float REMOVE_FADE_SPEED = 7.0F;
-    private static final float CARD_HOVER_SCALE = 0.04F;
-    private static final float DECK_HOVER_LIFT = 2.5F;
+/** Client-side deck editor. Every edit is validated and acknowledged by the server. */
+public final class CardCollectionScreen extends Screen {
+    private enum Sort { COST, RARITY, LEVEL, MOD }
+    private record Press(ResourceLocation id,int slot,double x,double y) {}
+    private record Flight(ResourceLocation id,int slot,double x,double y,long started) {}
+    private static final List<String> QUALITY=List.of("common","rare","epic","legendary","champion","hero");
+    private DeckLayout ui;
+    private EditBox search;
+    private int limit, selected=-1, focused=-1, source;
+    private Sort order=Sort.COST;
+    private boolean reverse, dragging, scrubbing;
+    private String query="";
+    private List<String> sources=List.of();
+    private List<ResourceLocation> visible=List.of();
+    private Map<ResourceLocation,CardDefinition> definitions;
+    private Set<ResourceLocation> owned;
+    private List<ResourceLocation> draft=ClientCardState.deck();
+    private int revision=ClientCardState.deckRevision();
+    private final ArrayDeque<List<ResourceLocation>> awaiting=new ArrayDeque<>();
+    private final ArrayDeque<List<ResourceLocation>> history=new ArrayDeque<>();
+    private Press pressed;
+    private Press replacing;
+    private Flight flying;
+    private float scroll, destination;
+    private long last, hoverTime, noticeUntil, confirmUntil;
+    private Component notice;
+    private Object hover;
+    private List<Component> tip;
+    private int ownedCount, ranksVersion;
 
-    private static final int COLOR_PANEL = 0x90081024;
-    private static final int COLOR_SLOT = 0x80000000;
-    private static final int COLOR_SLOT_HOVER = 0x60FFFFFF;
-    private static final int COLOR_SELECTED = 0xFFFFE066;
-    private static final int COLOR_DROP_TARGET = 0xFF8CFFB0;
-    private static final int COLOR_TEXT = 0xFFFFFFFF;
-    private static final int COLOR_TEXT_DIM = 0xFFB8B8C8;
-    private static final int COLOR_NOTICE = 0xFFFFCC66;
-    private static final int COLOR_EVOLUTION = 0xFFC15CFF;
+    public CardCollectionScreen() { super(text("library")); }
+    @Override public boolean isPauseScreen() { return false; }
 
-    private enum SortCriterion {
-        LEVEL, COST, RARITY, MOD
-    }
-
-    private List<ResourceLocation> allCards = List.of();
-    private List<ResourceLocation> cards = List.of();
-    private Map<ResourceLocation, CardDefinition> definitionsSnapshot;
-    private SortCriterion sortCriterion = SortCriterion.LEVEL;
-    private boolean sortAscending = true;
-    private String searchText = "";
-    private EditBox searchBox;
-    private final Map<SortCriterion, Button> sortButtons = new EnumMap<>(SortCriterion.class);
-    private Button directionButton;
-
-    private List<ResourceLocation> draft = new ArrayList<>();
-    private int lastDeckRevision;
-    private int selectedSlot = -1;
-    private int scroll;
-    private int scrollMax;
-    private @Nullable Component notice;
-    private @Nullable ResourceLocation hoveredCard;
-    private int hoveredDeckSlot = -1;
-
-    private final List<CardHit> cardHits = new ArrayList<>();
-    private final List<SlotHit> slotHits = new ArrayList<>();
-    private final Map<ResourceLocation, CardVisual> deckVisuals = new HashMap<>();
-    private final Map<ResourceLocation, Float> collectionHover = new HashMap<>();
-    private final List<RemovedVisual> removedVisuals = new ArrayList<>();
-    private final float[] deckHover = new float[CardDeckRules.MAX_CARD_SLOTS];
-
-    private @Nullable ResourceLocation pressedCard;
-    private boolean pressedFromCollection;
-    private int pressedSlot = -1;
-    private double pressX;
-    private double pressY;
-    private @Nullable DragState drag;
-    private long lastFrameNanos;
-
-    private int deckSlotCount = CardDeckRules.DEFAULT_CARD_SLOTS;
-    private int deckCardWidth = 32;
-    private int deckCardHeight = 43;
-    private int deckStep = 36;
-    private int deckLeft;
-    private int deckTop;
-    private int deckLabelY;
-    private int collectionLeft;
-    private int collectionRight;
-    private int collectionTop;
-    private int collectionBottom;
-
-    private Button clearButton;
-    private Button resetButton;
-
-    public CardCollectionScreen() {
-        super(Component.translatable("screen.mineclash.cards.title"));
-        this.draft = new ArrayList<>(ClientCardState.deck());
-        this.lastDeckRevision = ClientCardState.deckRevision();
-    }
-
-    @Override
-    protected void init() {
-        refreshCards();
-        buildControls();
-        int buttonY = this.height - MARGIN - BUTTON_HEIGHT;
-        this.clearButton = addRenderableWidget(Button.builder(
-                        Component.translatable("screen.mineclash.cards.clear"), button -> clearDeck())
-                .bounds(MARGIN, buttonY, 44, BUTTON_HEIGHT)
-                .build());
-        this.resetButton = addRenderableWidget(Button.builder(
-                        Component.translatable("screen.mineclash.cards.reset"), button -> resetDeck())
-                .bounds(MARGIN + 48, buttonY, 64, BUTTON_HEIGHT)
-                .build());
-        addRenderableWidget(Button.builder(
-                        Component.translatable("screen.mineclash.cards.close"), button -> onClose())
-                .bounds(this.width - MARGIN - 48, buttonY, 48, BUTTON_HEIGHT)
-                .build());
-    }
-
-    private void buildControls() {
-        this.searchBox = new EditBox(this.font, MARGIN, CONTROLS_Y, 100, CONTROL_HEIGHT,
-                Component.translatable("screen.mineclash.cards.search"));
-        this.searchBox.setHint(Component.translatable("screen.mineclash.cards.search.hint"));
-        this.searchBox.setMaxLength(64);
-        this.searchBox.setValue(this.searchText);
-        this.searchBox.setResponder(value -> {
-            if (this.searchText.equals(value)) return;
-            this.searchText = value;
-            refreshDisplayedCards();
+    @Override protected void init() {
+        limit=CardDeckRules.cardSlots(minecraft.player);
+        ui=new DeckLayout(width,height,limit);
+        Box b=ui.search;
+        search=new EditBox(font,b.x()+17,b.cy()-4,Math.max(8,b.w()-22),11,text("search"));
+        search.setBordered(false);
+        search.setMaxLength(72);
+        search.setTextColor(WHITE);
+        search.setValue(query);
+        search.setHint(text(b.w()>126?"search.hint":"search.short"));
+        search.setResponder(s -> {
+            if (query.equals(s)) return;
+            query=s;
+            refresh(true);
         });
-        addRenderableWidget(this.searchBox);
-
-        this.sortButtons.clear();
-        for (SortCriterion criterion : SortCriterion.values()) {
-            Button button = Button.builder(sortLabel(criterion), pressed -> setSortCriterion(criterion))
-                    .bounds(0, CONTROLS_Y, 30, CONTROL_HEIGHT)
-                    .build();
-            addRenderableWidget(button);
-            this.sortButtons.put(criterion, button);
-        }
-        this.directionButton = Button.builder(directionLabel(), pressed -> toggleSortDirection())
-                .bounds(0, CONTROLS_Y, 40, CONTROL_HEIGHT)
-                .build();
-        addRenderableWidget(this.directionButton);
-        layoutControls();
-        updateSortButtons();
+        addWidget(search);
+        pressed=null;
+        dragging=scrubbing=false;
+        build();
+        last=Util.getMillis();
     }
 
-    private void layoutControls() {
-        int gap = 2;
-        int[] widths = new int[SortCriterion.values().length];
-        SortCriterion[] criteria = SortCriterion.values();
-        int buttonTotal = 0;
-        for (int i = 0; i < criteria.length; i++) {
-            widths[i] = Math.max(28, this.font.width(sortLabel(criteria[i])) + 8);
-            buttonTotal += widths[i];
-        }
-        int directionWidth = Math.max(30, Math.max(
-                this.font.width(Component.translatable("screen.mineclash.cards.sort.ascending")),
-                this.font.width(Component.translatable("screen.mineclash.cards.sort.descending"))) + 8);
-        buttonTotal += directionWidth + gap * criteria.length;
-
-        int available = this.width - MARGIN * 2;
-        int minSearch = 60;
-        while (buttonTotal + gap + minSearch > available) {
-            boolean reduced = false;
-            for (int i = 0; i < widths.length; i++) {
-                if (widths[i] > 22) {
-                    widths[i]--;
-                    buttonTotal--;
-                    reduced = true;
-                }
-            }
-            if (!reduced) break;
-        }
-        int searchWidth = Math.max(60, Math.min(140, available - buttonTotal - gap));
-        int x = MARGIN;
-        this.searchBox.setX(x);
-        this.searchBox.setY(CONTROLS_Y);
-        this.searchBox.setWidth(searchWidth);
-        this.searchBox.setHeight(CONTROL_HEIGHT);
-        x += searchWidth + gap;
-        for (int i = 0; i < criteria.length; i++) {
-            Button button = this.sortButtons.get(criteria[i]);
-            button.setX(x);
-            button.setY(CONTROLS_Y);
-            button.setWidth(widths[i]);
-            button.setHeight(CONTROL_HEIGHT);
-            x += widths[i] + gap;
-        }
-        this.directionButton.setX(x);
-        this.directionButton.setY(CONTROLS_Y);
-        this.directionButton.setWidth(directionWidth);
-        this.directionButton.setHeight(CONTROL_HEIGHT);
+    private void build() {
+        definitions=CardDefinitions.activeCards();
+        owned=ClientCardState.unlockedCards();
+        ranksVersion=ClientCardState.ranksVersion();
+        ownedCount=(int)definitions.keySet().stream().filter(owned::contains).count();
+        List<String> list=new ArrayList<>();
+        list.add("");
+        definitions.keySet().stream().map(ResourceLocation::getNamespace).distinct()
+                .sorted(Comparator.comparing((String s) -> !s.equals(MineClash.MODID)).thenComparing(s -> s)).forEach(list::add);
+        sources=List.copyOf(list);
+        source=Math.min(source,sources.size()-1);
+        refresh(false);
     }
 
-    private void refreshCards() {
-        Map<ResourceLocation, CardDefinition> active = CardDefinitions.activeCards();
-        if (this.definitionsSnapshot == active) return;
-        this.definitionsSnapshot = active;
-        this.allCards = active.keySet().stream().sorted(Comparator.comparing(ResourceLocation::toString)).toList();
-        refreshDisplayedCards();
+    private static String mod(String ns) {
+        return switch (ns) {
+            case "mineclash" -> "MineClash";
+            case "clashspell", "royalespells" -> "ClashSpell";
+            default -> ns;
+        };
     }
 
-    private void refreshDisplayedCards() {
-        String query = this.searchText.trim().toLowerCase(Locale.ROOT);
-        Comparator<ResourceLocation> comparator = cardComparator();
-        this.cards = this.allCards.stream()
-                .filter(cardId -> matchesSearch(cardId, query))
-                .sorted(comparator)
+    private int level(ResourceLocation id) { return ClientCardState.level(id); }
+
+    private void refresh(boolean rewind) {
+        String token=query.strip().toLowerCase(Locale.ROOT);
+        String ns=sources.get(source);
+        Comparator<ResourceLocation> comparator=switch (order) {
+            case COST -> Comparator.comparingInt(id -> definitions.get(id).elixirCost());
+            case RARITY -> Comparator.comparingInt(id -> QUALITY.indexOf(definitions.get(id).rarity().getPath()));
+            case LEVEL -> Comparator.comparingInt(this::level);
+            case MOD -> Comparator.comparing(ResourceLocation::getNamespace);
+        };
+        if (reverse) comparator=comparator.reversed();
+        visible=definitions.keySet().stream()
+                .filter(id -> ns.isEmpty() || ns.equals(id.getNamespace()))
+                .filter(id -> token.isEmpty() || id.toString().contains(token)
+                        || name(id).getString().toLowerCase(Locale.ROOT).contains(token)
+                        || definitions.get(id).unit().toString().contains(token))
+                .sorted(Comparator.<ResourceLocation,Boolean>comparing(id -> !owned.contains(id))
+                        .thenComparing(comparator).thenComparing(ResourceLocation::toString))
                 .toList();
-        this.scroll = 0;
+        replacing=null;
+        if (rewind) scroll=destination=0;
+        else scroll=destination=Math.min(destination,ui.overflow(visible.size()));
+        focused=-1;
+        pressed=null;
+        dragging=false;
+        hover=null;
     }
 
-    private boolean matchesSearch(ResourceLocation cardId, String query) {
-        if (query.isEmpty()) return true;
-        if (cardId.toString().toLowerCase(Locale.ROOT).contains(query)) return true;
-        if (cardName(cardId).getString().toLowerCase(Locale.ROOT).contains(query)) return true;
-        CardDefinition definition = CardDefinitions.cardOrNull(cardId);
-        if (definition == null) return false;
-        if (rarityName(definition).getString().toLowerCase(Locale.ROOT).contains(query)) return true;
-        return definition.unit().toString().toLowerCase(Locale.ROOT).contains(query);
-    }
-
-    private Comparator<ResourceLocation> cardComparator() {
-        Comparator<ResourceLocation> primary = switch (this.sortCriterion) {
-            case LEVEL -> Comparator.comparingInt(this::cardLevel);
-            case COST -> Comparator.comparingInt(CardCollectionScreen::cardCost);
-            case RARITY -> Comparator.comparingInt(CardCollectionScreen::rarityRank);
-            case MOD -> Comparator.comparing(cardId -> cardId.getNamespace().toLowerCase(Locale.ROOT));
-        };
-        if (!this.sortAscending) primary = primary.reversed();
-        return primary.thenComparing(ResourceLocation::toString);
-    }
-
-    private int cardLevel(ResourceLocation cardId) {
-        Player player = this.minecraft == null ? null : this.minecraft.player;
-        if (player != null) return CardCollection.level(player, cardId);
-        CardDefinition definition = CardDefinitions.cardOrNull(cardId);
-        return definition == null ? 0 : CardDefinitions.rarity(definition).minLevel();
-    }
-
-    private static int cardCost(ResourceLocation cardId) {
-        CardDefinition definition = CardDefinitions.cardOrNull(cardId);
-        return definition == null ? 0 : definition.elixirCost();
-    }
-
-    private static int rarityRank(ResourceLocation cardId) {
-        CardDefinition definition = CardDefinitions.cardOrNull(cardId);
-        if (definition == null) return 99;
-        return switch (definition.rarity().getPath()) {
-            case "common" -> 0;
-            case "rare" -> 1;
-            case "epic" -> 2;
-            case "legendary" -> 3;
-            case "hero" -> 4;
-            default -> 5;
-        };
-    }
-
-    private void setSortCriterion(SortCriterion criterion) {
-        this.sortCriterion = criterion;
-        updateSortButtons();
-        refreshDisplayedCards();
-    }
-
-    private void toggleSortDirection() {
-        this.sortAscending = !this.sortAscending;
-        updateSortButtons();
-        refreshDisplayedCards();
-    }
-
-    private void updateSortButtons() {
-        for (Map.Entry<SortCriterion, Button> entry : this.sortButtons.entrySet()) {
-            entry.getValue().setMessage(sortLabel(entry.getKey()));
+    @Override public void tick() {
+        if (minecraft.player==null || !minecraft.player.isAlive()) { onClose(); return; }
+        if (definitions!=CardDefinitions.activeCards() || owned!=ClientCardState.unlockedCards()
+                || ranksVersion!=ClientCardState.ranksVersion()) build();
+        int rev=ClientCardState.deckRevision();
+        if (rev==revision) return;
+        revision=rev;
+        List<ResourceLocation> authoritative=ClientCardState.deck();
+        // Several replies may have arrived in the same tick. Do not erase a later drag on an earlier ack.
+        if (awaiting.contains(authoritative)) {
+            do {
+                if (awaiting.removeFirst().equals(authoritative)) break;
+            } while (!awaiting.isEmpty());
+            if (!awaiting.isEmpty() && !authoritative.equals(draft)) return;
         }
-        this.directionButton.setMessage(directionLabel());
+        if (!draft.equals(authoritative)) {
+            draft=authoritative;
+            flying=null;
+            pressed=null;
+            replacing=null;
+            selected=-1;
+            history.clear();
+        }
+        awaiting.clear();
     }
 
-    private void renderSortIndicator(GuiGraphics graphics) {
-        Button selected = this.sortButtons.get(this.sortCriterion);
-        if (selected == null) return;
-        graphics.fill(selected.getX() + 2, selected.getY() + selected.getHeight() + 1,
-                selected.getX() + selected.getWidth() - 2,
-                selected.getY() + selected.getHeight() + 2, COLOR_SELECTED);
+    private void banner(String key) {
+        notice=text(key);
+        noticeUntil=Util.getMillis()+1650;
     }
 
-    private static Component sortLabel(SortCriterion criterion) {
-        return Component.translatable(switch (criterion) {
-            case LEVEL -> "screen.mineclash.cards.sort.level";
-            case COST -> "screen.mineclash.cards.sort.cost";
-            case RARITY -> "screen.mineclash.cards.sort.rarity";
-            case MOD -> "screen.mineclash.cards.sort.mod";
-        });
+    private void sound(float pitch) {
+        minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(),pitch,.35f));
     }
 
-    private Component directionLabel() {
-        return Component.translatable(this.sortAscending
-                ? "screen.mineclash.cards.sort.ascending"
-                : "screen.mineclash.cards.sort.descending");
+    private void change(List<ResourceLocation> next, boolean remember) {
+        if (next==null || draft.equals(next)) return;
+        if (remember) {
+            if (history.size()>=24) history.removeFirst();
+            history.addLast(draft);
+        }
+        draft=List.copyOf(next);
+        if (awaiting.size()>=32) awaiting.removeFirst();
+        awaiting.addLast(draft);
+        PacketDistributor.sendToServer(new SetCardDeckPayload(draft));
+        confirmUntil=noticeUntil=0;
+        replacing=null;
+        selected=-1;
+        flying=null;
+        sound(1.19f);
     }
 
-    private void syncFromServer() {
-        if (ClientCardState.deckRevision() == this.lastDeckRevision) return;
-        this.lastDeckRevision = ClientCardState.deckRevision();
-        List<ResourceLocation> serverDeck = ClientCardState.deck();
-        if (!serverDeck.equals(this.draft)) {
-            applyDraftChange(serverDeck, null, false);
+    private void place(ResourceLocation id,int slot,double x,double y) {
+        if (!owned.contains(id)) { banner("notice_locked"); return; }
+        if (slot<0 || slot>draft.size()) { banner("notice_contiguous"); return; }
+        var next=CardDeckEditing.place(draft,slot,id,limit);
+        if (next==null || draft.equals(next)) { selected=-1; return; }
+        change(next,true);
+        flying=new Flight(id,draft.indexOf(id),x,y,Util.getMillis());
+    }
+
+    private void choose(ResourceLocation id,double x,double y) {
+        if (!owned.contains(id)) { banner("notice_locked"); return; }
+        if (selected>=0) place(id,selected,x,y);
+        else if (draft.contains(id)) change(CardDeckEditing.remove(draft,id),true);
+        else if (draft.size()<limit) place(id,draft.size(),x,y);
+        else {
+            replacing=replacing!=null && replacing.id.equals(id) ? null : new Press(id,-1,x,y);
+            sound(1.06f);
         }
     }
 
-    private void updateLayout() {
-        Player player = this.minecraft == null ? null : this.minecraft.player;
-        this.deckSlotCount = player == null
-                ? CardDeckRules.DEFAULT_CARD_SLOTS
-                : Math.max(1, Math.min(CardDeckRules.MAX_CARD_SLOTS, CardDeckRules.cardSlots(player)));
-
-        int buttonY = this.height - MARGIN - BUTTON_HEIGHT;
-        int availableWidth = this.width - MARGIN * 2;
-        this.deckCardWidth = Math.max(18, Math.min(32,
-                (availableWidth - (this.deckSlotCount - 1) * 4) / Math.max(1, this.deckSlotCount)));
-        this.deckCardHeight = Math.max(24, Math.round(this.deckCardWidth * 4.0F / 3.0F));
-        this.deckStep = this.deckCardWidth + 4;
-        int deckRowWidth = this.deckStep * this.deckSlotCount - 4;
-        this.deckLeft = (this.width - deckRowWidth) / 2;
-        int deckCardBottom = buttonY - 8;
-        this.deckTop = deckCardBottom - this.deckCardHeight;
-        this.deckLabelY = this.deckTop - 10;
-
-        this.collectionLeft = MARGIN;
-        this.collectionRight = this.width - MARGIN;
-        this.collectionTop = COLLECTION_TOP;
-        this.collectionBottom = Math.max(this.collectionTop + CARD_HEIGHT, this.deckLabelY - 8);
-    }
-
-    private float updateDeltaSeconds() {
-        long now = System.nanoTime();
-        if (this.lastFrameNanos == 0L) {
-            this.lastFrameNanos = now;
-            return 0.016F;
-        }
-        float delta = (now - this.lastFrameNanos) / 1_000_000_000.0F;
-        this.lastFrameNanos = now;
-        return Math.max(0.0F, Math.min(0.1F, delta));
-    }
-
-    @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        this.syncFromServer();
-        refreshCards();
-        this.updateLayout();
-        float deltaSeconds = updateDeltaSeconds();
-        this.clearButton.active = !this.draft.isEmpty();
-        this.resetButton.active = true;
-
-        this.cardHits.clear();
-        this.slotHits.clear();
-        this.hoveredCard = null;
-        this.hoveredDeckSlot = this.drag == null ? slotAt(mouseX, mouseY) : -1;
-
-        float hoverFactor = 1.0F - (float) Math.exp(-HOVER_SPEED * deltaSeconds);
-        for (int slot = 0; slot < CardDeckRules.MAX_CARD_SLOTS; slot++) {
-            float target = this.drag == null && slot < this.draft.size()
-                    && (slot == this.hoveredDeckSlot || slot == this.selectedSlot)
-                    ? 1.0F : 0.0F;
-            this.deckHover[slot] += (target - this.deckHover[slot]) * hoverFactor;
-        }
-        updateDrag(deltaSeconds, mouseX, mouseY);
-        updateRemovedVisuals(deltaSeconds);
-        updateDeckVisuals(deltaSeconds);
-
-        super.render(graphics, mouseX, mouseY, partialTick);
-
-        renderSortIndicator(graphics);
-        graphics.drawCenteredString(this.font, this.title, this.width / 2, 6, COLOR_TEXT);
-        int unlockedCount = (int) this.allCards.stream().filter(ClientCardState::isUnlocked).count();
-        graphics.drawString(this.font,
-                Component.translatable("screen.mineclash.cards.count", unlockedCount, this.allCards.size()),
-                MARGIN, 6, COLOR_TEXT_DIM, true);
-        if (!this.searchText.isBlank()) {
-            Component match = Component.translatable("screen.mineclash.cards.match_count", this.cards.size());
-            graphics.drawString(this.font, match,
-                    this.width - MARGIN - this.font.width(match), 6, COLOR_TEXT_DIM, true);
-        }
-
-        renderCollection(graphics, mouseX, mouseY, hoverFactor);
-        renderDeck(graphics, mouseX, mouseY);
-        renderRemovedVisuals(graphics);
-        if (this.drag != null) renderDragGhost(graphics, mouseX, mouseY);
-
-        if (this.notice != null) {
-            int statusLeft = MARGIN + 116;
-            int statusRight = this.width - MARGIN - 52;
-            int statusX = statusLeft + Math.max(0, (statusRight - statusLeft - this.font.width(this.notice)) / 2);
-            graphics.drawString(this.font, this.notice, statusX, this.height - 19, COLOR_NOTICE, true);
-        }
-
-        if (this.drag == null) {
-            if (this.hoveredCard != null) {
-                renderCardTooltip(graphics, this.hoveredCard, mouseX, mouseY);
-            } else if (this.hoveredDeckSlot >= 0) {
-                renderSlotTooltip(graphics, this.hoveredDeckSlot, mouseX, mouseY);
-            }
-        }
-    }
-
-    private void updateDrag(float deltaSeconds, int mouseX, int mouseY) {
-        if (this.drag == null) return;
-        float factor = 1.0F - (float) Math.exp(-DRAG_FOLLOW_SPEED * deltaSeconds);
-        this.drag.x += (mouseX - this.drag.x) * factor;
-        this.drag.y += (mouseY - this.drag.y) * factor;
-        float targetAngle = Mth.clamp((mouseX - this.drag.x) * 1.5F, -10.0F, 10.0F);
-        this.drag.angle += (targetAngle - this.drag.angle) * factor;
-    }
-
-    private void updateRemovedVisuals(float deltaSeconds) {
-        if (this.removedVisuals.isEmpty()) return;
-        float factor = 1.0F - (float) Math.exp(-12.0F * deltaSeconds);
-        Iterator<RemovedVisual> iterator = this.removedVisuals.iterator();
-        while (iterator.hasNext()) {
-            RemovedVisual visual = iterator.next();
-            visual.alpha -= deltaSeconds * REMOVE_FADE_SPEED;
-            visual.y -= deltaSeconds * 28.0F;
-            visual.scale += (0.82F - visual.scale) * factor;
-            if (visual.alpha <= 0.0F) iterator.remove();
-        }
-    }
-
-    private void updateDeckVisuals(float deltaSeconds) {
-        float factor = 1.0F - (float) Math.exp(-DECK_SLIDE_SPEED * deltaSeconds);
-        for (int slot = 0; slot < this.draft.size(); slot++) {
-            ResourceLocation cardId = this.draft.get(slot);
-            CardVisual visual = this.deckVisuals.get(cardId);
-            float targetX = deckCenterX(slot);
-            float targetY = deckCenterY() - this.deckHover[slot] * DECK_HOVER_LIFT;
-            if (visual == null) {
-                visual = new CardVisual(cardId, targetX, targetY, 1.0F);
-                this.deckVisuals.put(cardId, visual);
-            } else {
-                visual.x += (targetX - visual.x) * factor;
-                visual.y += (targetY - visual.y) * factor;
-                visual.scale += (1.0F - visual.scale) * factor;
-            }
-        }
-        this.deckVisuals.keySet().removeIf(cardId -> !this.draft.contains(cardId));
-    }
-
-    private void renderDeck(GuiGraphics graphics, int mouseX, int mouseY) {
-        graphics.fill(MARGIN - 2, this.deckLabelY - 4, this.width - MARGIN + 2,
-                this.deckTop + this.deckCardHeight + 4, COLOR_PANEL);
-        Player player = this.minecraft == null ? null : this.minecraft.player;
-        int dropSlot = this.drag == null ? -1 : slotAt(mouseX, mouseY);
-
-        for (int slot = 0; slot < this.deckSlotCount; slot++) {
-            int x = this.deckLeft + slot * this.deckStep;
-            int y = this.deckTop;
-            this.slotHits.add(new SlotHit(slot, x, y, this.deckCardWidth, this.deckCardHeight));
-            boolean selected = slot == this.selectedSlot;
-            boolean dropTarget = slot == dropSlot && slot <= this.draft.size();
-            boolean hasCard = slot < this.draft.size();
-
-            CardSlotType slotType = slotTypeAt(slot);
-            if (slotType != CardSlotType.NORMAL) {
-                graphics.drawCenteredString(this.font,
-                        Component.translatable(slotLabelKey(slotType)),
-                        x + this.deckCardWidth / 2, this.deckLabelY,
-                        slotLabelColor(slotType));
-            }
-
-            graphics.fill(x - 1, y - 1, x + this.deckCardWidth + 1, y + this.deckCardHeight + 1,
-                    COLOR_PANEL);
-            if (!hasCard) {
-                int background = dropTarget ? 0x604CFF88 : (selected ? 0x60FFE066 : COLOR_SLOT);
-                graphics.fill(x, y, x + this.deckCardWidth, y + this.deckCardHeight, background);
-            } else if (dropTarget || selected) {
-                graphics.fill(x, y, x + this.deckCardWidth, y + this.deckCardHeight,
-                        dropTarget ? 0x604CFF88 : 0x60FFE066);
-            }
-
-            if (!hasCard) {
-                Component empty = Component.translatable("screen.mineclash.cards.empty");
-                graphics.drawCenteredString(this.font, empty,
-                        x + this.deckCardWidth / 2,
-                        y + (this.deckCardHeight - 8) / 2, 0xFF777788);
-                drawSlotOutline(graphics, x, y, this.deckCardWidth, this.deckCardHeight,
-                        dropTarget ? COLOR_DROP_TARGET : (selected ? COLOR_SELECTED : slotBorderColor(slotType)),
-                        dropTarget ? 2 : 1);
-            }
-        }
-
-        for (int slot = 0; slot < this.draft.size(); slot++) {
-            ResourceLocation cardId = this.draft.get(slot);
-            if (this.drag != null && !this.drag.fromCollection && this.drag.cardId.equals(cardId)) {
-                continue;
-            }
-            CardVisual visual = this.deckVisuals.get(cardId);
-            if (visual == null) continue;
-            CardSlotType slotType = slotTypeAt(slot);
-            boolean evolvedArt = isEvolvedArt(cardId, slotType);
-            drawCardVisual(graphics, cardId, visual.x, visual.y,
-                    this.deckCardWidth, this.deckCardHeight, visual.scale, 1.0F,
-                    evolvedArt, true, !ClientCardState.isUnlocked(cardId));
-        }
-    }
-
-    private void renderCollection(GuiGraphics graphics, int mouseX, int mouseY, float hoverFactor) {
-        graphics.fill(this.collectionLeft - 2, this.collectionTop - 2,
-                this.collectionRight + 2, this.collectionBottom + 2, COLOR_PANEL);
-        if (this.drag != null && !this.drag.fromCollection && isInCollection(mouseX, mouseY)) {
-            drawOutline(graphics, this.collectionLeft - 2, this.collectionTop - 2,
-                    this.collectionRight + 2, this.collectionBottom + 2, COLOR_DROP_TARGET, 2);
-        }
-        if (this.cards.isEmpty()) {
-            Component empty = Component.translatable(this.searchText.isBlank()
-                    ? "screen.mineclash.cards.empty_collection"
-                    : "screen.mineclash.cards.empty_search");
-            graphics.drawCenteredString(this.font, empty,
-                    (this.collectionLeft + this.collectionRight) / 2,
-                    (this.collectionTop + this.collectionBottom) / 2 - 4, COLOR_TEXT_DIM);
-            this.scrollMax = 0;
+    private void chooseSlot(int i) {
+        if (i>draft.size()) { banner("notice_contiguous"); return; }
+        if (replacing!=null) {
+            var next=replacing;
+            replacing=null;
+            place(next.id,i,next.x,next.y);
             return;
         }
-
-        int areaWidth = this.collectionRight - this.collectionLeft;
-        int areaHeight = this.collectionBottom - this.collectionTop;
-        int columns = Math.max(1, Math.min(12,
-                (areaWidth + GRID_GAP) / (CARD_WIDTH + GRID_GAP)));
-        int gridWidth = columns * CARD_WIDTH + (columns - 1) * GRID_GAP;
-        int gridLeft = this.collectionLeft + (areaWidth - gridWidth) / 2;
-        int rows = (this.cards.size() + columns - 1) / columns;
-        int contentHeight = rows * CARD_HEIGHT + Math.max(0, rows - 1) * GRID_ROW_GAP;
-        this.scrollMax = Math.max(0, contentHeight - areaHeight);
-        this.scroll = Math.max(0, Math.min(this.scroll, this.scrollMax));
-
-        graphics.enableScissor(this.collectionLeft, this.collectionTop,
-                this.collectionRight, this.collectionBottom);
-        try {
-            for (int index = 0; index < this.cards.size(); index++) {
-                ResourceLocation cardId = this.cards.get(index);
-                int column = index % columns;
-                int row = index / columns;
-                int x = gridLeft + column * (CARD_WIDTH + GRID_GAP);
-                int y = this.collectionTop + row * (CARD_HEIGHT + GRID_ROW_GAP) - this.scroll;
-                if (y + CARD_HEIGHT <= this.collectionTop || y >= this.collectionBottom) continue;
-
-                this.cardHits.add(new CardHit(cardId, x, y, CARD_WIDTH, CARD_HEIGHT));
-                boolean hovered = this.drag == null
-                        && mouseX >= this.collectionLeft && mouseX < this.collectionRight
-                        && mouseY >= this.collectionTop && mouseY < this.collectionBottom
-                        && mouseX >= x && mouseX < x + CARD_WIDTH
-                        && mouseY >= y && mouseY < y + CARD_HEIGHT;
-                if (hovered) this.hoveredCard = cardId;
-
-                float target = hovered ? 1.0F : 0.0F;
-                float hover = this.collectionHover.getOrDefault(cardId, 0.0F);
-                hover += (target - hover) * hoverFactor;
-                this.collectionHover.put(cardId, hover);
-                float lift = hover * 3.0F;
-                float scale = 1.0F + hover * CARD_HOVER_SCALE;
-                float alpha = 1.0F;
-                if (this.drag != null && this.drag.fromCollection && this.drag.cardId.equals(cardId)) {
-                    alpha = 0.35F;
-                }
-
-                boolean locked = !ClientCardState.isUnlocked(cardId);
-                drawCardVisual(graphics, cardId, x + CARD_WIDTH / 2.0F, y + CARD_HEIGHT / 2.0F - lift,
-                        CARD_WIDTH, CARD_HEIGHT, scale, alpha, false, true, locked);
-
-                int outlineY = y - Math.round(lift);
-                CardDefinition definition = CardDefinitions.cardOrNull(cardId);
-                if (definition != null && definition.evolution().isPresent()) {
-                    graphics.fill(x + CARD_WIDTH - 5, outlineY + 2,
-                            x + CARD_WIDTH - 2, outlineY + 5, COLOR_EVOLUTION);
-                }
-            }
-        } finally {
-            graphics.disableScissor();
-        }
-
-        if (this.scrollMax > 0) {
-            int trackX = this.collectionRight + 5;
-            int trackTop = this.collectionTop;
-            int trackHeight = areaHeight;
-            graphics.fill(trackX, trackTop, trackX + 2, trackTop + trackHeight, 0x60000000);
-            int thumbHeight = Math.max(10, trackHeight * areaHeight / contentHeight);
-            int thumbY = trackTop + (trackHeight - thumbHeight) * this.scroll / this.scrollMax;
-            graphics.fill(trackX, thumbY, trackX + 2, thumbY + thumbHeight, COLOR_SELECTED);
-        }
+        selected=selected==i ? -1 : i;
+        noticeUntil=0;
+        sound(1.02f);
     }
 
-    private void renderRemovedVisuals(GuiGraphics graphics) {
-        for (RemovedVisual visual : this.removedVisuals) {
-            drawCardVisual(graphics, visual.cardId, visual.x, visual.y,
-                    this.deckCardWidth, this.deckCardHeight, visual.scale, visual.alpha,
-                    visual.evolvedArt, true, false);
-        }
+    private int slot(double x,double y) {
+        for (int i=0;i<limit;i++) if (ui.slot(i).inside(x,y)) return i;
+        return -1;
     }
 
-    private void renderDragGhost(GuiGraphics graphics, int mouseX, int mouseY) {
-        DragState active = this.drag;
-        if (active == null) return;
-        float width = CARD_WIDTH * 1.08F;
-        float height = CARD_HEIGHT * 1.08F;
-        graphics.fill((int) (active.x - width / 2.0F + 4), (int) (active.y - height / 2.0F + 4),
-                (int) (active.x + width / 2.0F + 4), (int) (active.y + height / 2.0F + 4), 0x55000000);
-
-        boolean evolvedArt = !active.fromCollection && active.sourceSlot >= 0
-                && isEvolvedArt(active.cardId, slotTypeAt(active.sourceSlot));
-        boolean locked = !ClientCardState.isUnlocked(active.cardId);
-        graphics.pose().pushPose();
-        graphics.pose().translate(active.x, active.y, 0.0F);
-        graphics.pose().mulPose(Axis.ZP.rotationDegrees(active.angle));
-        graphics.pose().scale(1.08F, 1.08F, 1.0F);
-        try {
-            drawCardArt(graphics, active.cardId, -CARD_WIDTH / 2, -CARD_HEIGHT / 2,
-                    CARD_WIDTH, CARD_HEIGHT, evolvedArt, true, locked);
-        } finally {
-            graphics.pose().popPose();
-        }
-        if (slotAt(mouseX, mouseY) > this.draft.size()) {
-            graphics.drawCenteredString(this.font,
-                    Component.translatable("screen.mineclash.cards.notice_contiguous"),
-                    mouseX, mouseY - 28, COLOR_NOTICE);
-        }
-    }
-
-    private void drawCardVisual(GuiGraphics graphics, ResourceLocation cardId, float centerX, float centerY,
-                                int width, int height, float scale, float alpha, boolean evolvedArt,
-                                boolean costBadge, boolean locked) {
-        graphics.pose().pushPose();
-        graphics.pose().translate(centerX, centerY, 0.0F);
-        graphics.pose().scale(scale, scale, 1.0F);
-        boolean fading = alpha < 0.999F;
-        try {
-            if (fading) {
-                graphics.flush();
-                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, Math.max(0.0F, alpha));
-            }
-            drawCardArt(graphics, cardId, -width / 2, -height / 2, width, height,
-                    evolvedArt, costBadge, locked);
-            if (fading) graphics.flush();
-        } finally {
-            if (fading) RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-            graphics.pose().popPose();
-        }
-    }
-
-    private void drawCardArt(GuiGraphics graphics, ResourceLocation cardId, int x, int y,
-                             int width, int height, boolean evolvedArt, boolean costBadge, boolean locked) {
-        CardDefinition definition = CardDefinitions.cardOrNull(cardId);
-        if (definition == null) {
-            graphics.fill(x, y, x + width, y + height, fallbackFaceColor(cardId));
-            return;
-        }
-        CardRarityDefinition rarity = CardDefinitions.rarity(definition);
-        ResourceLocation frame = frameFor(rarity, evolvedArt);
-        boolean texturedFrame = textureExists(frame);
-        CardFrameGeometry.Portrait portrait = texturedFrame
-                ? CardFrameGeometry.portrait(frame).orElse(null)
-                : null;
-
-        int faceX = x;
-        int faceY = y;
-        int faceWidth = width;
-        int faceHeight = height;
-        if (portrait != null) {
-            faceX = x + Math.round(portrait.x() * width);
-            faceY = y + Math.round(portrait.y() * height);
-            faceWidth = Math.max(1, Math.round(portrait.width() * width));
-            faceHeight = Math.max(1, Math.round(portrait.height() * height));
-        }
-
-        ResourceLocation face = definition.face().orElse(null);
-        if (evolvedArt) {
-            ResourceLocation evolvedFace = definition.evolution().flatMap(CardEvolution::face).orElse(null);
-            if (evolvedFace != null && textureExists(evolvedFace)) face = evolvedFace;
-        }
-        if (face != null && textureExists(face)) {
-            blitCard(graphics, face, faceX, faceY, faceWidth, faceHeight);
-        } else {
-            graphics.fill(faceX, faceY, faceX + faceWidth, faceY + faceHeight, fallbackFaceColor(cardId));
-            String initial = cardId.getPath().isEmpty()
-                    ? "?"
-                    : cardId.getPath().substring(0, 1).toUpperCase(Locale.ROOT);
-            graphics.drawString(this.font, initial,
-                    faceX + (faceWidth - this.font.width(initial)) / 2,
-                    faceY + (faceHeight - 8) / 2, COLOR_TEXT, true);
-        }
-
-        if (texturedFrame) {
-            blitCard(graphics, frame, x, y, width, height);
-        } else {
-            drawOutline(graphics, x, y, x + width, y + height,
-                    fallbackFrameColor(definition.rarity()), 1);
-        }
-
-        if (locked) {
-            graphics.fill(x, y, x + width, y + height, 0xB0000000);
-        }
-        if (costBadge) {
-            drawCostBadge(graphics, x + width / 2, y + height, definition.elixirCost());
-        }
-    }
-
-    private void drawCostBadge(GuiGraphics graphics, int centerX, int cardBottom, int cost) {
-        if (cost <= 0) return;
-        String label = Integer.toString(cost);
-        int textWidth = this.font.width(label);
-        int width = Math.max(12, textWidth + 6);
-        int height = 12;
-        int left = centerX - width / 2;
-        int top = cardBottom - 10;
-        graphics.fill(left, top, left + width, top + height, 0xFF5A123E);
-        graphics.fill(left + 1, top + 1, left + width - 1, top + height - 1, 0xFFE0359A);
-        graphics.drawString(this.font, label, left + (width - textWidth) / 2, top + 2,
-                COLOR_TEXT, true);
-    }
-
-    private void renderCardTooltip(GuiGraphics graphics, ResourceLocation cardId, int mouseX, int mouseY) {
-        List<Component> lines = new ArrayList<>();
-        lines.add(cardName(cardId).copy().withStyle(ChatFormatting.WHITE));
-        CardDefinition definition = CardDefinitions.cardOrNull(cardId);
-        if (definition != null) {
-            lines.add(Component.translatable("screen.mineclash.cards.tooltip.level",
-                    cardLevel(cardId)).withStyle(ChatFormatting.GRAY));
-            lines.add(Component.translatable("screen.mineclash.cards.tooltip.elixir",
-                    definition.elixirCost()).withStyle(ChatFormatting.GRAY));
-            if (definition.cooldownTicks() > 0) {
-                lines.add(Component.translatable("screen.mineclash.cards.tooltip.cooldown",
-                        String.format(Locale.ROOT, "%.1f", definition.cooldownTicks() / 20.0F))
-                        .withStyle(ChatFormatting.GRAY));
-            }
-            lines.add(Component.translatable("screen.mineclash.cards.tooltip.rarity",
-                    rarityName(definition)).withStyle(ChatFormatting.GRAY));
-            lines.add(Component.translatable("screen.mineclash.cards.tooltip.mod",
-                    cardId.getNamespace()).withStyle(ChatFormatting.GRAY));
-            definition.evolution().ifPresent(evolution -> lines.add(
-                    Component.translatable("screen.mineclash.cards.tooltip.evolution", evolution.cycles())
-                            .withStyle(ChatFormatting.LIGHT_PURPLE)));
-        }
-        if (!ClientCardState.isUnlocked(cardId)) {
-            lines.add(Component.translatable("screen.mineclash.cards.locked")
-                    .withStyle(ChatFormatting.RED));
-        } else if (this.draft.contains(cardId)) {
-            lines.add(Component.translatable("screen.mineclash.cards.tooltip.in_deck")
-                    .withStyle(ChatFormatting.GREEN));
-            if (this.selectedSlot >= 0) {
-                lines.add(Component.translatable("screen.mineclash.cards.tooltip.click_place")
-                        .withStyle(ChatFormatting.YELLOW));
-            } else {
-                lines.add(Component.translatable("screen.mineclash.cards.tooltip.click_remove")
-                        .withStyle(ChatFormatting.YELLOW));
-            }
-        } else if (this.selectedSlot >= 0) {
-            lines.add(Component.translatable("screen.mineclash.cards.tooltip.click_place")
-                    .withStyle(ChatFormatting.YELLOW));
-        } else {
-            lines.add(Component.translatable("screen.mineclash.cards.tooltip.click_add")
-                    .withStyle(ChatFormatting.YELLOW));
-        }
-        lines.add(Component.translatable("screen.mineclash.cards.tooltip.drag")
-                .withStyle(ChatFormatting.DARK_GRAY));
-        graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
-    }
-
-    private void renderSlotTooltip(GuiGraphics graphics, int slot, int mouseX, int mouseY) {
-        CardSlotType slotType = slotTypeAt(slot);
-        List<Component> lines = new ArrayList<>();
-        lines.add(Component.translatable(slotLabelKey(slotType)).withStyle(ChatFormatting.WHITE));
-        if (slot < this.draft.size()) {
-            lines.add(cardName(this.draft.get(slot)));
-        } else {
-            lines.add(Component.translatable("screen.mineclash.cards.tooltip.slot_empty"));
-        }
-        if (slot == this.selectedSlot) {
-            lines.add(Component.translatable("screen.mineclash.cards.tooltip.slot_selected")
-                    .withStyle(ChatFormatting.GOLD));
-        } else {
-            lines.add(Component.translatable("screen.mineclash.cards.tooltip.slot_click")
-                    .withStyle(ChatFormatting.YELLOW));
-        }
-        if (slot < this.draft.size()) {
-            lines.add(Component.translatable("screen.mineclash.cards.tooltip.slot_right_remove")
-                    .withStyle(ChatFormatting.GRAY));
-            lines.add(Component.translatable("screen.mineclash.cards.tooltip.slot_drag")
-                    .withStyle(ChatFormatting.DARK_GRAY));
-        }
-        graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button)) return true;
-
-        if (button == 0 || button == 1) {
-            for (SlotHit hit : this.slotHits) {
-                if (!hit.contains(mouseX, mouseY)) continue;
-                if (button == 0 && hit.slot() < this.draft.size()) {
-                    clearSearchFocus();
-                    beginPress(this.draft.get(hit.slot()), false, hit.slot(), mouseX, mouseY);
-                } else {
-                    clickSlot(hit.slot(), button);
-                }
-                return true;
-            }
-        }
-        if (isInCollection(mouseX, mouseY)) {
-            for (CardHit hit : this.cardHits) {
-                if (!hit.contains(mouseX, mouseY)) continue;
-                clearSearchFocus();
-                if (button == 0 && ClientCardState.isUnlocked(hit.cardId())) {
-                    beginPress(hit.cardId(), true, -1, mouseX, mouseY);
-                } else {
-                    clickCollectionCard(hit.cardId(), button, mouseX, mouseY);
-                }
-                return true;
-            }
-        }
-        return false;
-    }
-
-    @Override
-    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-        if (button == 0 && this.pressedCard != null) {
-            if (this.drag == null) {
-                double distanceX = mouseX - this.pressX;
-                double distanceY = mouseY - this.pressY;
-                if (distanceX * distanceX + distanceY * distanceY >= DRAG_THRESHOLD * DRAG_THRESHOLD) {
-                    this.drag = new DragState(this.pressedCard, this.pressedFromCollection,
-                            this.pressedSlot, (float) mouseX, (float) mouseY);
-                    this.selectedSlot = -1;
-                    this.notice = null;
-                }
-            }
-            if (this.drag != null) return true;
-        }
-        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
-    }
-
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (this.pressedCard != null) {
-            ResourceLocation cardId = this.pressedCard;
-            boolean fromCollection = this.pressedFromCollection;
-            int slot = this.pressedSlot;
-            DragState activeDrag = this.drag;
-            this.pressedCard = null;
-            this.pressedFromCollection = false;
-            this.pressedSlot = -1;
-            this.drag = null;
-            if (activeDrag != null) {
-                dropDrag(activeDrag, mouseX, mouseY);
-            } else if (button == 0) {
-                if (fromCollection) {
-                    clickCollectionCard(cardId, 0, mouseX, mouseY);
-                } else {
-                    clickSlot(slot, 0);
-                }
-            }
-            return true;
-        }
-        return super.mouseReleased(mouseX, mouseY, button);
-    }
-
-    private void beginPress(ResourceLocation cardId, boolean fromCollection, int slot,
-                            double mouseX, double mouseY) {
-        this.pressedCard = cardId;
-        this.pressedFromCollection = fromCollection;
-        this.pressedSlot = slot;
-        this.pressX = mouseX;
-        this.pressY = mouseY;
-        this.drag = null;
-    }
-
-    private void dropDrag(DragState active, double mouseX, double mouseY) {
-        int targetSlot = slotAt(mouseX, mouseY);
-        if (targetSlot >= 0) {
-            if (targetSlot > this.draft.size()) {
-                this.notice = Component.translatable("screen.mineclash.cards.notice_contiguous");
-                return;
-            }
-            if (!active.fromCollection && targetSlot == active.sourceSlot) return;
-            List<ResourceLocation> next = CardDeckEditing.place(
-                    this.draft, targetSlot, active.cardId, this.deckSlotCount);
-            if (next == null || next.equals(this.draft)) return;
-            applyDraftChange(next, new Spawn(active.cardId, (float) mouseX, (float) mouseY), true);
-            return;
-        }
-        if (active.fromCollection) return;
-        if (isInCollection(mouseX, mouseY) && this.draft.contains(active.cardId)) {
-            applyDraftChange(CardDeckEditing.remove(this.draft, active.cardId),
-                    new Spawn(active.cardId, (float) mouseX, (float) mouseY), true);
-        }
-    }
-
-    private void clickSlot(int slot, int button) {
-        if (button == 1) {
-            if (slot < this.draft.size()) {
-                applyDraftChange(CardDeckEditing.removeAt(this.draft, slot), null, true);
-            }
-            return;
-        }
-        if (slot == this.selectedSlot) {
-            this.selectedSlot = -1;
-            return;
-        }
-        if (slot <= this.draft.size()) {
-            this.selectedSlot = slot;
-        } else {
-            this.selectedSlot = -1;
-            this.notice = Component.translatable("screen.mineclash.cards.notice_contiguous");
-        }
-    }
-
-    private void clickCollectionCard(ResourceLocation cardId, int button,
-                                     double mouseX, double mouseY) {
-        if (!ClientCardState.isUnlocked(cardId)) {
-            this.notice = Component.translatable("screen.mineclash.cards.notice_locked");
-            return;
-        }
-        if (button == 1) {
-            if (this.draft.contains(cardId)) {
-                applyDraftChange(CardDeckEditing.remove(this.draft, cardId), null, true);
-            }
-            return;
-        }
-
-        boolean wasInDraft = this.draft.contains(cardId);
-        List<ResourceLocation> next;
-        if (this.selectedSlot >= 0) {
-            next = CardDeckEditing.place(this.draft, this.selectedSlot, cardId, this.deckSlotCount);
-        } else {
-            next = CardDeckEditing.toggle(this.draft, cardId, this.deckSlotCount);
-            if (next == null) {
-                this.notice = Component.translatable("screen.mineclash.cards.notice_full");
-                return;
-            }
-        }
-        if (next == null || next.equals(this.draft)) return;
-        Spawn spawn = wasInDraft ? null : new Spawn(cardId, (float) mouseX, (float) mouseY);
-        applyDraftChange(next, spawn, true);
-    }
-
-    private void clearDeck() {
-        if (this.draft.isEmpty()) return;
-        applyDraftChange(List.of(), null, true);
-    }
-
-    private void resetDeck() {
-        List<ResourceLocation> defaults = CardDeckEditing.defaultDeck(
-                ClientCardState.unlockedCards(), this.deckSlotCount);
-        if (defaults.equals(this.draft)) return;
-        applyDraftChange(defaults, null, true);
-    }
-
-    private void applyDraftChange(List<ResourceLocation> nextDraft, @Nullable Spawn spawn, boolean send) {
-        List<ResourceLocation> previous = List.copyOf(this.draft);
-        if (previous.equals(nextDraft)) return;
-        this.draft = new ArrayList<>(nextDraft);
-
-        for (int oldSlot = 0; oldSlot < previous.size(); oldSlot++) {
-            ResourceLocation cardId = previous.get(oldSlot);
-            if (this.draft.contains(cardId)) continue;
-            CardVisual visual = this.deckVisuals.remove(cardId);
-            float x;
-            float y;
-            if (spawn != null && spawn.cardId().equals(cardId)) {
-                x = spawn.x();
-                y = spawn.y();
-            } else if (visual != null) {
-                x = visual.x;
-                y = visual.y;
-            } else {
-                x = deckCenterX(oldSlot);
-                y = deckCenterY();
-            }
-            this.removedVisuals.add(new RemovedVisual(cardId, x, y, 1.0F,
-                    visual == null ? 0.9F : visual.scale, isEvolvedArt(cardId, slotTypeAt(oldSlot))));
-        }
-
-        for (int slot = 0; slot < this.draft.size(); slot++) {
-            ResourceLocation cardId = this.draft.get(slot);
-            boolean spawned = spawn != null && spawn.cardId().equals(cardId);
-            CardVisual visual = this.deckVisuals.get(cardId);
-            if (visual == null) {
-                float x = spawned ? spawn.x() : deckCenterX(slot);
-                float y = spawned ? spawn.y() : deckCenterY();
-                visual = new CardVisual(cardId, x, y, spawned ? 1.0F : 0.86F);
-                this.deckVisuals.put(cardId, visual);
-            } else if (spawned) {
-                visual.x = spawn.x();
-                visual.y = spawn.y();
-                visual.scale = 1.02F;
-            }
-        }
-        this.selectedSlot = -1;
-        this.notice = null;
-        if (send) sendDeck();
-    }
-
-    private void sendDeck() {
-        PacketDistributor.sendToServer(new SetCardDeckPayload(this.draft));
-    }
-
-    private void clearSearchFocus() {
-        if (this.searchBox != null) this.searchBox.setFocused(false);
-        this.setFocused(null);
-    }
-
-    private int slotAt(double mouseX, double mouseY) {
-        if (this.deckSlotCount <= 0) return -1;
-        if (mouseY < this.deckTop - 2 || mouseY > this.deckTop + this.deckCardHeight + 2) return -1;
-        for (int slot = 0; slot < this.deckSlotCount; slot++) {
-            int x = this.deckLeft + slot * this.deckStep;
-            if (mouseX >= x - 2 && mouseX < x + this.deckCardWidth + 2) return slot;
+    private int index(double x,double y) {
+        if (!ui.well.inside(x,y)) return -1;
+        int first=firstVisible();
+        for (int i=first;i<visible.size();i++) {
+            Box cell=ui.entry(i,Math.round(scroll));
+            if (cell.y()>=ui.well.bottom()) break;
+            if (cell.inside(x,y)) return i;
         }
         return -1;
     }
 
-    private boolean isInCollection(double mouseX, double mouseY) {
-        return mouseX >= this.collectionLeft && mouseX < this.collectionRight
-                && mouseY >= this.collectionTop && mouseY < this.collectionBottom;
+    private int firstVisible() { return Math.max(0,Math.round(scroll)/ui.stepY*ui.columns); }
+    private void setScroll(float v) { destination=Mth.clamp(v,0f,ui.overflow(visible.size())); }
+
+    private CardSlotType role(int i) { return CardDeckRules.slotType(minecraft.player,i); }
+    private boolean evolution(ResourceLocation id,int i) {
+        var d=definitions.get(id);
+        return i>=0 && role(i).evolutionCapable() && d!=null && d.evolution().isPresent();
     }
 
-    private float deckCenterX(int slot) {
-        return this.deckLeft + slot * this.deckStep + this.deckCardWidth / 2.0F;
+    private static void box(GuiGraphics g, Box b, int style) {
+        begin();
+        frame(g,style,b.x(),b.y(),b.w(),b.h());
     }
 
-    private float deckCenterY() {
-        return this.deckTop + this.deckCardHeight / 2.0F;
-    }
-
-    private CardSlotType slotTypeAt(int slot) {
-        Player player = this.minecraft == null ? null : this.minecraft.player;
-        if (player == null) {
-            return CardDeckRules.slotType(slot, CardDeckRules.DEFAULT_CARD_SLOTS,
-                    CardDeckRules.DEFAULT_EVOLUTION_SLOTS, CardDeckRules.DEFAULT_WILD_SLOTS,
-                    CardDeckRules.DEFAULT_HERO_SLOTS);
+    private void button(GuiGraphics g,Box b,int style,int icon,String label,int mx,int my,String help) {
+        boolean over=b.inside(mx,my);
+        box(g,b,over?AZURE:style);
+        if (icon>=0) {
+            int side=Math.min(b.h()-4,16);
+            icon(g,icon,b.cx()-side/2,b.cy()-side/2,side);
         }
-        return CardDeckRules.slotType(player, slot);
+        if (label!=null) centered(g,label,b.cx(),b.cy(),b.w()-7,WHITE);
+        if (over && help!=null) tooltip(b,List.of(text(help)));
     }
 
-    private static boolean isEvolvedArt(ResourceLocation cardId, CardSlotType slotType) {
-        CardDefinition definition = CardDefinitions.cardOrNull(cardId);
-        return definition != null && slotType.evolutionCapable() && definition.evolution().isPresent();
+    @Override public void render(GuiGraphics g,int mx,int my,float partial) {
+        long now=Util.getMillis();
+        float dt=Math.clamp((now-last)/1000f,0,.1f);
+        last=now;
+        scroll=Mth.lerp(1f-(float)Math.exp(-dt*22),scroll,destination);
+        tip=null;
+        Box p=ui.panel;
+        g.fillGradient(0,0,width,height,0x68020c1a,0xb4000712);
+        g.fill(p.x()+2,p.y()+3,p.right()-2,p.bottom()+1,0x62000913);
+        box(g,p,STEEL);
+        drawLibrary(g,mx,my,partial);
+        drawDeck(g,mx,my,now);
+        if (tip==null) hover=null;
+        if (dragging && pressed!=null) {
+            lifted(g,pressed.id,mx,my,ui.faceW,ui.faceH,evolution(pressed.id,slot(mx,my)));
+        } else if (flying!=null) {
+            float t=(now-flying.started)/245f;
+            if (t>=1f) flying=null;
+            else {
+                Box to=ui.slot(flying.slot);
+                float u=1-(1-t)*(1-t)*(1-t);
+                int x=(int)Mth.lerp(u,flying.x,to.cx()), y=(int)(Mth.lerp(u,flying.y,to.cy())-23*Math.sin(Math.PI*t));
+                lifted(g,flying.id,x,y,ui.deckW,ui.deckH,evolution(flying.id,flying.slot));
+            }
+        } else if (notice!=null && now<noticeUntil) {
+            String s=notice.getString();
+            int w=Math.min(width-12,font.width(s)+22);
+            frame(g,GOLD,(width-w)/2,ui.panel.bottom()-26,w,20);
+            centered(g,s,width/2,ui.panel.bottom()-16,w-10,WHITE);
+        } else if (tip!=null && now-hoverTime>390) g.renderComponentTooltip(font,tip,mx,my);
+        RenderSystem.setShaderColor(1,1,1,1);
+        RenderSystem.disableBlend();
     }
 
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (this.drag == null && this.pressedCard == null
-                && isInCollection(mouseX, mouseY) && this.scrollMax > 0) {
-            int before = this.scroll;
-            this.scroll = Math.max(0, Math.min(this.scrollMax,
-                    this.scroll - (int) Math.round(scrollY * 24.0D)));
-            return this.scroll != before;
+    private void lifted(GuiGraphics g,ResourceLocation id,int x,int y,int w,int h,boolean evo) {
+        g.pose().pushPose();
+        g.pose().translate(0,0,160);
+        begin();
+        frame(g,GOLD,x-w/2-3,y-h/2-3,w+6,h+6);
+        face(g,id,evo,x-w/2,y-h/2,w,h);
+        g.pose().popPose();
+    }
+
+    private void drawLibrary(GuiGraphics g,int mx,int my,float partial) {
+        Box lib=ui.library, b=ui.search;
+        box(g,lib,SLATE);
+        tiles(g,false,lib.x()+4,lib.y()+4,lib.w()-8,lib.h()-8);
+        int cy=(lib.y()+b.y())/2+1;
+        int size=ui.small?17:23;
+        icon(g,CHEST,lib.x()+9,cy-size/2,size);
+        int x=lib.x()+size+14;
+        g.drawString(font,title,x,cy-4,GOLD_TEXT,true);
+        String count=source==0 && query.isBlank()?ownedCount+" / "+definitions.size():text("match_count",visible.size()).getString();
+        g.drawString(font,count,lib.right()-12-font.width(count),cy-4,MUTED,true);
+        box(g,b,search.isFocused()?AZURE:SOCKET);
+        icon(g,SEARCH,b.x()+3,b.cy()-6,12);
+        search.render(g,mx,my,partial);
+        button(g,ui.source,source==0?SLATE:VIOLET,-1,source==0?text("all").getString():mod(sources.get(source)),mx,my,"filter");
+        button(g,ui.sort,SLATE,-1,text("sort."+order.name().toLowerCase(Locale.ROOT)).getString(),mx,my,"sort");
+        box(g,ui.direction,ui.direction.inside(mx,my)?AZURE:SLATE);
+        int a=ui.direction.cx(), c=ui.direction.cy();
+        g.pose().pushPose();
+        g.pose().translate(a,c,0);
+        if (reverse) g.pose().scale(1,-1,1);
+        icon(g,ARROW,-6,-6,12);
+        g.pose().popPose();
+        if (ui.direction.inside(mx,my)) tooltip(ui.direction,List.of(text(reverse?"sort.descending":"sort.ascending")));
+        Box well=ui.well;
+        g.enableScissor(well.x(),well.y(),well.right(),well.bottom());
+        int at=index(mx,my);
+        for (int i=firstVisible();i<visible.size();i++) {
+            Box cell=ui.entry(i,Math.round(scroll));
+            if (cell.y()>=well.bottom()) break;
+            drawEntry(g,cell,i,at==i);
         }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    private static String slotLabelKey(CardSlotType slotType) {
-        return switch (slotType) {
-            case EVOLUTION -> "screen.mineclash.cards.slot.evolution";
-            case WILD -> "screen.mineclash.cards.slot.wild";
-            case HERO -> "screen.mineclash.cards.slot.hero";
-            case NORMAL -> "screen.mineclash.cards.slot.normal";
-        };
-    }
-
-    private static int slotLabelColor(CardSlotType slotType) {
-        return switch (slotType) {
-            case EVOLUTION -> 0xFFC15CFF;
-            case WILD -> 0xFF5FD6E8;
-            case HERO -> 0xFFF1C40F;
-            case NORMAL -> COLOR_TEXT_DIM;
-        };
-    }
-
-    private static int slotBorderColor(CardSlotType slotType) {
-        return switch (slotType) {
-            case EVOLUTION -> 0xFF7B2CBF;
-            case WILD -> 0xFF1F7A8C;
-            case HERO -> 0xFF8A6A00;
-            case NORMAL -> 0xFF4A4A5A;
-        };
-    }
-
-    private Component cardName(ResourceLocation cardId) {
-        CardDefinition definition = CardDefinitions.cardOrNull(cardId);
-        ResourceLocation unitId = definition == null ? cardId : definition.unit();
-        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(unitId);
-        String fallback = type == null ? unitId.toString() : type.getDescription().getString();
-        return Component.translatableWithFallback("card.mineclash." + cardId.getPath(), fallback);
-    }
-
-    private static Component rarityName(CardDefinition definition) {
-        ResourceLocation rarityId = definition.rarity();
-        String fallback = rarityId.getPath();
-        if (!fallback.isEmpty()) {
-            fallback = Character.toUpperCase(fallback.charAt(0)) + fallback.substring(1);
-        }
-        return Component.translatableWithFallback(
-                "card.rarity." + rarityId.getNamespace() + "." + rarityId.getPath(), fallback);
-    }
-
-    private static ResourceLocation frameFor(CardRarityDefinition rarity, boolean evolvedArt) {
-        if (evolvedArt) {
-            ResourceLocation evolved = rarity.evolvedFrame().orElse(null);
-            if (evolved != null && textureExists(evolved)) return evolved;
-        }
-        return rarity.frame(false, false);
-    }
-
-    private static boolean textureExists(ResourceLocation texture) {
-        return net.minecraft.client.Minecraft.getInstance().getResourceManager()
-                .getResource(texture).isPresent();
-    }
-
-    private static void blitCard(GuiGraphics graphics, ResourceLocation texture, int x, int y,
-                                 int width, int height) {
-        graphics.blit(texture, x, y, width, height, 0.0F, 0.0F,
-                16, 16, 16, 16);
-    }
-
-    private static void drawOutline(GuiGraphics graphics, int left, int top, int right, int bottom,
-                                    int color, int thickness) {
-        int t = Math.max(1, thickness);
-        graphics.fill(left, top, right, top + t, color);
-        graphics.fill(left, bottom - t, right, bottom, color);
-        graphics.fill(left, top, left + t, bottom, color);
-        graphics.fill(right - t, top, right, bottom, color);
-    }
-
-    private static void drawSlotOutline(GuiGraphics graphics, int x, int y, int width, int height,
-                                        int color, int thickness) {
-        drawOutline(graphics, x - 1, y - 1, x + width + 1, y + height + 1, color, thickness);
-    }
-
-    private static int fallbackFaceColor(ResourceLocation cardId) {
-        int hash = cardId.hashCode();
-        int r = 70 + ((hash >> 16) & 0x7F);
-        int g = 70 + ((hash >> 8) & 0x7F);
-        int b = 70 + (hash & 0x7F);
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
-    }
-
-    private static int fallbackFrameColor(ResourceLocation rarityId) {
-        return switch (rarityId.getPath()) {
-            case "common" -> 0xFFB0B0B0;
-            case "rare" -> 0xFF4A90E2;
-            case "epic" -> 0xFF9B59B6;
-            case "legendary" -> 0xFFF1C40F;
-            case "hero" -> 0xFFE74C3C;
-            default -> 0xFFFFFFFF;
-        };
-    }
-
-    private static final class CardVisual {
-        final ResourceLocation cardId;
-        float x;
-        float y;
-        float scale;
-
-        CardVisual(ResourceLocation cardId, float x, float y, float scale) {
-            this.cardId = cardId;
-            this.x = x;
-            this.y = y;
-            this.scale = scale;
+        g.disableScissor();
+        if (visible.isEmpty()) centered(g,text(definitions.isEmpty()?"empty_collection":"empty_search").getString(),
+                well.cx(),well.cy(),well.w()-10,MUTED);
+        int overflow=ui.overflow(visible.size());
+        if (overflow>0) {
+            int knob=knob(), top=well.y()+Math.round(scroll/overflow*(well.h()-knob));
+            int sx=well.right()+2;
+            g.fill(sx,well.y(),sx+4,well.bottom(),0xc2061020);
+            g.fill(sx,top,sx+4,top+knob,0xff977043);
+            g.fill(sx,top,sx+3,top+knob-1,GOLD_TEXT);
+            g.fill(sx,top,sx+1,top+knob-1,0xffffedaa);
         }
     }
 
-    private static final class RemovedVisual {
-        final ResourceLocation cardId;
-        final boolean evolvedArt;
-        float x;
-        float y;
-        float alpha;
-        float scale;
-
-        RemovedVisual(ResourceLocation cardId, float x, float y, float alpha,
-                      float scale, boolean evolvedArt) {
-            this.cardId = cardId;
-            this.x = x;
-            this.y = y;
-            this.alpha = alpha;
-            this.scale = scale;
-            this.evolvedArt = evolvedArt;
-        }
+    private int knob() {
+        int h=ui.well.h();
+        return Math.max(16,h*h/(h+ui.overflow(visible.size())));
     }
 
-    private static final class DragState {
-        final ResourceLocation cardId;
-        final boolean fromCollection;
-        final int sourceSlot;
-        float x;
-        float y;
-        float angle;
-
-        DragState(ResourceLocation cardId, boolean fromCollection, int sourceSlot,
-                  float x, float y) {
-            this.cardId = cardId;
-            this.fromCollection = fromCollection;
-            this.sourceSlot = sourceSlot;
-            this.x = x;
-            this.y = y;
+    private void drawEntry(GuiGraphics g,Box b,int i,boolean over) {
+        ResourceLocation id=visible.get(i);
+        var d=definitions.get(id);
+        boolean available=owned.contains(id);
+        int in=draft.indexOf(id);
+        int w=ui.faceW, h=ui.faceH;
+        int x=b.cx()-w/2,y=b.y()+Math.max(4,(b.h()-h-8)/2);
+        boolean hot=over||i==focused||replacing!=null && replacing.id.equals(id);
+        begin();
+        if (hot) frame(g,GOLD,x-3,y-3,w+6,h+6);
+        else if (in>=0) frame(g,GREEN,x-2,y-2,w+4,h+4);
+        else g.fill(x+2,y+3,x+w-1,y+h+2,0x75000613);
+        begin();
+        face(g,id,false,x,y,w,h);
+        if (!available) {
+            g.fill(x,y,x+w,y+h,0x9b0a1125);
+            begin(); icon(g,LOCK,b.cx()-7,y+h/2-7,14);
         }
+        begin();
+        int badge=ui.small?13:16;
+        cost(g,x-4,y-3,badge,HandPartner.mirror(id)?-1:d.elixirCost(),available);
+        begin();
+        if (d.evolution().isPresent()) icon(g,EVO,x+w-10,y-2,13);
+        if (in>=0) {
+            g.fill(x+w-12,y+h-11,x+w,y+h,0xf312553f);
+            begin(); icon(g,CHECK,x+w-11,y+h-10,10);
+        }
+        centered(g,name(id).getString(),b.cx(),y+h+8,b.w()-3,hot?GOLD_TEXT:WHITE);
+        if (over) cardTip(id,-1);
     }
 
-    private record Spawn(ResourceLocation cardId, float x, float y) {
+    private void drawDeck(GuiGraphics g,int mx,int my,long now) {
+        Box rack=ui.rack;
+        box(g,rack,STEEL);
+        int cy=(ui.search.y()+rack.y())/2+1;
+        int size=ui.small?15:21;
+        icon(g,HERO,rack.x()+7,cy-size/2,size);
+        int tx=rack.x()+size+10;
+        if (replacing!=null || selected>=0) {
+            String prompt=(replacing!=null ? text("choose_slot") : text("choose_card",selected+1)).getString();
+            centered(g,prompt,(tx+ui.close.x())/2,cy,ui.close.x()-tx-4,GOLD_TEXT);
+        } else g.drawString(font,text("deck"),tx,cy-4,GOLD_TEXT,true);
+        button(g,ui.close,SLATE,CLOSE,null,mx,my,"close");
+        int y=ui.search.y();
+        g.fill(rack.x()+5,y-1,rack.right()-5,y,0xff415672);
+        int infoY=(y+ui.slots.y())/2;
+        double mean=draft.stream().map(definitions::get).filter(Objects::nonNull)
+                .mapToInt(CardDefinition::elixirCost).average().orElse(0);
+        String used=draft.size()+" / "+limit;
+        g.drawString(font,used,rack.x()+10,infoY-4,MUTED,true);
+        String average=String.format(Locale.ROOT,"%.1f",mean);
+        int ax=rack.right()-11-font.width(average);
+        g.drawString(font,average,ax,infoY-4,WHITE,true);
+        begin(); icon(g,DROP,ax-16,infoY-7,14);
+        if (!ui.small) {
+            var avg=text("mean");
+            g.drawString(font,avg,ax-20-font.width(avg),infoY-4,MUTED,true);
+        }
+        Box slots=ui.slots;
+        begin();
+        frame(g,WOOD,slots.x()-2,slots.y(),slots.w()+4,slots.h());
+        tiles(g,true,slots.x()+2,slots.y()+4,slots.w()-4,slots.h()-8);
+        int at=slot(mx,my);
+        for (int i=0;i<limit;i++) {
+            var type=role(i);
+            int emblem=emblem(type);
+            Box b=ui.slot(i);
+            int w=ui.deckW,h=ui.deckH,x=b.cx()-w/2,top=b.cy()-h/2;
+            boolean target=i==at && i<=draft.size();
+            boolean current=selected==i;
+            int style=target?AZURE:current || replacing!=null?GOLD:SOCKET;
+            begin();
+            frame(g,style,x-3,top-3,w+6,h+6);
+            if (i<draft.size()) {
+                ResourceLocation id=draft.get(i);
+                CardDefinition d=definitions.get(id);
+                if (d==null) continue;
+                if (flying==null || flying.slot!=i) {
+                    face(g,id,evolution(id,i),x,top,w,h);
+                    if (dragging && pressed!=null && pressed.slot==i) g.fill(x,top,x+w,top+h,0xa0131725);
+                    begin();
+                    cost(g,x-3,top-3,ui.small?12:15,HandPartner.mirror(id)?-1:d.elixirCost(),true);
+                }
+                if (at==i) cardTip(id,i);
+            } else {
+                if (i==draft.size()) icon(g,PLUS,b.cx()-7,b.cy()-7,14);
+                if (at==i) tooltip(i,List.of(text("slot."+type.name().toLowerCase(Locale.ROOT)),text("tooltip.slot_empty")));
+            }
+            begin();
+            if (emblem>=0) icon(g,emblem,x+w-9,top-3,12);
+            g.fill(x,top+h-10,x+10,top+h,current?0xffa26620:0xdc091625);
+            centered(g,Integer.toString(i+1),x+5,top+h-5,9,current?GOLD_TEXT:WHITE);
+        }
+        button(g,ui.clear,now<confirmUntil?GOLD:SLATE,now<confirmUntil?CHECK:MINUS,null,mx,my,"clear");
+        button(g,ui.reset,SLATE,RESET,null,mx,my,"reset");
+        button(g,ui.done,GREEN,-1,text("close").getString(),mx,my,null);
     }
 
-    private record CardHit(ResourceLocation cardId, int x, int y, int width, int height) {
-        boolean contains(double mouseX, double mouseY) {
-            return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+    private void cardTip(ResourceLocation id,int slot) {
+        var d=definitions.get(id);
+        List<Component> lines=new ArrayList<>();
+        lines.add(name(id).copy().withStyle(ChatFormatting.GOLD));
+        if (slot>=0) lines.add(text("slot."+role(slot).name().toLowerCase(Locale.ROOT)).copy().withStyle(ChatFormatting.AQUA));
+        var rarity=Component.translatableWithFallback("card.rarity."+d.rarity().toLanguageKey(),d.rarity().getPath());
+        lines.add(text("tooltip.rarity",rarity).copy().withStyle(ChatFormatting.GRAY));
+        lines.add(text("tooltip.level",level(id)).copy().withStyle(ChatFormatting.GRAY));
+        lines.add(text("tooltip.elixir",HandPartner.mirror(id)?"+1":d.elixirCost()).copy().withStyle(ChatFormatting.LIGHT_PURPLE));
+        if (d.cooldownTicks()>0) lines.add(text("tooltip.cooldown",String.format(Locale.ROOT,"%.1f",d.cooldownTicks()/20f))
+                .copy().withStyle(ChatFormatting.GRAY));
+        d.evolution().ifPresent(e -> lines.add(text("tooltip.evolution",e.cycles()).copy().withStyle(ChatFormatting.LIGHT_PURPLE)));
+        var entry=HandPartner.card(id);
+        if (entry!=null && entry.skillCost()>0) lines.add(text("ability.hint",entry.skillCost()).copy().withStyle(ChatFormatting.GOLD));
+        lines.add(Component.literal(mod(id.getNamespace())).withStyle(ChatFormatting.BLUE));
+        if (!owned.contains(id)) lines.add(text("locked").copy().withStyle(ChatFormatting.RED));
+        else if (slot>=0) {
+            lines.add(text(replacing!=null?"tooltip.swap":slot==selected?"tooltip.slot_selected":"tooltip.slot_click"));
+            lines.add(text("tooltip.slot_right_remove"));
+        } else {
+            lines.add(text(selected>=0?"tooltip.click_place":draft.contains(id)?"tooltip.click_remove":
+                    draft.size()<limit?"tooltip.click_add":"tooltip.replace"));
         }
+        tooltip(slot>=0?slot:id,lines);
     }
 
-    private record SlotHit(int slot, int x, int y, int width, int height) {
-        boolean contains(double mouseX, double mouseY) {
-            return mouseX >= x && mouseX < x + width && mouseY >= y && mouseY < y + height;
+    private void tooltip(Object key,List<Component> lines) {
+        if (!Objects.equals(hover,key)) { hoverTime=Util.getMillis(); hover=key; }
+        tip=lines;
+    }
+
+    private void blurSearch() {
+        search.setFocused(false);
+        setFocused(null);
+    }
+
+    @Override public boolean mouseClicked(double mx,double my,int btn) {
+        if (ui.search.inside(mx,my)) {
+            if (btn==1) search.setValue("");
+            setFocused(search);
+            search.setFocused(true);
+            search.mouseClicked(mx,my,btn);
+            return true;
         }
+        blurSearch();
+        focused=-1;
+        if (btn!=0 && btn!=1) return false;
+        if (ui.source.inside(mx,my)) {
+            source=Math.floorMod(source+(btn==1?-1:1),sources.size());
+            refresh(true);
+        } else if (ui.sort.inside(mx,my)) {
+            order=Sort.values()[Math.floorMod(order.ordinal()+(btn==1?-1:1),Sort.values().length)];
+            refresh(true);
+        } else if (ui.direction.inside(mx,my)) {
+            reverse=!reverse;
+            refresh(true);
+        } else if (ui.close.inside(mx,my) || ui.done.inside(mx,my)) {
+            onClose();
+        } else if (ui.clear.inside(mx,my) && btn==0) {
+            if (!draft.isEmpty()) {
+                long now=Util.getMillis();
+                if (now<confirmUntil) change(List.of(),true);
+                else { confirmUntil=now+2300; banner("confirm_clear"); }
+            }
+        } else if (ui.reset.inside(mx,my) && btn==0) {
+            change(CardDeckEditing.defaultDeck(owned,limit),true);
+        } else if (mx>=ui.well.right() && mx<ui.library.right() && my>=ui.well.y()
+                && my<ui.well.bottom() && ui.overflow(visible.size())>0) {
+            scrubbing=true;
+            seek(my);
+        } else {
+            int i=index(mx,my), target=slot(mx,my);
+            if (i>=0) {
+                ResourceLocation id=visible.get(i);
+                if (!owned.contains(id)) { banner("notice_locked"); return true; }
+                if (btn==1) change(CardDeckEditing.remove(draft,id),true);
+                else pressed=new Press(id,-1,mx,my);
+            } else if (target>=0) {
+                if (btn==1) change(CardDeckEditing.removeAt(draft,target),true);
+                else if (target<draft.size()) pressed=new Press(draft.get(target),target,mx,my);
+                else chooseSlot(target);
+            } else {
+                selected=-1;
+                replacing=null;
+                return false;
+            }
+            return true;
+        }
+        sound(.94f);
+        return true;
+    }
+
+    private void seek(double y) {
+        float ratio=(float)(y-ui.well.y()-knob()/2f)/Math.max(1,ui.well.h()-knob());
+        setScroll(ratio*ui.overflow(visible.size()));
+        scroll=destination;
+    }
+
+    @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy) {
+        if (scrubbing) { seek(y); return true; }
+        if (pressed==null) return super.mouseDragged(x,y,button,dx,dy);
+        if (Math.abs(x-pressed.x)+Math.abs(y-pressed.y)>3) dragging=true;
+        return true;
+    }
+
+    @Override public boolean mouseReleased(double mx,double my,int button) {
+        if (scrubbing) { scrubbing=false; return true; }
+        if (pressed==null || button!=0) return super.mouseReleased(mx,my,button);
+        Press p=pressed;
+        pressed=null;
+        if (dragging) {
+            int at=slot(mx,my);
+            if (at>=0) place(p.id,at,mx,my);
+            else if (p.slot>=0 && ui.well.inside(mx,my)) change(CardDeckEditing.removeAt(draft,p.slot),true);
+        } else if (p.slot>=0) chooseSlot(p.slot);
+        else choose(p.id,mx,my);
+        dragging=false;
+        return true;
+    }
+
+    @Override public boolean mouseScrolled(double x,double y,double dx,double dy) {
+        if (!ui.library.inside(x,y) || scrubbing || pressed!=null) return false;
+        setScroll(destination-(float)(dy*ui.stepY));
+        return true;
+    }
+
+    boolean acceptsShortcut() { return !search.isFocused() && !dragging; }
+
+    @Override public boolean keyPressed(int key,int scan,int modifiers) {
+        if (search.isFocused()) {
+            if (key==GLFW.GLFW_KEY_ESCAPE || key==GLFW.GLFW_KEY_ENTER) {
+                blurSearch();
+                if (key==GLFW.GLFW_KEY_ENTER && !visible.isEmpty()) focused=0;
+                return true;
+            }
+            return super.keyPressed(key,scan,modifiers);
+        }
+        if (key==GLFW.GLFW_KEY_ESCAPE && (dragging || selected>=0 || replacing!=null)) {
+            pressed=null; replacing=null; dragging=false; selected=-1; return true;
+        }
+        if (key==GLFW.GLFW_KEY_F && (modifiers & GLFW.GLFW_MOD_CONTROL)!=0) {
+            setFocused(search); search.setFocused(true);
+            search.setHighlightPos(0); search.setCursorPosition(search.getValue().length()); return true;
+        }
+        if (key==GLFW.GLFW_KEY_Z && (modifiers & GLFW.GLFW_MOD_CONTROL)!=0) {
+            if (!history.isEmpty()) change(history.removeLast(),false);
+            return true;
+        }
+        if (key>=GLFW.GLFW_KEY_1 && key<=GLFW.GLFW_KEY_9) {
+            int slot=key-GLFW.GLFW_KEY_1;
+            if (slot<limit) chooseSlot(slot);
+            return true;
+        }
+        if (!visible.isEmpty()) {
+            int offset=switch (key) {
+                case GLFW.GLFW_KEY_LEFT -> -1;
+                case GLFW.GLFW_KEY_RIGHT -> 1;
+                case GLFW.GLFW_KEY_UP -> -ui.columns;
+                case GLFW.GLFW_KEY_DOWN -> ui.columns;
+                default -> 0;
+            };
+            if (offset!=0) {
+                focused=focused<0?0:Math.clamp(focused+offset,0,visible.size()-1);
+                Box b=ui.entry(focused,Math.round(destination));
+                if (b.y()<ui.well.y()) setScroll(destination+b.y()-ui.well.y());
+                if (b.bottom()>ui.well.bottom()) setScroll(destination+b.bottom()-ui.well.bottom());
+                minecraft.getNarrator().sayNow(name(visible.get(focused)));
+                return true;
+            }
+            if (key==GLFW.GLFW_KEY_ENTER && focused>=0) {
+                Box cell=ui.entry(focused,Math.round(scroll));
+                choose(visible.get(focused),cell.cx(),cell.cy());
+                return true;
+            }
+        }
+        return super.keyPressed(key,scan,modifiers);
     }
 }

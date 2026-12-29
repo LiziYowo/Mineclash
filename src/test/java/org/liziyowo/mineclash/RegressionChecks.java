@@ -46,6 +46,7 @@ public final class RegressionChecks {
         profiles();
         bundledCards();
         bundledFrames();
+        checked += org.liziyowo.mineclash.client.card.HandLayoutChecks.run();
         System.out.println("MineClash regression checks passed: " + checked);
     }
 
@@ -56,6 +57,21 @@ public final class RegressionChecks {
         var json = CardProfile.CODEC.encodeStart(JsonOps.INSTANCE, profile).result().orElseThrow();
         CardProfile decoded = CardProfile.CODEC.parse(JsonOps.INSTANCE, json).result().orElseThrow();
         check(decoded.unlocked().contains(barbarian), "profile unlock persists");
+        var squad = barbarian.withPath("barbarians");
+        var elite = barbarian.withPath("elite_barbarian");
+        var musket = barbarian.withPath("elite_musketeer");
+        var skeleton = barbarian.withPath("skeleton");
+        var ids = List.of(squad,elite.withPath("elite_barbarians"),
+                musket.withPath("three_musketeers"),skeleton.withPath("skeletons"));
+        var old = decoded.withDeck(List.of(barbarian,elite,squad,musket,skeleton))
+                .withEvolutionCycles(Map.of(barbarian,2,squad,1));
+        var migrated = old.resolveRenames(ids::contains);
+        check(migrated.deck().equals(ids), "card aliases preserve order and merge duplicate slots");
+        check(migrated.unlocked().contains(squad) && !migrated.unlocked().contains(barbarian), "renamed unlock");
+        check(migrated.evolutionCycles(squad)==2 && migrated.evolutionCycles(barbarian)==0, "alias cycle maximum");
+        check(migrated.elixir()==4.5 && migrated.deckInitialized(), "balance and initialization flag retained");
+        check(migrated.resolveRenames(ids::contains)==migrated, "idempotent card migration");
+        check(old.resolveRenames(id -> true)==old, "data pack definition takes precedence");
         check(decoded.deck().equals(List.of(barbarian)), "profile deck persists");
         check(decoded.deckInitialized(), "profile deck initialized");
         check(Math.abs(decoded.elixir() - 4.5D) < 1.0E-9D, "profile elixir persists");

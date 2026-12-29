@@ -65,6 +65,29 @@ public final class CardProfile {
         return new CardProfile(new HashSet<>(unlocked), deck, deckInitialized, elixir, evolutionCycles);
     }
 
+    /**
+     * Resolve renamed base cards only after data packs are loaded. Respect custom definitions
+     * that still use the old key. Preserve the first slot and the highest saved cycle on alias overlap.
+     */
+    public CardProfile resolveRenames(java.util.function.Predicate<ResourceLocation> available) {
+        var mapped = new HashMap<ResourceLocation, ResourceLocation>();
+        for (var alias : Map.of("barbarian", "barbarians", "elite_barbarian", "elite_barbarians",
+                "elite_musketeer", "three_musketeers", "skeleton", "skeletons").entrySet()) {
+            var from = ResourceLocation.fromNamespaceAndPath("mineclash",alias.getKey());
+            var to = from.withPath(alias.getValue());
+            if (!available.test(from) && available.test(to)
+                    && (deck.contains(from) || unlocked.contains(from) || evolutionCycles.containsKey(from)))
+                mapped.put(from,to);
+        }
+        if (mapped.isEmpty()) return this;
+        var cards = new HashSet<ResourceLocation>();
+        for (var id : unlocked) cards.add(mapped.getOrDefault(id,id));
+        var slots = deck.stream().map(id -> mapped.getOrDefault(id,id)).distinct().toList();
+        var cycles = new HashMap<ResourceLocation,Integer>();
+        evolutionCycles.forEach((id,n) -> cycles.merge(mapped.getOrDefault(id,id),n,Math::max));
+        return new CardProfile(cards,slots,deckInitialized,elixir,cycles);
+    }
+
     public Set<ResourceLocation> unlocked() {
         return unlocked;
     }
