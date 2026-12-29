@@ -1,0 +1,7 @@
+﻿{
+  "unit": "mineclash:monk",
+  "rarity": "mineclash:hero",
+  "elixir_cost": 1,
+  "cooldown": 20,
+  "face": "mineclash:textures/card/face/monk.png"
+}

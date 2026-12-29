@@ -1,6 +1,7 @@
 package org.liziyowo.mineclash.mixins;
 
 import org.liziyowo.mineclash.util.StatusEffectUtils;
+import org.liziyowo.mineclash.card.CardDeployment;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.warden.WardenAi;
 import org.liziyowo.mineclash.effect.RageEffect;
@@ -19,7 +20,8 @@ public class MobMixin {
     @Inject(method = "serverAiStep()V", at = @At("HEAD"), cancellable = true)
     private void mineclash$disableAi(CallbackInfo ci) {
         Mob self = (Mob) (Object) this;
-        if (StatusEffectUtils.isStunned(self) || StatusEffectUtils.isFrozen(self)) {
+        if (StatusEffectUtils.isStunned(self) || StatusEffectUtils.isFrozen(self)
+                || CardDeployment.isDeploying(self)) {
             ci.cancel();
         }
     }

@@ -18,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
+import org.liziyowo.mineclash.card.CardLeaderAware;
 import org.liziyowo.mineclash.entity.Soulmote;
 import org.liziyowo.mineclash.entity.ai.FollowSummonerGoal;
 import org.liziyowo.mineclash.entity.ai.SummonOrders;
@@ -29,7 +30,7 @@ import software.bernie.geckolib.animation.RawAnimation;
 
 import java.util.UUID;
 
-public class SkeletonServant extends AbstractClashSkeleton implements OwnableEntity, TraceableEntity {
+public class SkeletonServant extends AbstractClashSkeleton implements OwnableEntity, TraceableEntity, CardLeaderAware {
 
     private static final EntityDataAccessor<Boolean> SHADOW = SynchedEntityData.defineId(SkeletonServant.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> WITCH_HEALER = SynchedEntityData.defineId(SkeletonServant.class, EntityDataSerializers.BOOLEAN);
@@ -56,15 +57,6 @@ public class SkeletonServant extends AbstractClashSkeleton implements OwnableEnt
 
     public SkeletonServant(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
-    }
-
-    @Override
-    public ClashUnit.Rarity getRarity() {
-        ClashUnit mob = ClashUnit.of(getOwner());
-        if (mob != null){
-            return mob.getRarity();
-        }
-        return ClashUnit.Rarity.UNDEFINED;
     }
 
     public SkeletonServant(Level level,Entity owner,double x,double y,double z){
@@ -248,6 +240,11 @@ public class SkeletonServant extends AbstractClashSkeleton implements OwnableEnt
         if (!level().isClientSide()) {
             this.updateEvoArmyFlag();
         }
+    }
+
+    @Override
+    public void bindCardLeader(Entity leader) {
+        this.setOwner(leader);
     }
 
     private void updateEvoArmyFlag() {

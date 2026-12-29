@@ -85,7 +85,8 @@ public class HealthBarRenderer {
             HealthBarLayout layout = HealthBarLayout.create(livingEntity, style, shieldStyle, badgeStyle);
 
             double x = Mth.lerp(partialTick, entity.xOld, entity.getX()) - cameraPos.x;
-            double y = Mth.lerp(partialTick, entity.yOld, entity.getY()) - cameraPos.y;
+            double y = Mth.lerp(partialTick, entity.yOld, entity.getY()) - cameraPos.y
+                    + CardDeploymentRender.fallOffset(entity, partialTick);
             double z = Mth.lerp(partialTick, entity.zOld, entity.getZ()) - cameraPos.z;
             PoseStack poseStack = new PoseStack();
             layout.applyWorldTransform(poseStack, x, y, z, cameraOrientation);

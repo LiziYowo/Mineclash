@@ -19,21 +19,20 @@ import org.liziyowo.mineclash.CRAttributes;
 import org.slf4j.Logger;
 
 import java.util.HashMap;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 
 /**
  * 一个 Clash 单位的基础参数定义。
  *
- * <p>定义文件只描述单位的稀有度、觉醒/勇者能力标记与基础属性；
+ * <p>定义文件只描述单位的觉醒/勇者能力标记与基础属性；稀有度属于卡牌，
+ * 由 {@code clash_card} 和 {@code clash_rarity} 定义。
  * 攻击间隔、技能冷却等战斗行为参数属于生物行为，不通过定义数据驱动。</p>
  *
  * <p>默认定义随模组打包在 {@code data/mineclash/clash_mob/<实体id>.json}，
  * 服务端数据包可以覆盖它们；修改后通过 {@link ClashMobDefinitions} 同步给客户端。</p>
  */
 public record ClashMobDefinition(
-        ClashUnit.Rarity rarity,
         boolean evolvable,
         boolean heroic,
         Map<ResourceLocation, Double> attributes
@@ -48,17 +47,11 @@ public record ClashMobDefinition(
     public static final double DEFAULT_EXCESS_HEALTH_RATIO = 0.0D;
 
     public static final ClashMobDefinition FALLBACK =
-            new ClashMobDefinition(ClashUnit.Rarity.UNDEFINED, false, false, Map.of());
+            new ClashMobDefinition(false, false, Map.of());
 
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    private static final Codec<ClashUnit.Rarity> RARITY_CODEC = Codec.STRING.xmap(
-            value -> ClashUnit.Rarity.valueOf(value.toUpperCase(Locale.ROOT)),
-            value -> value.name().toLowerCase(Locale.ROOT)
-    );
-
     public static final Codec<ClashMobDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            RARITY_CODEC.optionalFieldOf("rarity", ClashUnit.Rarity.UNDEFINED).forGetter(ClashMobDefinition::rarity),
             Codec.BOOL.optionalFieldOf("evolvable", false).forGetter(ClashMobDefinition::evolvable),
             Codec.BOOL.optionalFieldOf("heroic", false).forGetter(ClashMobDefinition::heroic),
             Codec.unboundedMap(ResourceLocation.CODEC, Codec.DOUBLE)
@@ -72,7 +65,6 @@ public record ClashMobDefinition(
     );
 
     public ClashMobDefinition {
-        rarity = Objects.requireNonNull(rarity, "rarity");
         attributes = Map.copyOf(Objects.requireNonNull(attributes, "attributes"));
     }
 
@@ -142,7 +134,6 @@ public record ClashMobDefinition(
     }
 
     public void encode(FriendlyByteBuf buf) {
-        buf.writeEnum(rarity);
         buf.writeBoolean(evolvable);
         buf.writeBoolean(heroic);
         buf.writeVarInt(attributes.size());
@@ -153,7 +144,6 @@ public record ClashMobDefinition(
     }
 
     public static ClashMobDefinition decode(FriendlyByteBuf buf) {
-        ClashUnit.Rarity rarity = buf.readEnum(ClashUnit.Rarity.class);
         boolean evolvable = buf.readBoolean();
         boolean heroic = buf.readBoolean();
         int attributeCount = buf.readVarInt();
@@ -164,6 +154,6 @@ public record ClashMobDefinition(
         for (int i = 0; i < attributeCount; i++) {
             attributes.put(buf.readResourceLocation(), buf.readDouble());
         }
-        return new ClashMobDefinition(rarity, evolvable, heroic, attributes);
+        return new ClashMobDefinition(evolvable, heroic, attributes);
     }
 }

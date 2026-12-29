@@ -1,0 +1,11 @@
+{
+  "unit": "mineclash:barbarian",
+  "rarity": "mineclash:common",
+  "elixir_cost": 1,
+  "cooldown": 20,
+  "face": "mineclash:textures/card/face/barbarian.png",
+  "evolution": { "cycles": 1 },
+  "deploy": [
+    { "unit": "mineclash:barbarian", "count": 5, "formation": "star", "spacing": 0.9 }
+  ]
+}

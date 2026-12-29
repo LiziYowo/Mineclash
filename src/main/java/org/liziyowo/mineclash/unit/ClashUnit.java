@@ -22,7 +22,8 @@ import java.util.List;
  *
  * <p>实体可以显式实现该接口，也可以只提供 {@code data/<namespace>/clash_mob} 定义：
  * 只要实体类型存在定义，{@link #isUnit(Entity)} / {@link #of(Entity)} 就会把它视为
- * ClashUnit，并通过共享 Mixin 状态提供等级、觉醒、勇者、稀有度、属性应用和编辑器能力。
+ * ClashUnit，并通过共享 Mixin 状态提供等级、觉醒、勇者、属性应用和编辑器能力。
+ * 稀有度属于卡牌（{@code clash_card} / {@code clash_rarity}），不再由生物携带。
  * 后一种方式不需要第三方模组编译依赖 MineClash。</p>
  *
  * <p>显式实现该接口的实体应同时是 {@link LivingEntity}；数据驱动视图只对
@@ -133,34 +134,6 @@ public interface ClashUnit {
 
     default void useHeroSkill() {
         this.unitEntity().getPersistentData().putBoolean(TAG_SKILL_USED, true);
-    }
-
-    default Rarity getRarity() {
-        return this.definition().rarity();
-    }
-
-    default int getMinLevel() {
-        Rarity rarity = this.getRarity();
-        return (rarity == null ? Rarity.UNDEFINED : rarity).minimumLevel();
-    }
-
-    enum Rarity {
-        UNDEFINED(1),
-        COMMON(1),
-        RARE(3),
-        EPIC(6),
-        LEGENDARY(9),
-        HERO(11);
-
-        private final int minimumLevel;
-
-        Rarity(int minimumLevel) {
-            this.minimumLevel = minimumLevel;
-        }
-
-        public int minimumLevel() {
-            return minimumLevel;
-        }
     }
 
     /**

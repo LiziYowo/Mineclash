@@ -1,0 +1,7 @@
+﻿{
+  "unit": "mineclash:super_mini_pekka",
+  "rarity": "mineclash:legendary",
+  "elixir_cost": 1,
+  "cooldown": 20,
+  "face": "mineclash:textures/card/face/super_mini_pekka.png"
+}

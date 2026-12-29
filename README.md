@@ -6,7 +6,7 @@
 ![Minecraft](https://img.shields.io/badge/Minecraft-1.21.1-3C8527)
 ![NeoForge](https://img.shields.io/badge/NeoForge-21.1.268+-F16436)
 ![GeckoLib](https://img.shields.io/badge/GeckoLib-4.9.6-2EA44F)
-![Version](https://img.shields.io/badge/version-0.8.1--beta.2--1.21.1-blue)
+![Version](https://img.shields.io/badge/version-0.9.x--1.21.1-blue)
 
 MineClash 是一个运行于 **Minecraft 1.21.1 / NeoForge** 的模组，致力于将《部落冲突：皇室战争》式的策略对战体验带入 Minecraft。
 

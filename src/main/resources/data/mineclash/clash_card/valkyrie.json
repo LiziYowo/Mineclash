@@ -1,0 +1,8 @@
+{
+  "unit": "mineclash:valkyrie",
+  "rarity": "mineclash:rare",
+  "elixir_cost": 1,
+  "cooldown": 20,
+  "face": "mineclash:textures/card/face/valkyrie.png",
+  "evolution": { "cycles": 2 }
+}

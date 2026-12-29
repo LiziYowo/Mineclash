@@ -25,6 +25,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.joml.Matrix4fStack;
 import org.liziyowo.mineclash.MineClash;
 import org.liziyowo.mineclash.client.renderer.HealthBarRenderer;
+import org.liziyowo.mineclash.client.renderer.CardDeploymentPreviewRenderer;
 import org.liziyowo.mineclash.client.renderer.ShockwaveRenderer;
 import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.liziyowo.mineclash.client.renderer.ZapBoltRenderer;
@@ -161,6 +162,7 @@ public class CRClientEvents {
             ZapBoltRenderer.render(clientLevel, camera, poseStack, bufferSource, partialTick);
             ZapImpactRenderer.render(clientLevel, camera, poseStack, bufferSource, partialTick);
             ShockwaveRenderer.render(camera, poseStack, bufferSource, partialTick);
+            CardDeploymentPreviewRenderer.render(mc, camera, poseStack, bufferSource, partialTick);
         }
 
         // 兜底提交电击视觉顶点

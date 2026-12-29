@@ -10,6 +10,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import org.liziyowo.mineclash.MineClash;
+import org.liziyowo.mineclash.client.card.CardFrameGeometry;
 import org.liziyowo.mineclash.client.healthbar.BadgeBoostRenderer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyleReloadListener;
 import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
@@ -52,5 +53,8 @@ public final class CRClientSetup {
     public static void registerReloadListeners(RegisterClientReloadListenersEvent event) {
         event.registerReloadListener(new HealthBarStyleReloadListener());
         event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) TeamMasks::reload);
+        event.registerReloadListener(
+                (net.minecraft.server.packs.resources.ResourceManagerReloadListener)
+                        resourceManager -> CardFrameGeometry.clearCache());
     }
 }

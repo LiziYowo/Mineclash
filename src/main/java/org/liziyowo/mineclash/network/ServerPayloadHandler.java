@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
@@ -13,6 +14,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.liziyowo.mineclash.CRLeveled;
 import org.liziyowo.mineclash.api.LevelMode;
+import org.liziyowo.mineclash.card.CardCasting;
+import org.liziyowo.mineclash.card.CardCollection;
 import org.liziyowo.mineclash.unit.ClashUnit;
 
 /** 调试棒只编辑刚刚右键打开的单位。打开界面和提交数值都由服务器核实。 */
@@ -66,5 +69,19 @@ public final class ServerPayloadHandler {
         } else if (payload.evolved() || payload.heroic()) return;
         CRLeveled.set(unit, payload.level());
         remember(player, unit);
+    }
+
+    public static void handleCastCard(CastCardPayload payload, IPayloadContext context) {
+        if (context.player() instanceof ServerPlayer player) {
+            CardCasting.cast(player, payload.card());
+        }
+    }
+
+    public static void handleSetCardDeck(SetCardDeckPayload payload, IPayloadContext context) {
+        if (!(context.player() instanceof ServerPlayer player)) return;
+        if (!CardCollection.setDeck(player, payload.deck())) {
+            CardCollection.syncDeck(player);
+            player.displayClientMessage(Component.translatable("message.mineclash.card.deck_rejected"), true);
+        }
     }
 }

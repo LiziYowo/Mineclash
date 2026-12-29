@@ -1,0 +1,8 @@
+{
+  "unit": "mineclash:pekka",
+  "rarity": "mineclash:epic",
+  "elixir_cost": 1,
+  "cooldown": 20,
+  "face": "mineclash:textures/card/face/pekka.png",
+  "evolution": { "cycles": 1 }
+}

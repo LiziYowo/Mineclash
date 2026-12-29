@@ -126,6 +126,15 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity, Clash
         if (!compound.contains("MineClashLevel") && compound.contains("Level")) {
             CRLeveled.set(this, compound.getInt("Level"));
         }
+        // 旧版卡牌部署计时直接存 NoAI；迁移到通用附件机制后清掉残留计时，
+        // 避免旧存档在部署中途退出时把单位永久冻结。
+        if (compound.contains("MineClashCardDeployTicks")) {
+            if (!compound.getBoolean("MineClashCardDeployRestoreNoAi")) {
+                this.setNoAi(false);
+            }
+            compound.remove("MineClashCardDeployTicks");
+            compound.remove("MineClashCardDeployRestoreNoAi");
+        }
     }
 
     @Override

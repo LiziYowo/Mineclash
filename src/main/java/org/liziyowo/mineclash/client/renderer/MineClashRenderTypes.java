@@ -153,6 +153,21 @@ public final class MineClashRenderTypes extends RenderStateShard {
                     .createCompositeState(false)
     );
 
+    /** 卡牌部署投影：半透明、不写深度，按正常世界深度测试。 */
+    public static final RenderType CARD_DEPLOY_PREVIEW = RenderType.create(
+            "mineclash_card_deploy_preview",
+            DefaultVertexFormat.POSITION_COLOR,
+            VertexFormat.Mode.QUADS,
+            4096,
+            RenderType.CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setCullState(NO_CULL)
+                    .setDepthTestState(LEQUAL_DEPTH_TEST)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .createCompositeState(false)
+    );
+
     private static final Function<ResourceLocation, RenderType> GLOW_LAYER = Util.memoize(texture ->
             RenderType.create(
                     "mineclash_glow_layer",

@@ -1,0 +1,8 @@
+{
+  "unit": "mineclash:mega_knight",
+  "rarity": "mineclash:legendary",
+  "elixir_cost": 1,
+  "cooldown": 20,
+  "face": "mineclash:textures/card/face/mega_knight.png",
+  "evolution": { "cycles": 1 }
+}

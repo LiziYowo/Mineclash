@@ -17,7 +17,8 @@ public final class CRPayloads {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1").executesOn(HandlerThread.MAIN);
+        // 12：加入玩家卡牌收藏同步与牌组编辑提交。
+        PayloadRegistrar registrar = event.registrar("12").executesOn(HandlerThread.MAIN);
 
         registrar.playToClient(OpenMobEditorPayload.TYPE, OpenMobEditorPayload.STREAM_CODEC,
                 (payload, context) -> ClientPayloadHandler.handleOpenMobEditor(payload));
@@ -33,8 +34,23 @@ public final class CRPayloads {
                 (payload, context) -> ClientPayloadHandler.handleMagicBallExplosion(payload));
         registrar.playToClient(SyncClashMobDefinitionsPayload.TYPE, SyncClashMobDefinitionsPayload.STREAM_CODEC,
                 (payload, context) -> ClientPayloadHandler.handleSyncClashMobDefinitions(payload));
-
+        registrar.playToClient(SyncCardDefinitionsPayload.TYPE, SyncCardDefinitionsPayload.STREAM_CODEC,
+                (payload, context) -> ClientPayloadHandler.handleSyncCardDefinitions(payload));
+        registrar.playToClient(SyncCardDeckPayload.TYPE, SyncCardDeckPayload.STREAM_CODEC,
+                (payload, context) -> ClientPayloadHandler.handleSyncCardDeck(payload));
+        registrar.playToClient(SyncElixirPayload.TYPE, SyncElixirPayload.STREAM_CODEC,
+                (payload, context) -> ClientPayloadHandler.handleSyncElixir(payload));
+        registrar.playToClient(SyncCardCooldownsPayload.TYPE, SyncCardCooldownsPayload.STREAM_CODEC,
+                (payload, context) -> ClientPayloadHandler.handleSyncCardCooldowns(payload));
+        registrar.playToClient(SyncEvolutionCyclesPayload.TYPE, SyncEvolutionCyclesPayload.STREAM_CODEC,
+                (payload, context) -> ClientPayloadHandler.handleSyncEvolutionCycles(payload));
+        registrar.playToClient(SyncCardCollectionPayload.TYPE, SyncCardCollectionPayload.STREAM_CODEC,
+                (payload, context) -> ClientPayloadHandler.handleSyncCardCollection(payload));
         registrar.playToServer(EditClashMobPayload.TYPE, EditClashMobPayload.STREAM_CODEC,
                 ServerPayloadHandler::handleEditClashMob);
+        registrar.playToServer(CastCardPayload.TYPE, CastCardPayload.STREAM_CODEC,
+                ServerPayloadHandler::handleCastCard);
+        registrar.playToServer(SetCardDeckPayload.TYPE, SetCardDeckPayload.STREAM_CODEC,
+                ServerPayloadHandler::handleSetCardDeck);
     }
 }

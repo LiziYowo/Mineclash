@@ -1,6 +1,7 @@
 package org.liziyowo.mineclash;
 
 import org.liziyowo.mineclash.api.TeamColors;
+import org.liziyowo.mineclash.card.CardDeployment;
 import org.liziyowo.mineclash.entity.ai.SummonTeams;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import org.liziyowo.mineclash.util.StatusEffectUtils;
@@ -111,6 +112,7 @@ public class CREntityEvents {
     public static void onEntityTick(EntityTickEvent.Post event) {
         if (event.getEntity().level().isClientSide) return;
         if (event.getEntity() instanceof Mob mob && TeamColors.tracks(mob)) TeamColors.refresh(mob);
+        if (event.getEntity() instanceof LivingEntity living) CardDeployment.expire(living);
         if (!(event.getEntity() instanceof FallingBlockEntity falling)) return;
 
         if (!falling.getPersistentData().getBoolean("SmashRisingBlock")) return;

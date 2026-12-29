@@ -1,15 +1,10 @@
 package org.liziyowo.mineclash.entity.mob;
 
-import org.liziyowo.mineclash.api.CardLevelApi;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
-import org.liziyowo.mineclash.CREntities;
 import org.liziyowo.mineclash.CRSoundEvents;
 import org.liziyowo.mineclash.entity.health.HealthLayerHooks;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
@@ -21,8 +16,6 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements HealthLaye
     private static final RawAnimation SHIELD_BREAK = RawAnimation.begin()
             .then("shield.break", Animation.LoopType.PLAY_ONCE).thenLoop("shield.broken");
 
-    private static final String TAG_MINIONS_SPAWNED = "ArmySpawned";
-
     private boolean attackAnim = true;
 
     public SkeletonGeneral(EntityType<? extends AbstractClashSkeleton> entityType, Level level) {
@@ -32,36 +25,6 @@ public class SkeletonGeneral extends AbstractClashSkeleton implements HealthLaye
     @Override
     protected int getPostAttackTicks() {
         return 5;
-    }
-
-    @Override
-    public void onAddedToLevel() {
-        super.onAddedToLevel();
-        if (!this.level().isClientSide() && !this.getPersistentData().getBoolean(TAG_MINIONS_SPAWNED)) {
-            ServerLevel level = (ServerLevel) level();
-            RandomSource random = level.random;
-            int count = 15;
-
-            for (int i = 0; i < count; i++) {
-                double angle = random.nextDouble() * 2.0f * Math.PI;
-                double distance = random.nextDouble() * 3.0f;
-                double x = this.getX() + this.getLookAngle().x + distance * Math.cos(angle);
-                double z = this.getZ() + this.getLookAngle().z + distance * Math.sin(angle);
-                int groundY = level().getHeight(Heightmap.Types.WORLD_SURFACE, (int) x, (int) z);
-                double y = groundY;
-                if (Math.abs(y-this.getY()) > 8) {
-                    y = this.getY();
-                }
-                SkeletonServant servant = CREntities.SKELETON_SERVANT.get().create(level);
-                servant.setPos(x, y, z);
-                servant.setOwner(this);
-                servant.setEvolved(false);
-                CardLevelApi.inherit(this, servant);
-                servant.setPersistenceRequired();
-                level.addFreshEntity(servant);
-            }
-            this.getPersistentData().putBoolean(TAG_MINIONS_SPAWNED, true);
-        }
     }
 
     @Override

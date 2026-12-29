@@ -10,11 +10,19 @@ import org.liziyowo.mineclash.client.renderer.ShockwaveRenderer;
 import org.liziyowo.mineclash.client.renderer.VolumetricVfxRenderer;
 import org.liziyowo.mineclash.client.renderer.ZapBoltRenderer;
 import org.liziyowo.mineclash.client.renderer.ZapImpactRenderer;
+import org.liziyowo.mineclash.card.CardDefinitions;
+import org.liziyowo.mineclash.client.card.ClientCardState;
 import org.liziyowo.mineclash.network.CameraShakePayload;
 import org.liziyowo.mineclash.network.MagicBallExplosionPayload;
 import org.liziyowo.mineclash.network.OpenMobEditorPayload;
 import org.liziyowo.mineclash.network.ShockwavePayload;
 import org.liziyowo.mineclash.network.SyncClashMobDefinitionsPayload;
+import org.liziyowo.mineclash.network.SyncCardDefinitionsPayload;
+import org.liziyowo.mineclash.network.SyncCardDeckPayload;
+import org.liziyowo.mineclash.network.SyncCardCollectionPayload;
+import org.liziyowo.mineclash.network.SyncCardCooldownsPayload;
+import org.liziyowo.mineclash.network.SyncEvolutionCyclesPayload;
+import org.liziyowo.mineclash.network.SyncElixirPayload;
 import org.liziyowo.mineclash.network.ZapBoltPayload;
 import org.liziyowo.mineclash.network.ZapImpactPayload;
 import org.liziyowo.mineclash.unit.ClashMobDefinitions;
@@ -63,4 +71,29 @@ public final class ClientPayloadHandler {
     public static void handleSyncClashMobDefinitions(SyncClashMobDefinitionsPayload payload) {
         ClashMobDefinitions.applySync(payload.definitions());
     }
+
+    public static void handleSyncCardDefinitions(SyncCardDefinitionsPayload payload) {
+        CardDefinitions.applySync(payload.cards(), payload.rarities());
+    }
+
+    public static void handleSyncCardDeck(SyncCardDeckPayload payload) {
+        ClientCardState.setDeck(payload.deck());
+    }
+
+    public static void handleSyncElixir(SyncElixirPayload payload) {
+        ClientCardState.setElixir(payload.elixir());
+    }
+
+    public static void handleSyncCardCooldowns(SyncCardCooldownsPayload payload) {
+        ClientCardState.setCooldowns(payload.cooldowns());
+    }
+
+    public static void handleSyncEvolutionCycles(SyncEvolutionCyclesPayload payload) {
+        ClientCardState.setEvolutionCycles(payload.cycles());
+    }
+
+    public static void handleSyncCardCollection(SyncCardCollectionPayload payload) {
+        ClientCardState.setUnlocked(payload.unlocked());
+    }
+
 }

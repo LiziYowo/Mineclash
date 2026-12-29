@@ -1,0 +1,10 @@
+﻿{
+  "unit": "mineclash:zappies",
+  "rarity": "mineclash:rare",
+  "elixir_cost": 1,
+  "cooldown": 20,
+  "face": "mineclash:textures/card/face/zappies.png",
+  "deploy": [
+    { "unit": "mineclash:zappies", "count": 3, "formation": "triangle", "spacing": 1.3 }
+  ]
+}

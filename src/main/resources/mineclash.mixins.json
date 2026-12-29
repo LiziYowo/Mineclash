@@ -30,6 +30,7 @@
     "requireAnnotations": true
   },
   "client": [
+    "EntityRenderDispatcherMixin",
     "GeoEntityRendererMixin",
     "LivingRendererMixin",
     "TeamGeoMixin",

@@ -1,0 +1,8 @@
+{
+  "unit": "mineclash:bomber",
+  "rarity": "mineclash:common",
+  "elixir_cost": 1,
+  "cooldown": 20,
+  "face": "mineclash:textures/card/face/bomber.png",
+  "evolution": { "cycles": 2 }
+}

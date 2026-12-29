@@ -1,0 +1,8 @@
+{
+  "unit": "mineclash:ice_spirit",
+  "rarity": "mineclash:common",
+  "elixir_cost": 1,
+  "cooldown": 20,
+  "face": "mineclash:textures/card/face/ice_spirit.png",
+  "evolution": { "cycles": 2 }
+}

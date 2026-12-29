@@ -1,0 +1,8 @@
+{
+  "unit": "mineclash:witch",
+  "rarity": "mineclash:epic",
+  "elixir_cost": 1,
+  "cooldown": 20,
+  "face": "mineclash:textures/card/face/witch.png",
+  "evolution": { "cycles": 1 }
+}

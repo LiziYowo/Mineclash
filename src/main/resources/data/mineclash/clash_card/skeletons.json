@@ -1,0 +1,16 @@
+{
+  "unit": "mineclash:skeleton",
+  "rarity": "mineclash:common",
+  "elixir_cost": 1,
+  "cooldown": 20,
+  "face": "mineclash:textures/card/face/skeleton.png",
+  "evolution": {
+    "cycles": 2,
+    "deploy": [
+      { "unit": "mineclash:skeleton", "count": 4, "formation": "square", "spacing": 0.7 }
+    ]
+  },
+  "deploy": [
+    { "unit": "mineclash:skeleton", "count": 3, "formation": "triangle", "spacing": 0.7 }
+  ]
+}

@@ -29,6 +29,9 @@ import org.liziyowo.mineclash.combat.BallisticPhysics;
 import org.liziyowo.mineclash.combat.RangedAttackProfile;
 import org.liziyowo.mineclash.combat.RangedAttackService;
 import org.liziyowo.mineclash.combat.TrajectoryMode;
+import org.liziyowo.mineclash.card.CardDefinition;
+import org.liziyowo.mineclash.card.CardDeploymentGroup;
+import org.liziyowo.mineclash.card.CardSummonAware;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.network.CameraShakePayload;
 import org.liziyowo.mineclash.network.ShockwavePayload;
@@ -38,10 +41,12 @@ import software.bernie.geckolib.animation.*;
 import software.bernie.geckolib.animation.AnimationState;
 
 import java.util.EnumSet;
-import java.util.List;
 
-public class MegaKnight extends ClashMob{
+public class MegaKnight extends ClashMob implements CardSummonAware {
     private static final RawAnimation JUMP_ANIMATION = RawAnimation.begin().thenPlay("jump_ready").thenLoop("jump");
+    private static final float SPAWN_DAMAGE_MULTIPLIER = 1.6F;
+    private static final double SPAWN_SLAM_RADIUS = 2.2D;
+    private static final double SPAWN_KNOCKBACK = 0.6D;
 
     private GenericAttackGoal meleeGoal;
     private static final EntityDataAccessor<Boolean> JUMPING = SynchedEntityData.defineId(MegaKnight.class, EntityDataSerializers.BOOLEAN);
@@ -121,6 +126,58 @@ public class MegaKnight extends ClashMob{
     @Override
     protected SoundEvent getHitSound() {
         return this.evolved() ? CRSoundEvents.EVOLVED_MEGA_KNIGHT_HIT.get() : CRSoundEvents.MEGA_KNIGHT_HIT.get();
+    }
+
+    /** 被卡牌召唤时的登场伤害：360 度范围伤害、击退、尘埃和冲击波。 */
+    @Override
+    public void onCardSummoned(ServerPlayer caster, CardDefinition definition, CardDeploymentGroup group) {
+        if (!(this.level() instanceof ServerLevel serverLevel)) return;
+        float damage = (float) (this.getAttributeValue(Attributes.ATTACK_DAMAGE) * SPAWN_DAMAGE_MULTIPLIER);
+        SplashUtils.forEachInCylinder(serverLevel, this.getBoundingBox().getCenter(),
+                SPAWN_SLAM_RADIUS, SPAWN_SLAM_RADIUS, this.getBbHeight() * 0.75D,
+                entity -> !entity.isAlliedTo(this) && !entity.is(this),
+                entity -> {
+                    if (entity instanceof ServerPlayer serverPlayer) {
+                        CameraShakePayload.sendToPlayer(serverPlayer, 10.0F, 20);
+                    }
+                    if (entity.hurt(CRDamageSources.heavyAttack(this), damage)) {
+                        double dx = this.getX() - entity.getX();
+                        double dz = this.getZ() - entity.getZ();
+                        if (dx * dx + dz * dz > 1.0E-4D) {
+                            entity.knockback(SPAWN_KNOCKBACK, dx, dz);
+                        }
+                    }
+                });
+
+        BlockPos ground = this.blockPosition().below();
+        BlockState blockState = serverLevel.getBlockState(ground);
+        if (!blockState.isAir()) {
+            for (int i = 0; i < 150; i++) {
+                double angle = serverLevel.random.nextDouble() * Math.PI * 2.0D;
+                double radius = serverLevel.random.nextDouble() * SPAWN_SLAM_RADIUS;
+                double x = this.getX() + Math.cos(angle) * radius;
+                double z = this.getZ() + Math.sin(angle) * radius;
+                serverLevel.sendParticles(
+                        new BlockParticleOption(ParticleTypes.BLOCK, blockState),
+                        x, this.getY(), z, 1, 0.1D, 0.1D, 0.1D, 0.1D);
+            }
+        }
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(this,
+                new ShockwavePayload(
+                        (float) this.getX(),
+                        (float) this.getY(),
+                        (float) this.getZ(),
+                        (float) SPAWN_SLAM_RADIUS,
+                        24));
+        this.triggerAnim("attack", "jump_end");
+        if (this.evolved()) {
+            this.playSound(CRSoundEvents.EVOLVED_MEGA_KNIGHT_LAND.get(), 1.0F, 1.0F);
+            this.playSound(CRSoundEvents.EVOLVED_MEGA_KNIGHT_HEAVY_HIT.get(), 1.0F,
+                    0.8F + this.random.nextFloat() * 0.4F);
+        } else {
+            this.playSound(CRSoundEvents.MEGA_KNIGHT_HEAVY_HIT.get(), 1.0F,
+                    0.8F + this.random.nextFloat() * 0.4F);
+        }
     }
 
     @Override

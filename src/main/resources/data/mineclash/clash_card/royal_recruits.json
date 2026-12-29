@@ -1,0 +1,11 @@
+{
+  "unit": "mineclash:royal_recruits",
+  "rarity": "mineclash:common",
+  "elixir_cost": 1,
+  "cooldown": 20,
+  "face": "mineclash:textures/card/face/royal_recruits.png",
+  "evolution": { "cycles": 1 },
+  "deploy": [
+    { "unit": "mineclash:royal_recruits", "count": 6, "formation": "line", "spacing": 2.8 }
+  ]
+}

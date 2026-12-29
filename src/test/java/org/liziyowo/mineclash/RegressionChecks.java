@@ -1,13 +1,35 @@
 package org.liziyowo.mineclash;
 
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.damagesource.DamageSource;
 import org.liziyowo.mineclash.api.LevelMode;
 import org.liziyowo.mineclash.api.LevelScale;
+import org.liziyowo.mineclash.card.CardDefinition;
+import org.liziyowo.mineclash.card.CardCollection;
+import org.liziyowo.mineclash.card.CardDeploymentState;
+import org.liziyowo.mineclash.card.CardDeploymentGroup;
+import org.liziyowo.mineclash.card.CardDefinitions;
+import org.liziyowo.mineclash.card.CardDeckRules;
+import org.liziyowo.mineclash.card.CardDeckEditing;
+import org.liziyowo.mineclash.card.CardEvolution;
+import org.liziyowo.mineclash.card.CardFormation;
+import org.liziyowo.mineclash.card.CardProfile;
+import org.liziyowo.mineclash.card.CardRarityDefinition;
+import org.liziyowo.mineclash.card.CardSummonEffect;
+import org.liziyowo.mineclash.card.CardSlotType;
+import org.liziyowo.mineclash.card.LocalOffset;
 import org.liziyowo.mineclash.entity.health.HealthLayer;
 import org.liziyowo.mineclash.entity.health.HealthLayerDefinition;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
 
 import java.util.List;
+import java.util.Map;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.stream.Stream;
 
 /** 在项目根运行 ./gradlew check。失败时直接给出违反的规则。 */
 public final class RegressionChecks {
@@ -16,7 +38,412 @@ public final class RegressionChecks {
     public static void main(String[] args) {
         levels();
         absorb();
+        cards();
+        deployments();
+        deckRules();
+        deckEditing();
+        deploymentState();
+        profiles();
+        bundledCards();
+        bundledFrames();
         System.out.println("MineClash regression checks passed: " + checked);
+    }
+
+    private static void profiles() {
+        var barbarian = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mineclash", "barbarian");
+        CardProfile profile = new CardProfile().withUnlocked(barbarian).withDeck(List.of(barbarian))
+                .withElixir(4.5D).withEvolutionCycles(Map.of(barbarian, 1));
+        var json = CardProfile.CODEC.encodeStart(JsonOps.INSTANCE, profile).result().orElseThrow();
+        CardProfile decoded = CardProfile.CODEC.parse(JsonOps.INSTANCE, json).result().orElseThrow();
+        check(decoded.unlocked().contains(barbarian), "profile unlock persists");
+        check(decoded.deck().equals(List.of(barbarian)), "profile deck persists");
+        check(decoded.deckInitialized(), "profile deck initialized");
+        check(Math.abs(decoded.elixir() - 4.5D) < 1.0E-9D, "profile elixir persists");
+        check(decoded.evolutionCycles(barbarian) == 1, "profile evolution cycles persist");
+        check(profile.withElixir(99.0D).elixir() == CardCollection.ELIXIR_MAX, "elixir capped at max");
+    }
+
+    private static void bundledCards() {
+        Path directory = Path.of("src/main/resources/data/mineclash/clash_card");
+        List<Path> files;
+        try (Stream<Path> stream = Files.list(directory)) {
+            files = stream.filter(path -> path.getFileName().toString().endsWith(".json"))
+                    .sorted()
+                    .toList();
+        } catch (java.io.IOException e) {
+            check(false, "bundled card directory: " + e);
+            return;
+        }
+        check(!files.isEmpty(), "bundled card files exist");
+        for (Path file : files) {
+            try {
+                CardDefinition definition = CardDefinition.CODEC.parse(JsonOps.INSTANCE,
+                        JsonParser.parseString(Files.readString(file))).result().orElseThrow();
+                check(definition.cooldownTicks() == CardDefinition.DEFAULT_COOLDOWN_TICKS,
+                        "bundled card cooldown " + file.getFileName());
+                if (definition.unit().getPath().equals("mega_knight")) {
+                    check(definition.evolution().map(evolution -> evolution.cycles() == 1).orElse(false),
+                            "bundled mega knight evolution");
+                }
+                if (definition.unit().getPath().equals("skeleton")) {
+                    check(definition.evolution().flatMap(CardEvolution::deploy)
+                                    .map(groups -> groups.size() == 1 && groups.get(0).count() == 4)
+                                    .orElse(false),
+                            "bundled skeleton evolution deploy");
+                }
+            } catch (java.io.IOException e) {
+                check(false, "bundled card read " + file.getFileName() + ": " + e);
+            } catch (RuntimeException e) {
+                check(false, "bundled card parse " + file.getFileName() + ": " + e);
+            }
+        }
+    }
+
+    private static void bundledFrames() {
+        Path directory = Path.of("src/main/resources/data/mineclash/clash_rarity");
+        List<Path> files;
+        try (Stream<Path> stream = Files.list(directory)) {
+            files = stream.filter(path -> path.getFileName().toString().endsWith(".json"))
+                    .sorted()
+                    .toList();
+        } catch (java.io.IOException e) {
+            check(false, "bundled rarity directory: " + e);
+            return;
+        }
+        check(!files.isEmpty(), "bundled rarity files exist");
+        for (Path file : files) {
+            try {
+                CardRarityDefinition rarity = CardRarityDefinition.CODEC.parse(JsonOps.INSTANCE,
+                        JsonParser.parseString(Files.readString(file))).result().orElseThrow();
+                checkFrameTexture(rarity.frame(), "rarity frame " + file.getFileName());
+                rarity.evolvedFrame().ifPresent(id ->
+                        checkFrameTexture(id, "rarity evolved frame " + file.getFileName()));
+                rarity.heroicFrame().ifPresent(id ->
+                        checkFrameTexture(id, "rarity heroic frame " + file.getFileName()));
+            } catch (java.io.IOException e) {
+                check(false, "bundled rarity read " + file.getFileName() + ": " + e);
+            } catch (RuntimeException e) {
+                check(false, "bundled rarity parse " + file.getFileName() + ": " + e);
+            }
+        }
+    }
+
+    private static void checkFrameTexture(net.minecraft.resources.ResourceLocation texture, String rule) {
+        Path path = Path.of("src/main/resources/assets")
+                .resolve(texture.getNamespace()).resolve(texture.getPath());
+        try {
+            check(Files.isRegularFile(path) && Files.size(path) > 1000L, rule + " exists");
+            try (var input = Files.newInputStream(path)) {
+                byte[] header = input.readNBytes(8);
+                check(header.length == 8
+                                && header[0] == (byte) 0x89 && header[1] == (byte) 'P'
+                                && header[2] == (byte) 'N' && header[3] == (byte) 'G'
+                                && header[4] == 0x0D && header[5] == 0x0A
+                                && header[6] == 0x1A && header[7] == 0x0A,
+                        rule + " is png");
+            }
+        } catch (java.io.IOException e) {
+            check(false, rule + " read: " + e);
+        }
+    }
+
+    private static void deckRules() {
+        check(CardDeckRules.slotType(0, 9, 1, 1, 1) == CardSlotType.EVOLUTION, "first slot is evolution");
+        check(CardDeckRules.slotType(1, 9, 1, 1, 1) == CardSlotType.WILD, "second slot is wild");
+        check(CardDeckRules.slotType(2, 9, 1, 1, 1) == CardSlotType.HERO, "third slot is hero");
+        check(CardDeckRules.slotType(3, 9, 1, 1, 1) == CardSlotType.NORMAL, "fourth slot is normal");
+        check(CardDeckRules.slotType(2, 9, 2, 1, 1) == CardSlotType.WILD,
+                "extra evolution slots push wild slot");
+        check(CardDeckRules.slotType(3, 9, 2, 1, 1) == CardSlotType.HERO,
+                "extra evolution slots push hero slot");
+        check(CardSlotType.EVOLUTION.evolutionCapable() && CardSlotType.WILD.evolutionCapable()
+                        && !CardSlotType.HERO.evolutionCapable() && !CardSlotType.NORMAL.evolutionCapable(),
+                "evolution slot capabilities");
+        check(CardDeckRules.slotType(-1, 9, 1, 1, 1) == CardSlotType.NORMAL, "invalid slot is normal");
+    }
+
+    private static void deckEditing() {
+        var a = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mineclash", "a");
+        var b = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mineclash", "b");
+        var c = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("mineclash", "c");
+        List<net.minecraft.resources.ResourceLocation> deck = List.of(a, b);
+        check(CardDeckEditing.toggle(deck, c, 9).equals(List.of(a, b, c)),
+                "deck toggle appends a new card");
+        check(CardDeckEditing.toggle(deck, a, 9).equals(List.of(b)),
+                "deck toggle removes a card already in deck");
+        check(CardDeckEditing.toggle(List.of(a, b), c, 2) == null,
+                "deck toggle rejects full deck");
+        check(CardDeckEditing.place(deck, 0, c, 9).equals(List.of(c, b)),
+                "deck place replaces selected slot");
+        check(CardDeckEditing.place(deck, 1, a, 9).equals(List.of(b, a)),
+                "deck place swaps existing cards");
+        check(CardDeckEditing.place(deck, 2, c, 9).equals(List.of(a, b, c)),
+                "deck place appends to empty tail slot");
+        check(CardDeckEditing.place(deck, 2, a, 9).equals(List.of(b, a)),
+                "deck place moves existing card to tail");
+        check(CardDeckEditing.place(deck, 0, a, 9).equals(deck),
+                "deck place keeps card already in slot");
+        check(CardDeckEditing.place(deck, 3, c, 9) == null,
+                "deck place rejects unreachable slot");
+        check(CardDeckEditing.removeAt(deck, 0).equals(List.of(b)),
+                "deck remove drops selected slot");
+    }
+
+    private static void deploymentState() {
+        CardDeploymentState state = new CardDeploymentState(100L, 20);
+        check(state.activeAt(100L) && state.activeAt(119L) && !state.activeAt(120L),
+                "deployment state active window");
+        close(state.progressAt(110L, 0.0F), 0.5D, "deployment progress midpoint");
+        close(state.progressAt(90L, 0.0F), 0.0D, "deployment progress clamps before start");
+        close(state.progressAt(140L, 0.0F), 1.0D, "deployment progress clamps after end");
+        check(!CardDeploymentState.NONE.activeAt(0L), "empty deployment state is inactive");
+        var json = CardDeploymentState.CODEC.encodeStart(JsonOps.INSTANCE, state).result().orElseThrow();
+        CardDeploymentState decoded = CardDeploymentState.CODEC.parse(JsonOps.INSTANCE, json)
+                .result().orElseThrow();
+        check(decoded.equals(state), "deployment state persists");
+    }
+
+    private static void deployments() {
+        CardDefinition single = CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                "{\"unit\":\"mineclash:barbarian\",\"rarity\":\"mineclash:common\"}")).result().orElseThrow();
+        check(single.deployment().size() == 1, "legacy card defaults to one deployment group");
+        CardDeploymentGroup fallback = single.deployment().get(0);
+        check(fallback.unit().equals(single.unit()) && fallback.count() == 1
+                && fallback.formation() == CardFormation.POINT, "legacy card deployment fallback");
+        check(fallback.leaderGroup() == -1, "legacy card has no leader group");
+        check(fallback.summonEffect().isEmpty(), "legacy card has no summon effect");
+        check(fallback.localPositions().equals(List.of(LocalOffset.ZERO)), "legacy card point position");
+
+        CardDefinition mixed = CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                "{\"unit\":\"mineclash:rascal_boy\",\"rarity\":\"mineclash:common\","
+                        + "\"cooldown\":40,\"deploy_time\":30,"
+                        + "\"deploy_sound\":\"minecraft:entity.enderman.teleport\","
+                        + "\"evolution\":{\"cycles\":2,\"face\":\"minecraft:textures/card/face/evolved.png\","
+                        + "\"deploy\":[{\"unit\":\"mineclash:rascal_boy\",\"count\":1,"
+                        + "\"formation\":\"point\"}]},\"deploy\":["
+                        + "{\"unit\":\"mineclash:rascal_boy\",\"count\":1,\"formation\":\"custom\","
+                        + "\"positions\":[[0.0,0.5]],"
+                        + "\"summon_effect\":{\"type\":\"slam\",\"radius\":2.2,\"damage_multiplier\":1.6,"
+                        + "\"knockback\":0.6,\"sound\":\"mineclash:entity.mega_knight.heavy_hit\"}},"
+                        + "{\"unit\":\"mineclash:rascal_girl\",\"count\":2,\"formation\":\"line\","
+                        + "\"spacing\":0.8,\"offset\":[0.0,-0.4],\"leader_group\":0}]}"))
+                .result().orElseThrow();
+        check(mixed.deployment().size() == 2, "mixed deployment groups");
+        check(mixed.cooldownTicks() == 40, "card cooldown parsed");
+        check(mixed.deployTicks() == 30, "card deploy time parsed");
+        check(mixed.deploySound().map(id -> id.getPath().equals("entity.enderman.teleport")).orElse(false),
+                "card deploy sound parsed");
+        check(mixed.deployment().get(0).unit().getPath().equals("rascal_boy"), "mixed group one unit");
+        check(mixed.deployment().get(1).unit().getPath().equals("rascal_girl"), "mixed group two unit");
+        check(mixed.deployment().get(1).localPositions().size() == 2, "mixed line group count");
+        check(mixed.deployment().get(1).leaderGroup() == 0, "leader group is parsed");
+        CardSummonEffect slam = mixed.deployment().get(0).summonEffect().orElseThrow();
+        check(slam.type() == CardSummonEffect.Type.SLAM
+                        && Math.abs(slam.radius() - 2.2F) < 1.0E-5F
+                        && Math.abs(slam.damageMultiplier() - 1.6F) < 1.0E-5F
+                        && Math.abs(slam.knockback() - 0.6F) < 1.0E-5F
+                        && slam.sound().map(id -> id.getPath().equals("entity.mega_knight.heavy_hit")).orElse(false),
+                "card summon slam effect parsed");
+        check(mixed.evolution().orElseThrow().cycles() == 2
+                        && mixed.evolution().orElseThrow().face().isPresent()
+                        && mixed.evolution().orElseThrow().deploy().orElseThrow().size() == 1,
+                "card evolution variant parsed");
+        LocalOffset firstGirl = mixed.deployment().get(1).localPositions().get(0);
+        check(Math.abs(firstGirl.x() + 0.4F) < 1.0E-5F && Math.abs(firstGirl.z() + 0.4F) < 1.0E-5F,
+                "group offset is applied");
+        CardDefinition repriced = mixed.withRarity(mixed.rarity().withPath("epic"));
+        check(repriced.deployment().equals(mixed.deployment())
+                        && repriced.deployTicks() == mixed.deployTicks()
+                        && repriced.deploySound().equals(mixed.deploySound())
+                        && repriced.cooldownTicks() == mixed.cooldownTicks()
+                        && repriced.evolution().equals(mixed.evolution()),
+                "rarity replacement keeps deployment settings");
+        FriendlyByteBuf buffer = new FriendlyByteBuf(Unpooled.buffer());
+        mixed.encode(buffer);
+        check(CardDefinition.decode(buffer).equals(mixed), "card deployment network roundtrip");
+
+        CardDeploymentGroup line = group("{\"unit\":\"mineclash:royal_recruits\",\"count\":6,"
+                + "\"formation\":\"line\",\"spacing\":0.8}");
+        List<LocalOffset> linePositions = line.localPositions();
+        check(linePositions.size() == 6, "line formation count");
+        check(Math.abs(linePositions.get(0).x() + 2.0F) < 1.0E-5F
+                && Math.abs(linePositions.get(5).x() - 2.0F) < 1.0E-5F, "line formation spacing");
+
+        CardDeploymentGroup triangle = group("{\"unit\":\"mineclash:skeleton\",\"count\":3,"
+                + "\"formation\":\"triangle\",\"spacing\":0.8}");
+        List<LocalOffset> trianglePositions = triangle.localPositions();
+        check(trianglePositions.size() == 3, "triangle formation count");
+        check(trianglePositions.get(0).z() > trianglePositions.get(1).z(), "triangle apex points forward");
+        check(Math.abs(trianglePositions.get(1).x() + trianglePositions.get(2).x()) < 1.0E-5F,
+                "triangle base is symmetric");
+
+        CardDeploymentGroup square = group("{\"unit\":\"mineclash:goblin\",\"count\":4,"
+                + "\"formation\":\"square\",\"spacing\":0.8}");
+        check(square.localPositions().size() == 4, "square formation count");
+        CardDeploymentGroup star = group("{\"unit\":\"mineclash:barbarian\",\"count\":5,"
+                + "\"formation\":\"star\",\"spacing\":0.9}");
+        List<LocalOffset> starPositions = star.localPositions();
+        check(starPositions.size() == 5 && starPositions.get(0).equals(LocalOffset.ZERO),
+                "star formation center");
+        check(starPositions.stream().distinct().count() == 5, "star formation positions are distinct");
+        CardDeploymentGroup hexagon = group("{\"unit\":\"mineclash:minion\",\"count\":6,"
+                + "\"formation\":\"hexagon\",\"spacing\":1.0}");
+        check(hexagon.localPositions().stream().distinct().count() == 6, "hexagon formation positions");
+        CardDeploymentGroup scatter = group("{\"unit\":\"mineclash:skeleton\",\"count\":15,"
+                + "\"formation\":\"scatter\",\"radius\":2.0}");
+        List<LocalOffset> scatterPositions = scatter.localPositions();
+        check(scatterPositions.size() == 15, "scatter formation count");
+        check(scatterPositions.stream().allMatch(position ->
+                        Math.hypot(position.x(), position.z()) <= 2.0F + 1.0E-4F),
+                "scatter stays inside radius");
+
+        CardDeploymentGroup custom = group("{\"unit\":\"mineclash:guard\",\"count\":2,"
+                + "\"formation\":\"custom\",\"positions\":[[0.0,0.5],[1.0,0.0]],\"offset\":[0.5,0.0]}");
+        check(custom.localPositions().stream().allMatch(position -> Math.abs(position.x() - 0.5F) < 1.0E-5F
+                        || Math.abs(position.x() - 1.5F) < 1.0E-5F),
+                "custom positions use group offset");
+
+        CardDeploymentGroup zap = group("{\"unit\":\"mineclash:zappies\",\"count\":1,"
+                + "\"formation\":\"point\",\"summon_effect\":{\"type\":\"zap\",\"radius\":1.5,"
+                + "\"damage\":10.0,\"stun_ticks\":10,"
+                + "\"evolved_sound\":\"mineclash:entity.zap.attack\"}}");
+        CardSummonEffect zapEffect = zap.summonEffect().orElseThrow();
+        check(zapEffect.type() == CardSummonEffect.Type.ZAP
+                        && Math.abs(zapEffect.flatDamage() - 10.0F) < 1.0E-5F
+                        && zapEffect.stunTicks() == 10
+                        && zapEffect.evolvedSound().isPresent(),
+                "card summon zap effect parsed");
+        check(rejectedDeployment("{\"unit\":\"mineclash:zappies\",\"count\":1,"
+                        + "\"formation\":\"point\",\"summon_effect\":{\"type\":\"unknown\"}}"),
+                "unknown summon effect type is rejected");
+        check(rejectedDeployment("{\"unit\":\"mineclash:zappies\",\"count\":1,"
+                        + "\"formation\":\"point\",\"summon_effect\":{\"type\":\"slam\",\"radius\":0.0}}"),
+                "summon effect radius must be positive");
+
+        check(rejectedDeployment("{\"unit\":\"mineclash:barbarian\",\"count\":4,\"formation\":\"star\"}"),
+                "star formation requires five units");
+        check(rejectedDeployment("{\"unit\":\"mineclash:guard\",\"count\":2,\"formation\":\"custom\"}"),
+                "custom formation requires positions");
+        check(rejectedDeployment("{\"unit\":\"mineclash:guard\",\"count\":2,\"formation\":\"custom\","
+                        + "\"positions\":[[0,0]]}"),
+                "custom position count must match count");
+        check(rejectedDeployment("{\"unit\":\"mineclash:line\",\"count\":2,\"formation\":\"line\","
+                        + "\"positions\":[[0,0],[1,0]]}"),
+                "named formation rejects explicit positions");
+        check(rejectedCard("{\"unit\":\"mineclash:guard\",\"rarity\":\"mineclash:epic\",\"deploy\":["
+                        + "{\"unit\":\"mineclash:guard\",\"count\":1,\"formation\":\"point\",\"leader_group\":0}]}"),
+                "leader group cannot reference itself");
+        check(rejectedCard("{\"unit\":\"mineclash:guard\",\"rarity\":\"mineclash:epic\",\"deploy\":["
+                        + "{\"unit\":\"mineclash:guard\",\"count\":1,\"formation\":\"point\",\"leader_group\":1}]}"),
+                "leader group must exist");
+        check(rejectedCard("{\"unit\":\"mineclash:guard\",\"rarity\":\"mineclash:epic\",\"deploy\":["
+                        + "{\"unit\":\"mineclash:guard\",\"count\":2,\"formation\":\"line\",\"spacing\":0.8},"
+                        + "{\"unit\":\"mineclash:skeleton_servant\",\"count\":1,\"formation\":\"point\","
+                        + "\"leader_group\":0}]}"),
+                "leader group must contain one unit");
+        check(rejectedCard("{\"unit\":\"mineclash:guard\",\"rarity\":\"mineclash:epic\",\"deploy\":["
+                        + "{\"unit\":\"mineclash:guard\",\"count\":1,\"formation\":\"point\"},"
+                        + "{\"unit\":\"mineclash:skeleton_servant\",\"count\":1,\"formation\":\"point\","
+                        + "\"leader_group\":0},"
+                        + "{\"unit\":\"mineclash:skeleton\",\"count\":1,\"formation\":\"point\","
+                        + "\"leader_group\":1}]}"),
+                "a leader group cannot itself have a leader");
+    }
+
+    private static CardDeploymentGroup group(String json) {
+        return CardDeploymentGroup.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json))
+                .result().orElseThrow();
+    }
+
+    private static boolean rejectedDeployment(String json) {
+        try {
+            return CardDeploymentGroup.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json))
+                    .result().isEmpty();
+        } catch (RuntimeException expected) {
+            return true;
+        }
+    }
+
+    private static boolean rejectedCard(String json) {
+        try {
+            return CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(json))
+                    .result().isEmpty();
+        } catch (RuntimeException expected) {
+            return true;
+        }
+    }
+
+    private static void cards() {
+        CardRarityDefinition base = CardRarityDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                "{\"min_level\":1,\"max_level\":16,\"frame\":\"mineclash:textures/card/frame/common.png\"}"))
+                .result().orElseThrow();
+        check(base.minLevel() == 1 && base.maxLevel() == 16, "rarity level range");
+        check(base.frame(false, false).getPath().equals("textures/card/frame/common.png"), "rarity base frame");
+        check(base.frame(true, false).equals(base.frame()), "missing evolved frame falls back");
+        check(base.frame(false, true).equals(base.frame()), "missing heroic frame falls back");
+
+        CardRarityDefinition stateful = CardRarityDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                "{\"min_level\":9,\"max_level\":16,\"frame\":\"mineclash:textures/card/frame/legendary.png\","
+                        + "\"evolved_frame\":\"mineclash:textures/card/frame/evolved.png\","
+                        + "\"heroic_frame\":\"mineclash:textures/card/frame/heroic.png\"}")).result().orElseThrow();
+        check(stateful.minLevel() == 9 && stateful.maxLevel() == 16, "rarity custom level range");
+        check(stateful.frame(true, false).getPath().equals("textures/card/frame/evolved.png"), "evolved frame");
+        check(stateful.frame(false, true).getPath().equals("textures/card/frame/heroic.png"), "heroic frame");
+
+        check(CardRarityDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                        "{\"min_level\":1,\"max_level\":100,\"frame\":\"mineclash:textures/card/frame/common.png\"}"))
+                .result().isEmpty(), "rarity max level capped by global level range");
+
+        boolean invertedRange = false;
+        try {
+            new CardRarityDefinition(9, 6, base.frame(), base.evolvedFrame(), base.heroicFrame());
+        } catch (IllegalArgumentException e) {
+            invertedRange = true;
+        }
+        check(invertedRange, "rarity min level must not exceed max level");
+
+        CardDefinition card = CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                "{\"unit\":\"mineclash:barbarian\",\"rarity\":\"mineclash:common\"}")).result().orElseThrow();
+        check(card.unit().getPath().equals("barbarian"), "card unit");
+        check(card.rarity().getPath().equals("common"), "card rarity");
+        check(card.face().isEmpty(), "card face optional");
+        check(card.elixirCost() == CardDefinition.DEFAULT_ELIXIR_COST, "card default elixir cost");
+        check(card.cooldownTicks() == CardDefinition.DEFAULT_COOLDOWN_TICKS, "card default cooldown");
+        check(card.deployTicks() == CardDefinition.DEFAULT_DEPLOY_TICKS, "card default deploy time");
+        check(card.deploySound().isEmpty(), "card default deploy sound");
+        check(card.evolution().isEmpty(), "card default evolution absent");
+
+        CardDefinition priced = CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                "{\"unit\":\"mineclash:barbarian\",\"rarity\":\"mineclash:common\","
+                        + "\"elixir_cost\":5,\"deploy_time\":30,"
+                        + "\"deploy_sound\":\"minecraft:entity.enderman.teleport\"}")).result().orElseThrow();
+        check(priced.elixirCost() == 5, "card elixir cost");
+        check(priced.deployTicks() == 30
+                        && priced.deploySound().orElseThrow().getPath().equals("entity.enderman.teleport"),
+                "card custom deploy settings");
+        check(CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                        "{\"unit\":\"mineclash:barbarian\",\"rarity\":\"mineclash:common\",\"cooldown\":40}"))
+                .result().orElseThrow().cooldownTicks() == 40, "card cooldown parsed");
+        check(CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                        "{\"unit\":\"mineclash:barbarian\",\"rarity\":\"mineclash:common\","
+                                + "\"evolution\":{\"cycles\":0}}"))
+                .result().isEmpty(), "card evolution cycles must be positive");
+        CardEvolution evolution = CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                        "{\"unit\":\"mineclash:barbarian\",\"rarity\":\"mineclash:common\","
+                                + "\"evolution\":{\"cycles\":2}}"))
+                .result().orElseThrow().evolution().orElseThrow();
+        check(evolution.cycles() == 2, "card evolution cycles parsed");
+        check(CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                        "{\"unit\":\"mineclash:barbarian\",\"rarity\":\"mineclash:common\",\"elixir_cost\":11}"))
+                .result().isEmpty(), "card elixir cost capped at max");
+        check(CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
+                        "{\"unit\":\"mineclash:barbarian\",\"rarity\":\"mineclash:common\",\"deploy_time\":"
+                                + (CardDefinition.MAX_DEPLOY_TICKS + 1) + "}"))
+                .result().isEmpty(), "card deploy time capped at max");
+
+        CardDefinition missingRarity = card.withRarity(card.rarity().withPath("missing"));
+        check(CardDefinitions.rarity(missingRarity).equals(CardRarityDefinition.UNDEFINED),
+                "missing rarity falls back to undefined");
     }
 
     private static void levels() {
