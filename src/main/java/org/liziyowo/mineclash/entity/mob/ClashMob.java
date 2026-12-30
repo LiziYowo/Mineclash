@@ -17,6 +17,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import org.liziyowo.mineclash.CRAttributes;
 import org.liziyowo.mineclash.CRLeveled;
+import org.liziyowo.mineclash.entity.ai.CardTargeting;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
 import org.liziyowo.mineclash.entity.ai.SquadRelations;
 import org.liziyowo.mineclash.unit.ClashUnit;
@@ -51,7 +52,17 @@ public abstract class ClashMob extends PathfinderMob implements GeoEntity, Clash
         goalSelector.addGoal(2,new LookAtPlayerGoal(this, Player.class, 6.0F));
         goalSelector.addGoal(3,new RandomStrollGoal(this,1.0D));
         goalSelector.addGoal(4,new RandomLookAroundGoal(this));
-        targetSelector.addGoal(0, new HurtByTargetGoal(this));
+        // Cards retaliate through the shared selector. A separate vanilla target goal
+        // would overwrite orders and clear a valid lock again when that goal stops.
+        targetSelector.addGoal(0, new HurtByTargetGoal(this) {
+            @Override public boolean canUse() {
+                return !CardTargeting.controlled(ClashMob.this) && super.canUse();
+            }
+
+            @Override public boolean canContinueToUse() {
+                return !CardTargeting.controlled(ClashMob.this) && super.canContinueToUse();
+            }
+        });
         this.registerCustomGoals();
         super.registerGoals();
     }
