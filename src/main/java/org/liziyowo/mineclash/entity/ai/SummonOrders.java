@@ -9,6 +9,7 @@ import org.liziyowo.mineclash.util.TargetUtils;
 import org.liziyowo.mineclash.util.TeamUtils;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * 这里只选目标。走位归攻击和跟随 Goal 管理。
@@ -21,6 +22,13 @@ public final class SummonOrders {
     private static final int AVENGE_TICKS = 100;
 
     private SummonOrders() {}
+
+    private static volatile Predicate<LivingEntity> combatants = unit -> false;
+
+    /** Optional provider identity, not permission to attack. The team, state and reach checks still apply. */
+    public static void partnerCombatants(Predicate<LivingEntity> test) {
+        combatants = java.util.Objects.requireNonNull(test);
+    }
 
     public static final class Watch {
         private UUID target;
@@ -81,10 +89,10 @@ public final class SummonOrders {
                 && self.canAttack(candidate);
     }
 
-    /** 无仇恨的和平生物（按刷怪类别判断），不主动打。 */
+    /** Spawn categories alone do not determine whether a summoned troop is a civilian. */
     private static boolean isPeaceful(LivingEntity entity) {
         return switch (entity.getType().getCategory()) {
-            case CREATURE, WATER_CREATURE, AMBIENT, WATER_AMBIENT -> true;
+            case CREATURE, WATER_CREATURE, AMBIENT, WATER_AMBIENT -> !combatants.test(entity);
             default -> false;
         };
     }
