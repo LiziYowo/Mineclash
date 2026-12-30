@@ -17,7 +17,7 @@ import static org.liziyowo.mineclash.client.card.CardPaint.*;
 /** A world-space deploy mode still needs the actual held item, experience and food to be legible. */
 public final class CardHud {
     private static final float[] lift = new float[CardDeckRules.MAX_CARD_SLOTS];
-    private static float progress, displayedElixir, partial;
+    private static float progress, displayedElixir, partial, scale;
     private static int shift, width, fullHeight, slots, pitch, faceW, faceH;
     private static boolean vitals;
 
@@ -44,205 +44,236 @@ public final class CardHud {
         boolean active = ClientCardState.isActive();
         if (!active && progress == 0) return;
         slots = Math.clamp(CardDeckRules.cardSlots(mc.player), 1, lift.length);
-        pitch = Math.max(14, Math.min(Math.min(42, g.guiHeight()/7+1), (g.guiWidth()-16)/slots));
-        faceW = pitch-5;
+        pitch = Math.min(42,378/slots);
+        faceW = pitch-6;
         faceH = Math.round(faceW*1.23f);
-        width = pitch*slots+12;
-        fullHeight = faceH+35;
+        width = pitch*slots+16;
+        fullHeight = faceH+47;
+        scale=handScale(g.guiWidth(),g.guiHeight(),width,fullHeight,mc.getWindow().getGuiScale(),
+                org.liziyowo.mineclash.CRConfig.HAND_SCALE.get());
         float dt = Mth.clamp(clock.getRealtimeDeltaTicks(),.01f,2f);
         float target = (float)ClientCardState.elixir();
         if (progress == 0 || displayedElixir > target || target - displayedElixir > 1) displayedElixir = target;
         else displayedElixir = Mth.lerp(1-(float)Math.exp(-.82*dt),displayedElixir,target);
         progress = Mth.clamp(progress+(active?.29f:-.37f)*dt,0f,1f);
-        shift = Math.round(fullHeight*(1-(float)Math.pow(1-progress,3)));
+        shift = Math.round(fullHeight*scale*(1-(float)Math.pow(1-progress,3)));
         if (progress==0) shift=0;
         vitals = mc.gameMode.canHurtPlayer();
         partial = clock.getGameTimeDeltaPartialTick(false);
         float easing=1-(float)Math.exp(-.87*dt);
         for (int i=0; i<slots; i++)
-            lift[i]=Mth.lerp(easing,lift[i],i==ClientCardState.selectedSlot()?1f:0f);
+            lift[i]=Mth.lerp(easing,lift[i],ClientCardState.cardsFocused() && i==ClientCardState.selectedSlot()?1f:0f);
+    }
+
+    // With auto GUI scale the same full-screen window can be 427 or 960 logical units wide.
+    // Cap the screen footprint, then land atlas texels on an even submultiple of a screen pixel.
+    static float handScale(int screenWidth,int screenHeight,int stripWidth,int stripHeight,double guiScale,double multiplier) {
+        double w=Math.clamp(screenWidth*.62,252,348);
+        double h=Math.clamp(screenHeight*.235,57,81);
+        double ideal=Math.min(w/stripWidth,h/stripHeight)*multiplier;
+        double max=Math.min((screenWidth-8.)/stripWidth,Math.max(64,screenHeight*.30)/stripHeight);
+        double grid=Math.max(2,guiScale*2);
+        double rounded=Math.round(ideal*grid)/grid;
+        double result=(Math.abs(rounded-ideal)>.044?ideal:rounded);
+        double widthLimit=screenWidth*.8/stripWidth*multiplier;
+        return (float)Math.min(max,Math.max(.52,Math.min(widthLimit,result)));
     }
 
     public static void render(GuiGraphics g, DeltaTracker clock) {
         if (!isVisible()) return;
-        Minecraft mc = Minecraft.getInstance();
+        Minecraft mc=Minecraft.getInstance();
         if (mc.player==null) return;
-        int left=(g.guiWidth()-width)/2, top=g.guiHeight()-shift;
+        int left = 0, top = 0, bottom = fullHeight;
+        int y=g.guiHeight()-shift;
+        if (ClientCardState.itemsFocused()) {
+            int x=g.guiWidth()/2-91+mc.player.getInventory().selected*20;
+            begin();
+            edge(g,BRASS,x-2,y-24,25,25);
+        }
+        drawWings(g,g.guiWidth()/2,y);
+        g.pose().pushPose();
+        g.pose().translate((g.guiWidth()-width*scale)*.5f,y,0);
+        g.pose().scale(scale,scale,1);
         begin();
-        drawWings(g,left,top);
-        frame(g,STEEL,left,top+5,width,fullHeight-6);
-        frame(g,WOOD,left+3,top+8,width-6,faceH+7);
-        tiles(g,true,left+7,top+12,width-14,faceH-1);
-        for (int i=0;i<slots;i++) if (i!=ClientCardState.selectedSlot()) slot(g,left,top,i);
+        // Just the sill behind the portraits. The gaps are transparent to the world.
+        strip(g,left,bottom-34,width,10,128,256,20,10);
+        strip(g,left+1,bottom-24,width-2,22,0,256,44,13);
+        for (int i=0; i<slots; i++) {
+            if (i!=ClientCardState.selectedSlot()) slot(g,left,top,i);
+        }
         slot(g,left,top,ClientCardState.selectedSlot());
-        drawMeters(g,left+7,top+fullHeight-12,width-14);
+        drawMeters(g,left+10,bottom-13,width-20);
+        g.pose().popPose();
         RenderSystem.setShaderColor(1,1,1,1);
         RenderSystem.disableBlend();
     }
 
-    private static void drawWings(GuiGraphics g,int left,int top) {
-        int wing=width/2-120;
-        if (wing<36) return;
-        var mc=Minecraft.getInstance();
-        int y=top-17;
-        frame(g,SLATE,left+4,y,wing,18);
-        icon(g,BOOK,left+7,y+1,15);
-        String hotkey=CardClientEvents.CARD_MODE.getTranslatedKeyMessage().getString();
-        String cue=wing<55?hotkey:text("hold",hotkey).getString();
-        centered(g,cue,left+13+wing/2,y+9,wing-22,WHITE);
+    private static void drawWings(GuiGraphics g,int center,int top) {
+        int wing = Math.min(78,center-120);
+        if (wing < 24) return;
+        int cy = top - 9;
+        String hotkey = CardClientEvents.CARD_MODE.getTranslatedKeyMessage().getString();
+        boolean pressing=CardClientEvents.holdProgress()>.2f;
+        String cue=pressing?text("hold",hotkey).getString():text(ClientCardState.itemsFocused()?"bar.hotbar":"bar.hand").getString();
+        if (pressing && wing<43) cue=hotkey;
+        int amount = Math.min(wing,Math.max(33,Minecraft.getInstance().font.width(cue)+30));
+        int start = center-116-amount;
+        begin();
+        strip(g,start,cy-7,amount,15,128,280,28,12);
+        icon(g,pressing?BOOK:ClientCardState.itemsFocused()?CHEST:CARDS,start+4,cy-7,14);
+        label(g,cue,start+amount/2f+8,cy,amount-23,1f,WHITE,0xff101b2b,false);
         float hold=CardClientEvents.holdProgress();
-        if (hold>0) g.fill(left+8,y+15,left+8+(int)((wing-8)*hold),y+16,GOLD_TEXT);
-        int end=left+width-4;
+        if (hold>0) g.fill(start+5,cy+7,start+5+(int)((amount-10)*hold),cy+8,GOLD_TEXT);
+
         ResourceLocation id=ClientCardState.selectedCard();
         if (id==null) return;
-        CardPlay play=ClientCardState.play(ClientCardState.selectedSlot());
-        String label=play!=null && play.skill()?text("ability").getString():name(play!=null?play.face():id).getString();
-        if (play!=null && !play.skill()) {
-            int count=0;
-            for (var group:play.groups()) count+=group.count();
-            if (play.groups().size()==2 && play.groups().getFirst().count()==1) label+=" +"+(count-1);
-            else if (count>1) label+=" ×"+count;
-        }
+        // A troop's composition is communicated by the world preview, never appended to its name.
+        String title=name(id).getString();
+        int span=Math.min(wing,Math.max(34,Minecraft.getInstance().font.width(title)+16));
+        int end=center+116+span;
         begin();
-        frame(g,SLATE,end-wing,y,wing,18);
-        centered(g,label,end-wing/2,y+9,wing-8,GOLD_TEXT);
+        strip(g,end-span,cy-7,span,15,128,280,28,12);
+        label(g,title,end-span/2f,cy,span-8,1f,ClientCardState.itemsFocused()?MUTED:0xffffe4a3,0xff261a19,false);
     }
 
     private static void slot(GuiGraphics g,int left,int top,int slot) {
         if (slot<0 || slot>=slots) return;
-        boolean selected=slot==ClientCardState.selectedSlot();
-        int cx=left+6+slot*pitch+pitch/2;
-        int x=cx-faceW/2, y=top+11-Math.round(lift[slot]*7);
+        var player = Minecraft.getInstance().player;
+        boolean selected = ClientCardState.cardsFocused() && slot==ClientCardState.selectedSlot();
+        int cx = left+8+slot*pitch+pitch/2;
+        int x = cx-faceW/2;
+        int y = top+14-Math.round(lift[slot]*8);
         if (selected) {
             x+=Math.round((float)Math.sin(ClientCardState.failed()*12)*2*ClientCardState.failed());
             y+=Math.round(ClientCardState.played()*4);
         }
-        int emblem=emblem(CardDeckRules.slotType(Minecraft.getInstance().player,slot));
-        begin();
+        int base=y+faceH;
+        int emblem=emblem(CardDeckRules.slotType(player,slot));
         var deck=ClientCardState.deck();
+        begin();
         if (slot>=deck.size()) {
-            frame(g,SOCKET,x-1,y-1,faceW+2,faceH+2);
-            icon(g,emblem<0?PLUS:emblem,cx-6,y+faceH/2-6,12);
-            if (slot==deck.size() && deck.isEmpty())
-                centered(g,CardClientEvents.CARD_MODE.getTranslatedKeyMessage().getString(),cx,y+faceH-7,faceW-4,MUTED);
+            g.fill(x+2,y+1,x+faceW-2,base-1,0x64060f1b);
+            begin();
+            RenderSystem.setShaderColor(1,1,1,.66f);
+            edge(g,EMPTY_SLOT,x,y,faceW,faceH);
+            icon(g,emblem<0?PLUS:emblem,cx-7,y+faceH/2-7,14);
+            keycap(g,cx,base+1,12,0,slot+1);
             return;
         }
         var id=deck.get(slot);
         var d=CardDefinitions.cardOrNull(id);
         if (d==null) return;
         CardPlay action=ClientCardState.play(slot);
-        int cost=action==null ? d.elixirCost():action.cost();
-        boolean enough=action!=null && ClientCardState.elixir()+1e-5>=cost;
-        boolean ready=action!=null&&action.charged();
-        boolean canCharge=emblem>=0 && action!=null && action.eligible(Minecraft.getInstance().player,slot);
-        if (selected) frame(g,GOLD,x-3,y-3,faceW+6,faceH+6);
-        else if (ready) frame(g,VIOLET,x-2,y-2,faceW+4,faceH+4);
-        else {
-            g.fill(x+1,y+1,x+faceW,y+faceH+2,0xa0060b14);
-            begin();
-        }
+        int charge=action==null ? d.elixirCost():action.cost();
+        boolean enough=action!=null && ClientCardState.elixir()+1e-5>=charge;
+        boolean ready=action!=null && action.charged();
+        boolean canCharge=action!=null && action.eligible(player,slot);
+        int cd=ClientCardState.cooldownRemaining(id);
+        float fraction=Mth.clamp((cd-partial)/Math.max(1f,d.cooldownTicks()),0,1);
+        if (selected || ready) edge(g,selected?BRASS:AMETHYST,x-3,y-3,faceW+6,faceH+6);
+        if (ClientCardState.itemsFocused()) RenderSystem.setShaderColor(.76f,.78f,.82f,1);
+        else if (!enough || cd>0) RenderSystem.setShaderColor(.53f,.56f,.66f,1);
         face(g,id,ready,x,y,faceW,faceH);
         if (action!=null && action.mirror()) {
-            int insetW=Math.round(faceW*.59f), insetH=Math.round(faceH*.58f);
-            begin();
-            face(g,action.face(),action.evolved(),cx-insetW/2,y+(faceH-insetH)/2,insetW,insetH);
-        }
-        int cooldown=ClientCardState.cooldownRemaining(id);
-        float cd=Mth.clamp((cooldown-partial)/Math.max(1f,d.cooldownTicks()),0,1);
-        if (!enough || cd>0f) {
-            int until = enough?Math.max(1,Math.round(faceH*cd)):faceH;
-            g.fill(x,y,x+faceW,y+until,0x9e0b1527);
-            if (cd>0) g.fill(x+1,y+until-1,x+faceW-1,y+until,0xb3bfe5ff);
+            int iw=Math.round(faceW*.59f), ih=Math.round(faceH*.58f);
+            face(g,action.face(),action.evolved(),cx-iw/2,y+(faceH-ih)/2,iw,ih);
         }
         begin();
-        cost(g,x-3,y-3,pitch>=38?15:13,action==null&&HandPartner.mirror(id)?-1:cost,enough);
+        if (cd>0) {
+            g.fill(x+1,base-6,x+faceW-1,base-3,0xda0d1531);
+            g.fill(x+2,base-5,x+2+Math.round((faceW-4)*(1-fraction)),base-4,0xff94ecff);
+        }
+        cost(g,x-5,y-5,pitch>=38?18:15,action==null && HandPartner.mirror(id)?-1:charge,enough);
         begin();
-        if (emblem>=0) icon(g,emblem,x+faceW-10,y-3,13);
-        if (action!=null && action.skill()) icon(g,SWORD,x+faceW-14,y+faceH-14,14);
-        g.fill(x+1,y+faceH-10,x+11,y+faceH,selected?0xeb7e3d10:0xe60e192b);
-        centered(g,Integer.toString(slot+1),x+6,y+faceH-5,9,WHITE);
+        if (emblem>=0) icon(g,emblem,x+faceW-9,y-3,12);
+        if (action!=null && action.skill()) icon(g,SWORD,x+faceW-13,base-13,13);
+        keycap(g,cx,base+1,13,selected?1:0,slot+1);
         if (canCharge) {
             int n=d.evolution().get().cycles(), done=ClientCardState.evolutionCycles(id);
-            int step=Math.max(1,Math.min(7,(faceW-12)/n));
-            int start=x+faceW-1-n*step;
+            int spacing=Math.max(1,Math.min(5,(faceW-14)/Math.max(1,n)));
+            begin();
             for (int i=0;i<n;i++) {
-                int bx=start+i*step;
-                g.fill(bx,y+faceH-5,bx+step,y+faceH,0xff251238);
-                g.fill(bx,y+faceH-4,bx+Math.max(1,step-1),y+faceH-1,i<done?0xffff87f7:0xff744d87);
+                int side=(i&1)==0?-1:1;
+                int dx=side*(10+(i/2)*spacing);
+                icon(g,i<done?CYCLE_FULL:CYCLE_EMPTY,cx+dx-3,base-4,6);
             }
-        }
-        if (selected) {
-            g.fill(cx-5,y+faceH+2,cx+5,y+faceH+4,0xffffc956);
-            g.fill(cx-3,y+faceH+4,cx+3,y+faceH+5,0xffffed98);
         }
     }
 
     private static void drawMeters(GuiGraphics g,int x,int cy,int w) {
-        var p=Minecraft.getInstance().player;
-        int middle=vitals ? ((w-32)*45/100)/10*10 : Math.min(200,w-40);
-        int side=(w-middle-16)/2;
-        int mid=x+side;
-        if (vitals) {
-            float hp=Math.max(0,p.getHealth()), max=Math.max(1,p.getMaxHealth());
-            boolean poison=p.hasEffect(MobEffects.POISON), wither=p.hasEffect(MobEffects.WITHER);
-            int hpColor=poison?0xff92c33e:wither?0xff9965a2:p.isFullyFrozen()?0xff76cef8:0xffea4249;
-            int shine=poison?0xffd6ee83:wither?0xffddafff:p.isFullyFrozen()?0xffcbf5ff:0xffff9296;
-            int food=p.getFoodData().getFoodLevel();
-            int absorb=Mth.ceil(p.getAbsorptionAmount());
-            boolean armor=compactMeters() && p.getArmorValue()>0;
-            boolean air=compactMeters() && (p.isUnderWater() || p.getAirSupply()<p.getMaxAirSupply());
-            int lifeW=side-22-(armor?19:0), foodW=side-22-(air?19:0);
-            fillGauge(g,x+12,cy-4,lifeW,hp/max,hpColor,shine);
-            if (absorb>0) g.fill(x+13,cy+4,x+13+Math.round((lifeW-2)*Math.min(absorb/max,1f)),cy+5,0xffffd24c);
-            String hpText=Integer.toString(Mth.ceil(hp))+(absorb>0?"+"+absorb:"");
-            centered(g,hpText,x+12+lifeW/2,cy,lifeW-3,absorb>0?GOLD_TEXT:WHITE);
-            int rx=x+w-14-foodW;
-            boolean hunger=p.hasEffect(MobEffects.HUNGER);
-            fillGauge(g,rx,cy-4,foodW,food/20f,hunger?0xff889534:0xffdc7627,hunger?0xffe8ed7a:0xffffc15a);
-            centered(g,String.valueOf(food),rx+foodW/2,cy,foodW-3,WHITE);
-            begin();
-            icon(g,HEART,x-1,cy-7,16);
-            icon(g,FOOD,x+w-16,cy-8,16);
-            if (armor) {
-                int ax=x+side-25;
-                icon(g,ARMOR,ax-1,cy-8,17);
-                String value=Integer.toString(p.getArmorValue());
-                var font=Minecraft.getInstance().font;
-                g.drawString(font,value,ax+7-font.width(value)/2,cy-4,0xff162746,false);
-            }
-            if (air) {
-                int seconds=Mth.ceil(Math.max(0,p.getAirSupply())/20f);
-                begin();
-                icon(g,BUBBLE,rx-19,cy-8,16);
-                centered(g,Integer.toString(seconds),rx-11,cy+1,13,seconds<=3?0xffffaca4:WHITE);
-            }
-        }
-        int left=mid+15, barY=cy-5;
-        g.fill(left-2,barY-1,left+middle+1,barY+11,0xff080917);
-        for (int i=0;i<CardCollection.ELIXIR_MAX;i++) {
-            int bx=left+i*middle/10, bw=middle/10-1;
-            g.fill(bx,barY,bx+bw,barY+10,0xff3e264e);
-            int end=bx+Math.round(Mth.clamp(displayedElixir-i,0,1)*bw);
-            if (end<=bx) continue;
-            g.fill(bx,barY,end,barY+10,0xff9727ae);
-            g.fill(bx,barY,end,barY+8,0xffd839d1);
-            g.fill(bx,barY+1,end,barY+3,0xffff9def);
-        }
+        int max=CardCollection.ELIXIR_MAX;
+        int segment=vitals?Math.clamp((w-184)/max,8,16):Math.min(20,(w-23)/max);
+        int meter=segment*max;
+        int l=x+(w-meter-19)/2;
+        if (vitals) drawVitals(g,x,cy,w,l-x-5);
+
+        // The liquid within each cell uses its own cropped UV. A fractional refill
+        // never stretches the bright edge of the previous cell into the next one.
+        int start=l+17, y=cy-4;
+        g.fill(start-3,y-2,start+meter+2,y+11,0xff080c19);
+        g.fill(start-1,y-1,start+meter+1,y,0xff674785);
+        g.fill(start-1,y+9,start+meter+1,y+10,0xff534469);
         begin();
-        cost(g,mid-3,cy-10,20,(int)(ClientCardState.elixir()+1e-5),true);
+        for (int i=0;i<max;i++) {
+            int bx=start+i*segment, bw=segment-1;
+            slice(g,bx,y,bw,9,416,256,32,16);
+            int pixels=Math.round(Mth.clamp(displayedElixir-i,0,1)*bw);
+            if (pixels>0) slice(g,bx,y,pixels,9,384,256,Math.max(1,Math.round(32f*pixels/bw)),16);
+        }
+        cost(g,l-2,cy-11,20,(int)(ClientCardState.elixir()+1e-5),true);
     }
 
-    private static void fillGauge(GuiGraphics g,int x,int y,int w,float ratio,int color,int shine) {
-        g.fill(x-2,y-1,x+w+1,y+10,0xff081120);
-        g.fill(x,y,x+w,y+9,0xff3d394a);
-        int end=x+Math.round(w*Mth.clamp(ratio,0,1));
-        if (end>x) {
-            g.fill(x,y,end,y+9,color);
-            g.fill(x,y+1,end,y+3,shine);
+    private static void drawVitals(GuiGraphics g,int x,int cy,int w,int side) {
+        var p=Minecraft.getInstance().player;
+        float hp=Math.max(0,p.getHealth()), max=Math.max(1,p.getMaxHealth());
+        int food=p.getFoodData().getFoodLevel(), extra=Mth.ceil(p.getAbsorptionAmount());
+        boolean armor=compactMeters() && p.getArmorValue()>0;
+        boolean air=compactMeters() && (p.isUnderWater() || p.getAirSupply()<p.getMaxAirSupply());
+        int hpWidth=side-(armor?18:0);
+        int mealWidth=side-(air?18:0);
+        String life=Integer.toString(Mth.ceil(hp))+(extra>0?"+"+extra:"");
+        int valueWidth=Math.min(Math.max(15,Minecraft.getInstance().font.width(life)+4),hpWidth-35);
+        int hpTint=p.hasEffect(MobEffects.POISON)?0xffb8dc47:p.hasEffect(MobEffects.WITHER)?0xff9465ca:
+                p.isFullyFrozen()?0xff56c9ff:0xffee454d;
+        pips(g,x,cy,hpWidth-valueWidth,HEART,hp/max,hpTint,false);
+        label(g,life,x+hpWidth-valueWidth/2f+1,cy,valueWidth-2,1f,
+                extra>0?GOLD_TEXT:WHITE,0xff0b1426,false);
+        int rx=x+w;
+        pips(g,rx-mealWidth+16,cy,mealWidth-16,FOOD,food/20f,
+                p.hasEffect(MobEffects.HUNGER)?0xffa8b94e:0xffdf8841,true);
+        label(g,Integer.toString(food),rx-mealWidth+7,cy,14,1f,WHITE,0xff0b1426,false);
+        if (armor) {
+            begin();
+            icon(g,ARMOR,x+side-16,cy-8,16);
+            label(g,Integer.toString(p.getArmorValue()),x+side-8,cy,12,.9f,WHITE,0xff233558,false);
         }
-        for (int i=1;i<10;i++) {
-            int cut=x+i*w/10;
-            g.fill(cut,y,cut+1,y+9,0x51091c29);
+        if (air) {
+            int seconds=Mth.ceil(Math.max(0,p.getAirSupply())/20f);
+            begin();
+            icon(g,BUBBLE,rx-side,cy-8,16);
+            label(g,Integer.toString(seconds),rx-side+8,cy,12,.9f,
+                    seconds<=3?0xffffaaa4:WHITE,0xff1d3455,false);
+        }
+    }
+
+    private static void pips(GuiGraphics g,int x,int cy,int span,int sprite,float amount,int tint,boolean backwards) {
+        final int count=10;
+        int size=Math.clamp(span/count+1,6,11);
+        int v=cy-size/2;
+        begin();
+        for (int i=0;i<count;i++) {
+            int ix=x+Math.round((span-size)*i/(float)(count-1));
+            int step=backwards?count-1-i:i;
+            float fill=Mth.clamp(amount*count-step,0,1);
+            if (fill<1) slice(g,ix,v,size,size,sprite==HEART?192:224,384,32,32);
+            if (fill<=0) continue;
+            int pixels=Math.clamp(Math.round(fill*size),1,size);
+            boolean tinted=(sprite==HEART && tint!=0xffee454d) || (sprite==FOOD && tint!=0xffdf8841);
+            if (tinted) RenderSystem.setShaderColor((tint>>16&255)/255f,(tint>>8&255)/255f,(tint&255)/255f,1);
+            int source=Math.round(32f*pixels/size);
+            int u=tinted ? (sprite==HEART?256:288) : sprite*32;
+            slice(g,ix+(backwards?size-pixels:0),v,pixels,size,u+(backwards?32-source:0),tinted?384:64,source,32);
+            if (tinted) RenderSystem.setShaderColor(1,1,1,1);
         }
     }
 }

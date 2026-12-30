@@ -20,6 +20,7 @@ public final class ClientCardState {
     private static int selectedSlot;
     private static int deckRevision;
     private static boolean active;
+    private static boolean items;
     private static ResourceLocation lastPlay;
     private static ResourceLocation pending;
     private static int pendingAge;
@@ -163,9 +164,9 @@ public final class ClientCardState {
         if (id==null || player==null) return false;
         if (id.equals(pending)) return true;
         if (id.equals(deployed)) {
-            if (Math.abs(net.minecraft.util.Mth.wrapDegrees(player.getYRot()-deployedYaw))<1.4f
-                    && Math.abs(player.getXRot()-deployedPitch)<1.4f
-                    && player.position().distanceToSqr(deployedFrom)<.08) return true;
+            if (Math.abs(net.minecraft.util.Mth.wrapDegrees(player.getYRot()-deployedYaw))<.14f
+                    && Math.abs(player.getXRot()-deployedPitch)<.14f
+                    && player.position().distanceToSqr(deployedFrom)<.0025) return true;
             deployed=null;
         }
         return false;
@@ -207,21 +208,26 @@ public final class ClientCardState {
         return selectedSlot >= 0 && selectedSlot < deck.size() ? deck.get(selectedSlot) : null;
     }
 
-    /** The selected card survives closing the hand. It never changes the hotbar selection. */
+    /** The two selections are independent. Only focus determines where input is routed. */
+    public static boolean cardsFocused() { return active && !items; }
+    public static boolean itemsFocused() { return active && items; }
+
     public static void toggle() {
-        if (active) {
-            setActive(false);
-            return;
-        }
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.player.isSpectator()) return;
-        active = true;
-        clampSelected();
+        Minecraft game=Minecraft.getInstance();
+        if (game.player==null || game.player.isSpectator()) return;
+        if (!active) setActive(true);
+        else focusItems(!items);
+    }
+
+    static void focusItems(boolean value) {
+        items=active && value;
+        deployed=null;
     }
 
     public static void setActive(boolean value) {
-        active = value;
-        if (!active) deployed=null;
+        active=value;
+        items=false;
+        deployed=null;
         if (value) clampSelected();
     }
 
@@ -246,7 +252,7 @@ public final class ClientCardState {
         unlocked = Set.of();
         deckRevision++;
         selectedSlot = 0;
-        active = false;
+        active = items = false;
         hasSnapshots = false;
         levels = Map.of();
         ranksVersion++;

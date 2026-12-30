@@ -21,6 +21,8 @@ import org.liziyowo.mineclash.card.CardRarityDefinition;
 import org.liziyowo.mineclash.card.CardSummonEffect;
 import org.liziyowo.mineclash.card.CardSlotType;
 import org.liziyowo.mineclash.card.LocalOffset;
+import org.liziyowo.mineclash.card.CardPlacement;
+import net.minecraft.world.phys.Vec3;
 import org.liziyowo.mineclash.entity.health.HealthLayer;
 import org.liziyowo.mineclash.entity.health.HealthLayerDefinition;
 import org.liziyowo.mineclash.entity.health.HealthLayers;
@@ -220,6 +222,19 @@ public final class RegressionChecks {
     }
 
     private static void deployments() {
+        Vec3 pointer=new Vec3(-.375,70.5,2.78125);
+        for (float heading:new float[]{0,37.75f,90,-90,180,-179.88f}) {
+            Vec3 original=CardPlacement.horizontal(pointer,heading,LocalOffset.ZERO);
+            check(original.equals(pointer),"card center preserves hit fractions, including negative coordinates");
+            var offset=new LocalOffset(1.25f,-.75f);
+            var first=CardPlacement.horizontal(pointer,heading,offset);
+            var last=CardPlacement.horizontal(pointer.add(.028,0,-.013),heading,offset);
+            close(last.x-first.x,.028,"fractional drag x");
+            close(last.z-first.z,-.013,"fractional drag z");
+            close(first.y,70.5,"fractional height");
+            close(first.distanceToSqr(pointer),2.125,"rotation preserves radius");
+        }
+
         CardDefinition single = CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
                 "{\"unit\":\"mineclash:barbarian\",\"rarity\":\"mineclash:common\"}")).result().orElseThrow();
         check(single.deployment().size() == 1, "legacy card defaults to one deployment group");

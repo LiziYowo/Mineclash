@@ -23,12 +23,26 @@ public final class HandPartner {
     private HandPartner() {}
     private static final Map<ResourceLocation, Entry> ENTRIES = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, Map<ResourceLocation, ResourceLocation>> ART = new ConcurrentHashMap<>();
+    private static final Map<ResourceLocation, Projection> PROJECTIONS = new ConcurrentHashMap<>();
     private static volatile List<ResourceLocation> starter = List.of();
     private static final ResourceLocation NORMAL = MineClash.prefix("normal");
     private static final ResourceLocation EVOLVED = MineClash.prefix("evolved");
 
+    // Optional extension to hand/v1. The partner can reuse both the sub-tick pointer ray and
+    // the collision solver without loading a MineClash class on its own. Each pair is
+    // [formation center, desired unit feet], preserving the partner's original geometry.
+    private static Map<String,Object> placement() {
+        return Map.of("aim", (BiFunction<Player,Float,Vec3>) CardPlacement::aim,
+                "ground",(BiFunction<LivingEntity,Vec3[],Vec3>) (unit,p) -> CardPlacement.ground(unit,p[0],p[1]),
+                "air",(BiFunction<LivingEntity,Vec3[],Vec3>) (unit,p) -> CardPlacement.air(unit,p[0],p[1]));
+    }
+
+    public record Projection(BiFunction<Player, Float, Vec3> aim,
+                             BiFunction<Player, Vec3, Function<List<LivingEntity>,List<Vec3>>> locate) {}
+
     public static Map<String,Object> capabilities() {
-        return Map.of("register", (Consumer<Map<String,?>>) HandPartner::register,
+        return Map.of("placement/v2",placement(),
+                "register", (Consumer<Map<String,?>>) HandPartner::register,
                 "art", (Consumer<Map<ResourceLocation,ResourceLocation>>) HandPartner::icons,
                 "starter", (Consumer<List<ResourceLocation>>) ids -> starter = List.copyOf(ids),
                 "balance", (ToDoubleFunction<ServerPlayer>) CardCollection::elixir,
@@ -65,6 +79,16 @@ public final class HandPartner {
                         BiFunction<Player,List<LivingEntity>,List<Vec3>> locate,
                         ToIntFunction<ServerPlayer> level) {
         public int cost(boolean sneak) { return sneak && skillCost>0 ? skillCost : definition.elixirCost(); }
+        public Vec3 target(Player p, float partial) {
+            var v=PROJECTIONS.get(id);
+            return v==null ? aim.apply(p) : v.aim.apply(p,partial);
+        }
+
+        public List<Vec3> seats(Player p, Vec3 at, List<LivingEntity> units) {
+            var v=PROJECTIONS.get(id);
+            return v==null ? locate.apply(p,units) : v.locate.apply(p,at).apply(units);
+        }
+
         public boolean cast(ServerPlayer player,CardPlay play) {
             var args = new CompoundTag();
             args.putBoolean("Evolved",play.charged());
@@ -105,6 +129,9 @@ public final class HandPartner {
                 (BiPredicate<ServerPlayer,CompoundTag>)data.get("cast"),(Function<Player,Vec3>)data.get("aim"),
                 (BiFunction<Player,List<LivingEntity>,List<Vec3>>)data.get("place"),
                 (ToIntFunction<ServerPlayer>)data.get("level"));
+        if (data.get("aimAt") instanceof BiFunction<?,?,?> aim && data.get("placeAt") instanceof BiFunction<?,?,?> seats)
+            PROJECTIONS.put(id,new Projection((BiFunction<Player,Float,Vec3>)aim,
+                    (BiFunction<Player,Vec3,Function<List<LivingEntity>,List<Vec3>>>)seats));
         if (ENTRIES.putIfAbsent(id,entry)!=null)throw new IllegalArgumentException("Duplicate card "+id);
     }
     public static void include(Map<ResourceLocation,CardDefinition> loaded) {

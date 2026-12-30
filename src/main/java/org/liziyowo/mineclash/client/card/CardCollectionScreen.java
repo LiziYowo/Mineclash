@@ -60,7 +60,7 @@ public final class CardCollectionScreen extends Screen {
         limit=CardDeckRules.cardSlots(minecraft.player);
         ui=new DeckLayout(width,height,limit);
         Box b=ui.search;
-        search=new EditBox(font,b.x()+17,b.cy()-4,Math.max(8,b.w()-22),11,text("search"));
+        search=new EditBox(font,b.x()+16,b.cy()-4,Math.max(8,b.w()-29),11,text("search"));
         search.setBordered(false);
         search.setMaxLength(72);
         search.setTextColor(WHITE);
@@ -244,14 +244,19 @@ public final class CardCollectionScreen extends Screen {
         frame(g,style,b.x(),b.y(),b.w(),b.h());
     }
 
-    private void button(GuiGraphics g,Box b,int style,int icon,String label,int mx,int my,String help) {
+    private void button(GuiGraphics g,Box b,int style,int symbol,String label,int mx,int my,String help) {
         boolean over=b.inside(mx,my);
-        box(g,b,over?AZURE:style);
-        if (icon>=0) {
-            int side=Math.min(b.h()-4,16);
-            icon(g,icon,b.cx()-side/2,b.cy()-side/2,side);
+        box(g,b,over && style==SLATE?AZURE:style);
+        int dy=over?-1:0;
+        int iconSize=Math.min(b.h()-5,15);
+        if (symbol>=0) {
+            int px=label==null?b.cx()-iconSize/2:b.x()+5;
+            icon(g,symbol,px,b.cy()-iconSize/2+dy,iconSize);
         }
-        if (label!=null) centered(g,label,b.cx(),b.cy(),b.w()-7,WHITE);
+        if (label!=null) {
+            int inset=symbol>=0?iconSize+4:0;
+            centered(g,label,b.cx()+inset/2,b.cy()+dy,b.w()-inset-7,WHITE);
+        }
         if (over && help!=null) tooltip(b,List.of(text(help)));
     }
 
@@ -262,21 +267,26 @@ public final class CardCollectionScreen extends Screen {
         scroll=Mth.lerp(1f-(float)Math.exp(-dt*22),scroll,destination);
         tip=null;
         Box p=ui.panel;
-        g.fillGradient(0,0,width,height,0x68020c1a,0xb4000712);
-        g.fill(p.x()+2,p.y()+3,p.right()-2,p.bottom()+1,0x62000913);
+        g.fillGradient(0,0,width,height,0x76020c1a,0xac000510);
+        g.fill(p.x()+3,p.y()+5,p.right()-2,p.bottom()+3,0x67000715);
         box(g,p,STEEL);
-        drawLibrary(g,mx,my,partial);
         drawDeck(g,mx,my,now);
+        drawLibrary(g,mx,my,partial);
+        begin();
+        bracket(g,p.x(),p.y(),0);
+        bracket(g,p.right(),p.y(),1);
+        bracket(g,p.right(),p.bottom(),2);
+        bracket(g,p.x(),p.bottom(),3);
         if (tip==null) hover=null;
         if (dragging && pressed!=null) {
             lifted(g,pressed.id,mx,my,ui.faceW,ui.faceH,evolution(pressed.id,slot(mx,my)));
         } else if (flying!=null) {
             float t=(now-flying.started)/245f;
-            if (t>=1f) flying=null;
+            if (t>=1f || flying.slot<0 || flying.slot>=limit) flying=null;
             else {
                 Box to=ui.slot(flying.slot);
                 float u=1-(1-t)*(1-t)*(1-t);
-                int x=(int)Mth.lerp(u,flying.x,to.cx()), y=(int)(Mth.lerp(u,flying.y,to.cy())-23*Math.sin(Math.PI*t));
+                int x=(int)Mth.lerp(u,flying.x,to.cx()), y=(int)(Mth.lerp(u,flying.y,to.cy())-16*Math.sin(Math.PI*t));
                 lifted(g,flying.id,x,y,ui.deckW,ui.deckH,evolution(flying.id,flying.slot));
             }
         } else if (notice!=null && now<noticeUntil) {
@@ -284,7 +294,7 @@ public final class CardCollectionScreen extends Screen {
             int w=Math.min(width-12,font.width(s)+22);
             frame(g,GOLD,(width-w)/2,ui.panel.bottom()-26,w,20);
             centered(g,s,width/2,ui.panel.bottom()-16,w-10,WHITE);
-        } else if (tip!=null && now-hoverTime>390) g.renderComponentTooltip(font,tip,mx,my);
+        } else if (tip!=null && now-hoverTime>470) g.renderComponentTooltip(font,tip,mx,my);
         RenderSystem.setShaderColor(1,1,1,1);
         RenderSystem.disableBlend();
     }
@@ -293,32 +303,65 @@ public final class CardCollectionScreen extends Screen {
         g.pose().pushPose();
         g.pose().translate(0,0,160);
         begin();
-        frame(g,GOLD,x-w/2-3,y-h/2-3,w+6,h+6);
+        edge(g,BRASS,x-w/2-3,y-h/2-3,w+6,h+6);
         face(g,id,evo,x-w/2,y-h/2,w,h);
+        CardDefinition card=definitions.get(id);
+        if (card!=null) cost(g,x-w/2-3,y-h/2-4,16,HandPartner.mirror(id)?-1:card.elixirCost(),true);
         g.pose().popPose();
     }
 
     private void drawLibrary(GuiGraphics g,int mx,int my,float partial) {
-        Box lib=ui.library, b=ui.search;
-        box(g,lib,SLATE);
-        tiles(g,false,lib.x()+4,lib.y()+4,lib.w()-8,lib.h()-8);
-        int cy=(lib.y()+b.y())/2+1;
-        int size=ui.small?17:23;
-        icon(g,CHEST,lib.x()+9,cy-size/2,size);
-        int x=lib.x()+size+14;
-        g.drawString(font,title,x,cy-4,GOLD_TEXT,true);
-        String count=source==0 && query.isBlank()?ownedCount+" / "+definitions.size():text("match_count",visible.size()).getString();
-        g.drawString(font,count,lib.right()-12-font.width(count),cy-4,MUTED,true);
+        Box lib=ui.library, b=ui.search, bar=ui.toolbar;
+        begin();
+        tiles(g,SLATE,lib.x(),lib.y(),lib.w(),lib.h());
+        tiles(g,STEEL,bar.x(),bar.y(),bar.w(),bar.h());
+        g.fill(bar.x(),bar.y(),bar.right(),bar.y()+1,0xff786450);
+        g.fill(bar.x(),bar.y()+1,bar.right(),bar.y()+2,0xff7289a0);
+        g.fill(bar.x(),bar.bottom()-2,bar.right(),bar.bottom()-1,0xff102643);
+        g.fill(bar.x(),bar.bottom()-1,bar.right(),bar.bottom(),0xff28577a);
+        int cy=bar.cy(), size=ui.small?16:23;
+        begin();
+        slice(g,bar.x()+6,cy-size/2,size,size,304,256,48,48);
+        int tx=bar.x()+size+8;
+        int count=source==0 && query.isBlank()?ownedCount:visible.size();
+        String amount=source==0 && query.isBlank()?count+"/"+definitions.size():String.valueOf(count);
+        int section=ui.source.x()-tx;
+        int labelWidth=section-(ui.small?27:32)-2;
+        label(g,title.getString(),tx+labelWidth/2f,cy,labelWidth,ui.small?.95f:1.15f,WHITE,0,true);
+        label(g,amount,ui.source.x()-(ui.small?15:18),cy,ui.small?24:29,.93f,0xffbddaf2,0,false);
+        if (ui.tabs(sources.size())) {
+            box(g,ui.source,SOCKET);
+            for (int i=0;i<sources.size();i++) {
+                Box t=ui.tab(i);
+                boolean hot=t.inside(mx,my);
+                if (source==i || hot) box(g,t,source==i?AZURE:SLATE);
+                String name=i==0?text("all.short").getString():mod(sources.get(i));
+                if (!ui.wide && i>0) name=switch(sources.get(i)) {
+                    case "mineclash" -> "MC";
+                    case "clashspell", "royalespells" -> "CS";
+                    default -> name;
+                };
+                if (!ui.wide && i>0 && hot) tooltip(t,List.of(Component.literal(mod(sources.get(i)))));
+                centered(g,name,t.cx(),t.cy(),t.w()-7,source==i?WHITE:0xffc3d8ef);
+                if (source==i) g.fill(t.x()+6,t.bottom()-3,t.right()-6,t.bottom()-2,0xffffd171);
+            }
+        } else {
+            button(g,ui.source,source==0?SLATE:AZURE,-1,
+                    source==0?text("all").getString():mod(sources.get(source)),mx,my,"filter");
+        }
         box(g,b,search.isFocused()?AZURE:SOCKET);
-        icon(g,SEARCH,b.x()+3,b.cy()-6,12);
+        int loupe=ui.small?10:12;
+        icon(g,SEARCH,b.x()+3,b.cy()-loupe/2,loupe);
         search.render(g,mx,my,partial);
-        button(g,ui.source,source==0?SLATE:VIOLET,-1,source==0?text("all").getString():mod(sources.get(source)),mx,my,"filter");
+        if (!query.isEmpty()) {
+            begin();
+            icon(g,CLOSE,b.right()-12,b.cy()-4,9);
+        }
         button(g,ui.sort,SLATE,-1,text("sort."+order.name().toLowerCase(Locale.ROOT)).getString(),mx,my,"sort");
         box(g,ui.direction,ui.direction.inside(mx,my)?AZURE:SLATE);
-        int a=ui.direction.cx(), c=ui.direction.cy();
         g.pose().pushPose();
-        g.pose().translate(a,c,0);
-        if (reverse) g.pose().scale(1,-1,1);
+        g.pose().translate(ui.direction.cx(),ui.direction.cy(),0);
+        if (reverse) g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(180));
         icon(g,ARROW,-6,-6,12);
         g.pose().popPose();
         if (ui.direction.inside(mx,my)) tooltip(ui.direction,List.of(text(reverse?"sort.descending":"sort.ascending")));
@@ -336,11 +379,12 @@ public final class CardCollectionScreen extends Screen {
         int overflow=ui.overflow(visible.size());
         if (overflow>0) {
             int knob=knob(), top=well.y()+Math.round(scroll/overflow*(well.h()-knob));
-            int sx=well.right()+2;
-            g.fill(sx,well.y(),sx+4,well.bottom(),0xc2061020);
-            g.fill(sx,top,sx+4,top+knob,0xff977043);
-            g.fill(sx,top,sx+3,top+knob-1,GOLD_TEXT);
-            g.fill(sx,top,sx+1,top+knob-1,0xffffedaa);
+            int sx=well.right()+1;
+            g.fill(sx,well.y()+1,sx+4,well.bottom()-1,0xdb09172b);
+            g.fill(sx,top,sx+4,top+knob,0xff425271);
+            g.fill(sx,top+1,sx+3,top+knob-1,0xff91b1cc);
+            g.fill(sx,top+1,sx+1,top+knob-2,0xffcee3f5);
+            for (int i=-1;i<=1;i++) g.fill(sx,top+knob/2+2*i,sx+3,top+knob/2+2*i+1,0xff465c76);
         }
     }
 
@@ -354,97 +398,126 @@ public final class CardCollectionScreen extends Screen {
         var d=definitions.get(id);
         boolean available=owned.contains(id);
         int in=draft.indexOf(id);
-        int w=ui.faceW, h=ui.faceH;
-        int x=b.cx()-w/2,y=b.y()+Math.max(4,(b.h()-h-8)/2);
-        boolean hot=over||i==focused||replacing!=null && replacing.id.equals(id);
+        int w=ui.faceW,h=ui.faceH;
+        int x=b.cx()-w/2;
+        boolean hot=over || i==focused || replacing!=null && replacing.id.equals(id);
+        int y=b.y()+Math.max(6,(b.h()-h-7)/2)-(hot?2:0);
         begin();
-        if (hot) frame(g,GOLD,x-3,y-3,w+6,h+6);
-        else if (in>=0) frame(g,GREEN,x-2,y-2,w+4,h+4);
-        else g.fill(x+2,y+3,x+w-1,y+h+2,0x75000613);
-        begin();
+        if (hot) edge(g,BRASS,x-3,y-3,w+6,h+6);
+        else {
+            g.fill(x+2,y+4,x+w-1,y+h+2,0x72091629);
+            begin();
+        }
+        if (!available || dragging && pressed!=null && pressed.slot<0 && id.equals(pressed.id))
+            RenderSystem.setShaderColor(.42f,.48f,.61f,1f);
         face(g,id,false,x,y,w,h);
-        if (!available) {
-            g.fill(x,y,x+w,y+h,0x9b0a1125);
-            begin(); icon(g,LOCK,b.cx()-7,y+h/2-7,14);
-        }
         begin();
-        int badge=ui.small?13:16;
-        cost(g,x-4,y-3,badge,HandPartner.mirror(id)?-1:d.elixirCost(),available);
+        if (!available) icon(g,LOCK,b.cx()-7,y+h/2-7,14);
+        int badge=ui.small?16:18;
+        cost(g,x-4,y-4,badge,HandPartner.mirror(id)?-1:d.elixirCost(),available);
         begin();
-        if (d.evolution().isPresent()) icon(g,EVO,x+w-10,y-2,13);
-        if (in>=0) {
-            g.fill(x+w-12,y+h-11,x+w,y+h,0xf312553f);
-            begin(); icon(g,CHECK,x+w-11,y+h-10,10);
+        if (d.evolution().isPresent()) icon(g,EVO,x+w-9,y-2,12);
+        if (in>=0) icon(g,IN_DECK,x+w-12,y+h-11,14);
+        String caption=name(id).getString();
+        if (font.width(caption)>b.w()-4) {
+            int suffix=caption.lastIndexOf('（');
+            if (suffix<0) suffix=caption.lastIndexOf(" (");
+            if (suffix>0) caption=caption.substring(0,suffix);
         }
-        centered(g,name(id).getString(),b.cx(),y+h+8,b.w()-3,hot?GOLD_TEXT:WHITE);
+        centered(g,caption,b.cx(),y+h+8,b.w()-4,hot?GOLD_TEXT:0xfff0f7ff);
         if (over) cardTip(id,-1);
     }
 
     private void drawDeck(GuiGraphics g,int mx,int my,long now) {
-        Box rack=ui.rack;
-        box(g,rack,STEEL);
-        int cy=(ui.search.y()+rack.y())/2+1;
-        int size=ui.small?15:21;
-        icon(g,HERO,rack.x()+7,cy-size/2,size);
-        int tx=rack.x()+size+10;
-        if (replacing!=null || selected>=0) {
-            String prompt=(replacing!=null ? text("choose_slot") : text("choose_card",selected+1)).getString();
-            centered(g,prompt,(tx+ui.close.x())/2,cy,ui.close.x()-tx-4,GOLD_TEXT);
-        } else g.drawString(font,text("deck"),tx,cy-4,GOLD_TEXT,true);
-        button(g,ui.close,SLATE,CLOSE,null,mx,my,"close");
-        int y=ui.search.y();
-        g.fill(rack.x()+5,y-1,rack.right()-5,y,0xff415672);
-        int infoY=(y+ui.slots.y())/2;
+        Box bar=ui.header;
+        int cy=bar.cy();
+        begin();
+        tiles(g,STEEL,bar.x(),bar.y(),bar.w(),bar.h());
+        int crest=ui.small?20:29;
+        slice(g,bar.x()+5,bar.y()-2,crest,crest,256,256,48,48);
+        int titleLeft=bar.x()+crest+9;
+        int measure=ui.small && !ui.wide?49:106;
+        int countWidth=ui.small?23:34;
+        int headerSpace=ui.undo.x()-measure-titleLeft-7;
+        int titleWidth=Math.min(headerSpace-countWidth,ui.small?65:110);
+        boolean prompt=replacing!=null || selected>=0;
+        String titleText=prompt ? (replacing!=null?text("choose_slot"):text("choose_card",selected+1)).getString()
+                : text("deck").getString();
+        int headingW=Math.min(prompt?headerSpace:titleWidth,Math.round(font.width(titleText)*(ui.small?1.21f:1.52f))+4);
+        label(g,titleText,titleLeft+headingW/2f,cy,headingW,ui.small?1.08f:1.36f,
+                prompt?0xffffe6a5:GOLD_TEXT,0,true);
+        if (!prompt) {
+            int cx=titleLeft+headingW+countWidth/2+3;
+            label(g,draft.size()+"/"+limit,cx,cy,countWidth,1,WHITE,0,false);
+        }
         double mean=draft.stream().map(definitions::get).filter(Objects::nonNull)
                 .mapToInt(CardDefinition::elixirCost).average().orElse(0);
-        String used=draft.size()+" / "+limit;
-        g.drawString(font,used,rack.x()+10,infoY-4,MUTED,true);
         String average=String.format(Locale.ROOT,"%.1f",mean);
-        int ax=rack.right()-11-font.width(average);
-        g.drawString(font,average,ax,infoY-4,WHITE,true);
-        begin(); icon(g,DROP,ax-16,infoY-7,14);
-        if (!ui.small) {
-            var avg=text("mean");
-            g.drawString(font,avg,ax-20-font.width(avg),infoY-4,MUTED,true);
-        }
-        Box slots=ui.slots;
+        int ax=ui.undo.x()-20;
+        int icon=ui.small?14:18;
+        int dropX=ax-11-icon;
         begin();
-        frame(g,WOOD,slots.x()-2,slots.y(),slots.w()+4,slots.h());
-        tiles(g,true,slots.x()+2,slots.y()+4,slots.w()-4,slots.h()-8);
+        icon(g,DROP,dropX,cy-icon/2,icon);
+        label(g,average,ax,cy,23,ui.small?1:1.16f,0xffffb2ef,0,true);
+        if (ui.wide) {
+            var avg=text("mean");
+            int space=measure-icon-38;
+            label(g,avg.getString(),dropX-space/2f-5,cy,space,1f,0xffcbdff3,0,false);
+        }
+        if (history.isEmpty()) {
+            begin();
+            RenderSystem.setShaderColor(.64f,.68f,.76f,.75f);
+            frame(g,SLATE,ui.undo.x(),ui.undo.y(),ui.undo.w(),ui.undo.h());
+            icon(g,UNDO,ui.undo.cx()-6,ui.undo.cy()-6,12);
+        } else button(g,ui.undo,SLATE,UNDO,null,mx,my,"undo");
+        button(g,ui.reset,SLATE,RESET,null,mx,my,"reset");
+        button(g,ui.clear,now<confirmUntil?GOLD:SLATE,now<confirmUntil?CHECK:TRASH,null,mx,my,"clear");
+        button(g,ui.done,GREEN,ui.small?-1:CHECK,text("close").getString(),mx,my,null);
+
+        Box rack=ui.rack;
+        int rail=ui.slots.y();
+        begin();
+        tiles(g,WOOD,rack.x(),rail,rack.w(),rack.bottom()-rail);
+        g.fill(rack.x(),rail-1,rack.right(),rail,0xff2b1924);
+        g.fill(rack.x(),rail,rack.right(),rail+1,0xfff3b655);
+        g.fillGradient(rack.x(),rail+1,rack.right(),rail+10,0xc1240d11,0x002b091b);
+        begin();
+        strip(g,rack.x(),rack.bottom()-8,rack.w(),8,128,256,20,10);
         int at=slot(mx,my);
         for (int i=0;i<limit;i++) {
             var type=role(i);
             int emblem=emblem(type);
             Box b=ui.slot(i);
-            int w=ui.deckW,h=ui.deckH,x=b.cx()-w/2,top=b.cy()-h/2;
+            int w=ui.deckW,h=ui.deckH,x=b.cx()-w/2,top=b.cy()-h/2-1;
             boolean target=i==at && i<=draft.size();
             boolean current=selected==i;
-            int style=target?AZURE:current || replacing!=null?GOLD:SOCKET;
+            int roleStyle=emblem==EVO?AMETHYST:emblem==WILD?ICE:emblem==HERO?AMBER:0;
+            int frame=target||current?BRASS:roleStyle;
+            int raised=target||current ? 2 : 0;
+            int drawY=top-raised;
             begin();
-            frame(g,style,x-3,top-3,w+6,h+6);
+            g.fill(x-1,top-1,x+w+1,top+h+2,0xc2251721);
+            begin();
+            edge(g,frame,x-3,drawY-3,w+6,h+6);
             if (i<draft.size()) {
                 ResourceLocation id=draft.get(i);
                 CardDefinition d=definitions.get(id);
                 if (d==null) continue;
                 if (flying==null || flying.slot!=i) {
-                    face(g,id,evolution(id,i),x,top,w,h);
-                    if (dragging && pressed!=null && pressed.slot==i) g.fill(x,top,x+w,top+h,0xa0131725);
-                    begin();
-                    cost(g,x-3,top-3,ui.small?12:15,HandPartner.mirror(id)?-1:d.elixirCost(),true);
+                    if (dragging && pressed!=null && pressed.slot==i) RenderSystem.setShaderColor(.43f,.44f,.51f,1f);
+                    face(g,id,evolution(id,i),x,drawY,w,h);
+                    cost(g,x-5,drawY-5,ui.small?15:18,HandPartner.mirror(id)?-1:d.elixirCost(),true);
                 }
-                if (at==i) cardTip(id,i);
+                if (target) cardTip(id,i);
             } else {
-                if (i==draft.size()) icon(g,PLUS,b.cx()-7,b.cy()-7,14);
-                if (at==i) tooltip(i,List.of(text("slot."+type.name().toLowerCase(Locale.ROOT)),text("tooltip.slot_empty")));
+                if (i==draft.size()) icon(g,PLUS,b.cx()-7,top+h/2-6,14);
+                if (target) tooltip(i,List.of(text("slot."+type.name().toLowerCase(Locale.ROOT)),text("tooltip.slot_empty")));
             }
             begin();
-            if (emblem>=0) icon(g,emblem,x+w-9,top-3,12);
-            g.fill(x,top+h-10,x+10,top+h,current?0xffa26620:0xdc091625);
-            centered(g,Integer.toString(i+1),x+5,top+h-5,9,current?GOLD_TEXT:WHITE);
+            if (emblem>=0) icon(g,emblem,x+w-(ui.small?8:10),drawY-4,ui.small?11:14);
+            int style=target||current?1:emblem==EVO?2:emblem==WILD?3:emblem==HERO?4:0;
+            keycap(g,b.cx(),drawY+h+1,ui.small?12:14,style,i+1);
         }
-        button(g,ui.clear,now<confirmUntil?GOLD:SLATE,now<confirmUntil?CHECK:MINUS,null,mx,my,"clear");
-        button(g,ui.reset,SLATE,RESET,null,mx,my,"reset");
-        button(g,ui.done,GREEN,-1,text("close").getString(),mx,my,null);
     }
 
     private void cardTip(ResourceLocation id,int slot) {
@@ -485,7 +558,7 @@ public final class CardCollectionScreen extends Screen {
 
     @Override public boolean mouseClicked(double mx,double my,int btn) {
         if (ui.search.inside(mx,my)) {
-            if (btn==1) search.setValue("");
+            if (btn==1 || mx>=ui.search.right()-14) search.setValue("");
             setFocused(search);
             search.setFocused(true);
             search.mouseClicked(mx,my,btn);
@@ -495,7 +568,9 @@ public final class CardCollectionScreen extends Screen {
         focused=-1;
         if (btn!=0 && btn!=1) return false;
         if (ui.source.inside(mx,my)) {
-            source=Math.floorMod(source+(btn==1?-1:1),sources.size());
+            if (ui.tabs(sources.size())) {
+                for (int i=0;i<sources.size();i++) if (ui.tab(i).inside(mx,my)) source=i;
+            } else source=Math.floorMod(source+(btn==1?-1:1),sources.size());
             refresh(true);
         } else if (ui.sort.inside(mx,my)) {
             order=Sort.values()[Math.floorMod(order.ordinal()+(btn==1?-1:1),Sort.values().length)];
@@ -503,8 +578,11 @@ public final class CardCollectionScreen extends Screen {
         } else if (ui.direction.inside(mx,my)) {
             reverse=!reverse;
             refresh(true);
-        } else if (ui.close.inside(mx,my) || ui.done.inside(mx,my)) {
+        } else if (ui.done.inside(mx,my)) {
             onClose();
+        } else if (ui.undo.inside(mx,my) && btn==0) {
+            if (!history.isEmpty()) change(history.removeLast(),false);
+            return true;
         } else if (ui.clear.inside(mx,my) && btn==0) {
             if (!draft.isEmpty()) {
                 long now=Util.getMillis();
