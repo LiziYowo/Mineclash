@@ -42,29 +42,57 @@ final class CardPaint {
         RenderSystem.setShaderColor(1f,1f,1f,1f);
     }
 
-    private static void slice(GuiGraphics g, int x, int y, int w, int h, int u, int v, int uw, int vh) {
-        if (w>0 && h>0) g.blit(TRIM, x,y,w,h, (float)u,(float)v,uw,vh,512,256);
+    static final int UNDO=25, TRASH=26, CYCLE_EMPTY=27, CYCLE_FULL=28, IN_DECK=29, PIN=30;
+    static final int BRASS=1, AMETHYST=2, ICE=3, AMBER=4, TEAL=5, EMPTY_SLOT=6, COOL=7;
+    static final int ATLAS_W=512, ATLAS_H=416;
+
+    static void slice(GuiGraphics g, int x, int y, int w, int h, int u, int v, int uw, int vh) {
+        if (w>0 && h>0) g.blit(TRIM, x,y,w,h, (float)u,(float)v,uw,vh,ATLAS_W,ATLAS_H);
     }
 
     static void frame(GuiGraphics g, int style, int x, int y, int w, int h) {
-        int b=Math.min(6, Math.min(w,h)/2);
-        int u=64*style;
-        slice(g,x,y, b,b, u,0,12,12);
-        slice(g,x+b,y, w-2*b,b, u+12,0,40,12);
-        slice(g,x+w-b,y, b,b, u+52,0,12,12);
-        slice(g,x,y+b, b,h-2*b, u,12,12,40);
-        slice(g,x+b,y+b, w-2*b,h-2*b, u+12,12,40,40);
-        slice(g,x+w-b,y+b, b,h-2*b, u+52,12,12,40);
-        slice(g,x,y+h-b, b,b, u,52,12,12);
-        slice(g,x+b,y+h-b, w-2*b,b, u+12,52,40,12);
-        slice(g,x+w-b,y+h-b, b,b, u+52,52,12,12);
+        nine(g,style,0,x,y,w,h,true);
     }
 
-    static void tiles(GuiGraphics g, boolean wood, int x, int y, int w, int h) {
-        for (int dy=0;dy<h;dy+=32) for (int dx=0;dx<w;dx+=32) {
-            int dw=Math.min(32,w-dx), dh=Math.min(32,h-dy);
-            slice(g,x+dx,y+dy,dw,dh,wood?0:64,144,dw*2,dh*2);
+    static void edge(GuiGraphics g,int style,int x,int y,int w,int h) {
+        nine(g,style,320,x,y,w,h,false);
+    }
+
+    private static void nine(GuiGraphics g,int style,int row,int x,int y,int w,int h,boolean center) {
+        int b=Math.min(6, Math.min(w,h)/2), u=64*style;
+        slice(g,x,y, b,b, u,row,12,12);
+        slice(g,x+b,y, w-2*b,b, u+12,row,40,12);
+        slice(g,x+w-b,y, b,b, u+52,row,12,12);
+        slice(g,x,y+b, b,h-2*b, u,row+12,12,40);
+        if (center) slice(g,x+b,y+b, w-2*b,h-2*b, u+12,row+12,40,40);
+        slice(g,x+w-b,y+b, b,h-2*b, u+52,row+12,12,40);
+        slice(g,x,y+h-b, b,b, u,row+52,12,12);
+        slice(g,x+b,y+h-b, w-2*b,b, u+12,row+52,40,12);
+        slice(g,x+w-b,y+h-b, b,b, u+52,row+52,12,12);
+    }
+
+    static void strip(GuiGraphics g,int x,int y,int w,int h,int u,int v,int sourceH,int cap) {
+        int b=Math.min(cap,w/2);
+        slice(g,x,y,b,h,u,v,b*2,sourceH);
+        slice(g,x+b,y,w-2*b,h,u+b*2,v,128-4*b,sourceH);
+        slice(g,x+w-b,y,b,h,u+128-2*b,v,b*2,sourceH);
+    }
+
+    static void tiles(GuiGraphics g,int material,int x,int y,int w,int h) {
+        int u=material==WOOD?0:material==STEEL?320:192;
+        int step=material==WOOD||material==STEEL?96:64;
+        for (int dy=0;dy<h;dy+=64) for (int dx=0;dx<w;dx+=step) {
+            int dw=Math.min(step,w-dx), dh=Math.min(64,h-dy);
+            slice(g,x+dx,y+dy,dw,dh,u,128,dw*2,dh*2);
         }
+    }
+
+    static void bracket(GuiGraphics g,int x,int y,int turn) {
+        g.pose().pushPose();
+        g.pose().translate(x,y,0);
+        g.pose().mulPose(com.mojang.math.Axis.ZP.rotationDegrees(turn*90));
+        slice(g,0,0,14,14,352,256,32,32);
+        g.pose().popPose();
     }
 
     static void icon(GuiGraphics g,int n,int x,int y,int size) {
@@ -72,24 +100,48 @@ final class CardPaint {
     }
 
     static void centered(GuiGraphics g, String s, int cx, int cy, int maxWidth, int color) {
-        var font = Minecraft.getInstance().font;
-        int width = font.width(s);
-        if (width==0 || maxWidth<1) return;
-        if (width<=maxWidth) {
-            g.drawString(font,s,cx-width/2,cy-4,color,true);
-        } else {
-            float scale = maxWidth/(float)width;
-            g.pose().pushPose();
-            g.pose().translate(cx-maxWidth/2f,cy-4*scale,0);
-            g.pose().scale(scale,scale,1);
-            g.drawString(font,s,0,0,color,true);
-            g.pose().popPose();
-        }
+        label(g,s,cx,cy,maxWidth,1f,color,0,false);
+    }
+
+    // Use live Minecraft text for every value. Only the backing and ornamentation are sprites.
+    // Measuring the formatted string also covers remapped hotkeys, resource-pack fonts and larger costs.
+    static void label(GuiGraphics g,String s,float cx,float cy,int maxWidth,float size,
+                      int color,int outline,boolean bold) {
+        var font=Minecraft.getInstance().font;
+        if (s.isEmpty() || maxWidth<1) return;
+        var text=Component.literal(s);
+        if (bold) text.withStyle(net.minecraft.ChatFormatting.BOLD);
+        int width=font.width(text);
+        if (width==0) return;
+        float scale=Math.min(size,maxWidth/(float)width);
+        double grid=Minecraft.getInstance().getWindow().getGuiScale();
+        float x=(float)(Math.round((cx-width*scale*.5)*grid)/grid);
+        float y=(float)(Math.round((cy-3.6*scale)*grid)/grid);
+        g.pose().pushPose();
+        g.pose().translate(x,y,0);
+        g.pose().scale(scale,scale,1);
+        if (outline!=0) {
+            font.drawInBatch8xOutline(text.getVisualOrderText(),0,0,color,outline,g.pose().last().pose(),
+                    g.bufferSource(),net.minecraft.client.renderer.LightTexture.FULL_BRIGHT);
+            g.flush();
+        } else g.drawString(font,text,0,0,color,true);
+        g.pose().popPose();
     }
 
     static void cost(GuiGraphics g,int x,int y,int size,int amount,boolean affordable) {
-        int glyph=amount<0 || amount>10 ? 11 : amount;
-        slice(g,x,y,size,size,128+glyph*32,affordable?144:176,32,32);
+        begin();
+        icon(g,affordable?DROP:SPENT,x,y,size);
+        String value=amount<0?"?":Integer.toString(amount);
+        label(g,value,x+size*.49f,y+size*.566f,size-5,size*(value.length()>1?.051f:.057f),
+                affordable?WHITE:0xffffc5d3,0xff500045,true);
+    }
+
+    static void keycap(GuiGraphics g,int centerX,int centerY,int size,int style,int number) {
+        begin();
+        int width=Math.round(size*1.16f);
+        slice(g,centerX-width/2,centerY-size/2,width,size,style*36,384,36,30);
+        label(g,Integer.toString(number),centerX,centerY-.4f,width-5,Math.min(1.05f,size/13f),
+                style==1?0xfffff4c2:WHITE,0,false);
     }
 
     static int emblem(CardSlotType slot) {
@@ -178,8 +230,21 @@ final class CardPaint {
                     if (mob.level()!=level) { PORTRAITS.remove(unit); return; }
                     int size=Math.round(ih*1.59f/Math.max(.35f,mob.getBbHeight()));
                     g.fillGradient(ix,iy,ix+iw,iy+ih,0xff375d80,0xff14233e);
-                    InventoryScreen.renderEntityInInventoryFollowsAngle(g,ix,iy,ix+iw,iy+ih,size,
-                            mob.getBbHeight()*.22f,-.75f,-.10f,mob);
+                    // InventoryScreen clips in absolute GUI coordinates. Moving only the pose would
+                    // leave the scissor at the unscaled origin and blank the portrait on a small HUD.
+                    var matrix=g.pose().last().pose();
+                    float sx=matrix.m00(), sy=matrix.m11(), tx=matrix.m30(), ty=matrix.m31();
+                    int x0=Math.round(ix*sx+tx), y0=Math.round(iy*sy+ty);
+                    int x1=Math.round((ix+iw)*sx+tx), y1=Math.round((iy+ih)*sy+ty);
+                    g.pose().pushPose();
+                    try {
+                        g.pose().translate(-tx/sx,-ty/sy,0);
+                        g.pose().scale(1/sx,1/sy,1);
+                        InventoryScreen.renderEntityInInventoryFollowsAngle(g,x0,y0,x1,y1,Math.max(1,Math.round(size*sy)),
+                                mob.getBbHeight()*.22f,-.75f,-.10f,mob);
+                    } finally {
+                        g.pose().popPose();
+                    }
                     begin();
                 }
             }

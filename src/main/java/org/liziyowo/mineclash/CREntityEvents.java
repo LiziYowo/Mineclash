@@ -3,6 +3,7 @@ package org.liziyowo.mineclash;
 import org.liziyowo.mineclash.api.TeamColors;
 import org.liziyowo.mineclash.card.CardDeployment;
 import org.liziyowo.mineclash.entity.ai.SummonTeams;
+import org.liziyowo.mineclash.entity.ai.CardTargeting;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import org.liziyowo.mineclash.util.StatusEffectUtils;
 import net.minecraft.world.entity.Mob;
@@ -16,6 +17,7 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
@@ -39,6 +41,12 @@ public class CREntityEvents {
         // 武器在前摇中换队，或法球在半路遇上己方新一波小骷髅，也不能结算友伤。
         if (causer != null && causer != entity && (causer instanceof LivingEntity living && TeamColors.supports(living) || CRLeveled.controller(causer) != null)
                 && SquadRelations.sameSide(causer, entity)) {
+            event.setCanceled(true);
+            return;
+        }
+        if (causer instanceof ClashMob unit && CardTargeting.controlled(unit)
+                && entity instanceof net.minecraft.world.entity.player.Player player
+                && CardTargeting.protectedTarget(unit, player)) {
             event.setCanceled(true);
             return;
         }
@@ -113,6 +121,7 @@ public class CREntityEvents {
         if (event.getEntity().level().isClientSide) return;
         if (event.getEntity() instanceof Mob mob && TeamColors.tracks(mob)) TeamColors.refresh(mob);
         if (event.getEntity() instanceof LivingEntity living) CardDeployment.expire(living);
+        if (event.getEntity() instanceof ClashMob unit) CardTargeting.tick(unit);
         if (!(event.getEntity() instanceof FallingBlockEntity falling)) return;
 
         if (!falling.getPersistentData().getBoolean("SmashRisingBlock")) return;
@@ -124,11 +133,13 @@ public class CREntityEvents {
 
     @SubscribeEvent
     public static void afterDamage(LivingDamageEvent.Post event) {
-        if (event.getNewDamage() > 0 && event.getSource().getEntity() instanceof SkeletonServant soldier)
+        if (event.getNewDamage() <= 0) return;
+        CardTargeting.onHit(event.getSource(), event.getEntity());
+        if (event.getSource().getEntity() instanceof SkeletonServant soldier)
             SquadCombat.onHit(soldier, event.getEntity());
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onLivingChangeTarget(LivingChangeTargetEvent event) {
         if (event.isCanceled()) return;
         if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide()) return;
@@ -138,9 +149,17 @@ public class CREntityEvents {
             event.setCanceled(true);
             return;
         }
-        if (mob instanceof ClashMob clashMob && !clashMob.canTargetByState(proposed)) {
-            event.setNewAboutToBeSetTarget(null);
-            return;
+        if (mob instanceof ClashMob unit) {
+            if (!unit.canTargetByState(proposed)) {
+                event.setNewAboutToBeSetTarget(CardTargeting.afterHeightVeto(unit));
+                return;
+            }
+            if (CardTargeting.controlled(unit)) {
+                // Both selectors already chose a concrete target. Do not divert a player
+                // order to a closer member of a witch or skeleton formation.
+                if (CardTargeting.protectedTarget(unit, proposed)) event.setNewAboutToBeSetTarget(null);
+                return;
+            }
         }
         LivingEntity chosen = WitchTargeting.choose(mob, proposed);
         if (chosen != proposed) {

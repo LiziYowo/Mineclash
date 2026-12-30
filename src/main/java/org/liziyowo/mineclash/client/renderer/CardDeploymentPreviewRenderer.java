@@ -5,7 +5,6 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.logging.LogUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -38,7 +37,6 @@ public final class CardDeploymentPreviewRenderer {
     private static boolean valid;
     private static boolean visible;
     private static int checkedYaw;
-    private static BlockPos lastBlock;
     private static Vec3 lastAim;
     private static final List<Vec3> footprints=new ArrayList<>();
 
@@ -50,7 +48,6 @@ public final class CardDeploymentPreviewRenderer {
         source=null;
         rejected=null;
         checkedAt=-1;
-        lastBlock=null;
         lastAim=null;
         visible=false;
     }
@@ -91,27 +88,23 @@ public final class CardDeploymentPreviewRenderer {
         return visible?models.stream().map(LivingEntity::position).toList():List.of();
     }
 
-    private static void update(Player player,BlockPos target,Vec3 aim,HandPartner.Entry external){
-        int heading=Float.floatToIntBits(player.getYRot());
+    private static void update(Player player,Vec3 aim,HandPartner.Entry external,float yaw){
+        int heading=Float.floatToIntBits(yaw);
         long now=player.level().getGameTime();
-        if (checkedAt==now && checkedYaw==heading && target.equals(lastBlock)
-                && (external==null || aim.distanceToSqr(lastAim)<.000001))return;
+        // Re-evaluate within a game tick as soon as the fractional position moves.
+        if (checkedAt==now && checkedYaw==heading && lastAim!=null && aim.distanceToSqr(lastAim)<1e-10)return;
         checkedAt=now;
         checkedYaw=heading;
-        lastBlock=target;
         lastAim=aim;
         valid=true;
         if(external!=null){
-            var points=external.locate().apply(player,models);
+            var points=external.seats(player,aim,models);
             valid=points.size()==models.size();
             if (valid) for(int i=0;i<models.size();i++) models.get(i).setPos(points.get(i));
         }else{
             for(int i=0;i<models.size();i++) {
                 var unit=models.get(i);
-                if(!CardPlacement.place(player.level(),unit,player,target,offsets.get(i))) {
-                    valid=false;
-                    break;
-                }
+                CardPlacement.place(unit,aim,yaw,offsets.get(i));
             }
         }
         footprints.clear();
@@ -127,9 +120,9 @@ public final class CardDeploymentPreviewRenderer {
                     footprints.add(ground.getLocation().add(0,.027,0));
             }
             body.tickCount=80+(int)(now%24000);
-            body.setYHeadRot(player.getYRot());body.yHeadRotO=body.yHeadRot;
-            body.setYBodyRot(player.getYRot());body.yBodyRotO=body.yBodyRot;
-            body.setYRot(player.getYRot());body.yRotO=body.getYRot();
+            body.setYHeadRot(yaw);body.yHeadRotO=body.yHeadRot;
+            body.setYBodyRot(yaw);body.yBodyRotO=body.yBodyRot;
+            body.setYRot(yaw);body.yRotO=body.getYRot();
             body.setXRot(0);body.xRotO=0;
             body.xo=body.getX();body.yo=body.getY();body.zo=body.getZ();
             body.xOld=body.getX();body.yOld=body.getY();body.zOld=body.getZ();
@@ -140,7 +133,7 @@ public final class CardDeploymentPreviewRenderer {
         Minecraft mc=Minecraft.getInstance();
         var player=mc.player;var level=mc.level;
         visible=false;
-        if(!ClientCardState.isActive() || player==null || level==null || mc.screen!=null
+        if(!ClientCardState.cardsFocused() || player==null || level==null || mc.screen!=null
                 || !player.isAlive() || player.isSpectator()){
             if (ownerLevel!=null)clear();
             return;
@@ -150,17 +143,7 @@ public final class CardDeploymentPreviewRenderer {
         var other=HandPartner.card(play.face());
         float partial=event.getPartialTick().getGameTimeDeltaPartialTick(false);
         float time=((level.getGameTime()%24000)+partial)*.05f;
-        BlockPos target;
-        Vec3 aim;
-        if(other==null){
-            target=CardPlacement.findTarget(level,player);
-            if(target==null)return;
-            aim=Vec3.atBottomCenterOf(target);
-        }else{
-            aim=other.aim().apply(player);
-            target=BlockPos.containing(aim);
-        }
-        if(aim.distanceToSqr(event.getCamera().getPosition())>64*64)return;
+        Vec3 aim=other==null ? CardPlacement.aim(player,partial) : other.target(player,partial);
         if(other!=null && other.spell()){
             double radius=Math.max(.46,play.evolved()?other.evolvedRadius():other.radius());
             if(other.run()>0) swath(event,aim,radius,other.run(),time,player);
@@ -171,8 +154,8 @@ public final class CardDeploymentPreviewRenderer {
         if (rejected!=null && rejected.equals(play.face()) && source==play.shown() && ownerLevel==level)return;
         try {
             if(!construct(level,play))return;
-            update(player,target,aim,other);
-            if(!valid)return; // an incomplete formation cannot be deployed
+            update(player,aim,other,player.getViewYRot(partial));
+            if(!valid)return; // malformed or older provider response
             visible=true;
             if(!footprints.isEmpty()) footprints(event,time);
             DeploymentMist.draw(event,models,time,false);

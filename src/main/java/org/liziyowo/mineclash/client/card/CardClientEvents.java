@@ -22,7 +22,7 @@ import org.lwjgl.glfw.GLFW;
 import java.util.Set;
 import java.util.function.Supplier;
 
-/** Tap for the hand, hold the same binding for the collection. Never change the real selected item. */
+/** First press opens the hand. Tap to change rows, hold for the collection. The hotbar belongs to vanilla. */
 @EventBusSubscriber(modid = MineClash.MODID, value = Dist.CLIENT)
 public final class CardClientEvents {
     // New IDs avoid accidentally restoring the old conflicting default V / K bindings from options.txt.
@@ -32,8 +32,8 @@ public final class CardClientEvents {
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "key.categories.mineclash");
     private static final int HOLD_TICKS = 9;
     private static int hold = -1;
-    private static boolean closeOnRelease;
-    private static boolean resume;
+    private static boolean switchOnRelease;
+    private static boolean resume, resumeItems;
     private static boolean useDown;
     private static boolean resumeSound;
     private static final Set<ResourceLocation> SHIFTED_LAYERS = Set.of(
@@ -98,6 +98,7 @@ public final class CardClientEvents {
 
     private static void openCollection(Minecraft mc) {
         boolean wasActive = ClientCardState.isActive();
+        resumeItems = ClientCardState.itemsFocused();
         deactivate();
         mc.setScreen(new CardCollectionScreen());
         resume = wasActive && mc.screen instanceof CardCollectionScreen;
@@ -134,7 +135,8 @@ public final class CardClientEvents {
         }
         if (resume) {
             ClientCardState.setActive(true);
-            resume = false;
+            ClientCardState.focusItems(resumeItems);
+            resume = resumeItems = false;
         }
         if (hold >= 0 && ++hold >= HOLD_TICKS) openCollection(mc);
     }
@@ -147,11 +149,14 @@ public final class CardClientEvents {
             if (action == GLFW.GLFW_PRESS) openCollection(mc);
         } else if (action == GLFW.GLFW_PRESS && hold < 0) {
             hold = 0;
-            closeOnRelease = ClientCardState.isActive();
-            if (!closeOnRelease) ClientCardState.setActive(true);
+            switchOnRelease = ClientCardState.isActive();
+            if (!switchOnRelease) ClientCardState.setActive(true);
         } else if (action == GLFW.GLFW_RELEASE && hold >= 0) {
             hold = -1;
-            if (closeOnRelease) deactivate();
+            if (switchOnRelease) {
+                ClientCardState.toggle();
+                if (ClientCardState.itemsFocused()) CardDeploymentPreviewRenderer.clear();
+            }
         }
     }
 
@@ -174,7 +179,8 @@ public final class CardClientEvents {
             shortcut(mc, true, action);
             return;
         }
-        if (!ClientCardState.isActive()) return;
+        if (action == GLFW.GLFW_RELEASE && mc.options.keyUse.matches(key, scan)) useDown=false;
+        if (!ClientCardState.cardsFocused()) return;
         if (mc.options.keyUse.matches(key, scan)) {
             drain(mc.options.keyUse);
             mc.options.keyUse.setDown(false);
@@ -207,17 +213,18 @@ public final class CardClientEvents {
         Minecraft mc = Minecraft.getInstance();
         if (!playing(mc)) return;
         int button = event.getButton(), action = event.getAction();
+        if (action==GLFW.GLFW_RELEASE && mc.options.keyUse.matchesMouse(button)) useDown=false;
         if (CARD_MODE.matchesMouse(button) || CARD_COLLECTION.matchesMouse(button)) {
             event.setCanceled(true);
             shortcut(mc, !CARD_MODE.matchesMouse(button), action);
-        } else if (ClientCardState.isActive() && mc.options.keyUse.matchesMouse(button)) {
+        } else if (ClientCardState.cardsFocused() && mc.options.keyUse.matchesMouse(button)) {
             if (action == GLFW.GLFW_RELEASE) {
                 useDown = false;
                 return; // Always release a key that was already pressed before opening the hand.
             }
             event.setCanceled(true);
             cast(mc);
-        } else if (ClientCardState.isActive() && action == GLFW.GLFW_PRESS) {
+        } else if (ClientCardState.cardsFocused() && action == GLFW.GLFW_PRESS) {
             for (int i = 0; i < mc.options.keyHotbarSlots.length; i++) {
                 if (mc.options.keyHotbarSlots[i].matchesMouse(button)) {
                     event.setCanceled(true);
@@ -230,7 +237,7 @@ public final class CardClientEvents {
 
     @SubscribeEvent
     public static void onScroll(InputEvent.MouseScrollingEvent event) {
-        if (!ClientCardState.isActive() || !playing(Minecraft.getInstance())) return;
+        if (!ClientCardState.cardsFocused() || !playing(Minecraft.getInstance())) return;
         double delta = event.getScrollDeltaY();
         if (delta != 0.0) {
             event.setCanceled(true);
@@ -286,7 +293,7 @@ public final class CardClientEvents {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         deactivate();
-        resume = resumeSound = false;
+        resume = resumeItems = resumeSound = false;
         ClientCardState.reset();
         CardHud.resetAnimation();
         CardPaint.clear();

@@ -46,5 +46,10 @@ public class CRConfig {
             .comment("Maximum distance in blocks at which the overhead HUD is rendered.")
             .defineInRange("hudRenderDistance", 32, 1, 512);
 
+    public static final ModConfigSpec.DoubleValue HAND_SCALE = CLIENT_BUILDER
+            .comment("Scale of the compact hand and its meters relative to automatic sizing.",
+                    "The vanilla hotbar, collection and first-person models keep their own size.")
+            .defineInRange("handScale", 1.0D, 0.70D, 1.30D);
+
     static final ModConfigSpec CLIENT_SPEC = CLIENT_BUILDER.build();
 }

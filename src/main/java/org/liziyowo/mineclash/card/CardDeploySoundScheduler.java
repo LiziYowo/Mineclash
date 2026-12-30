@@ -6,6 +6,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
@@ -32,14 +33,24 @@ public final class CardDeploySoundScheduler {
     }
 
     public static void playNow(ServerLevel level, BlockPos target, ResourceLocation soundId) {
+        playNow(level, Vec3.atCenterOf(target), soundId);
+    }
+
+    /** 以实际落点（含小数坐标）播放卡牌释放音效。 */
+    public static void playNow(ServerLevel level, Vec3 target, ResourceLocation soundId) {
         SoundEvent sound = BuiltInRegistries.SOUND_EVENT.getOptional(soundId).orElse(null);
         if (sound == null) return;
-        level.playSound(null, target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D,
+        level.playSound(null, target.x, target.y, target.z,
                 sound, SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 
     /** 在延迟 tick 后的关卡 tick 末尾播放；0 tick 立即播放。 */
     public static void schedule(ServerLevel level, BlockPos target, ResourceLocation soundId, int delayTicks) {
+        schedule(level, Vec3.atCenterOf(target), soundId, delayTicks);
+    }
+
+    /** 在延迟 tick 后的关卡 tick 末尾播放；0 tick 立即播放。 */
+    public static void schedule(ServerLevel level, Vec3 target, ResourceLocation soundId, int delayTicks) {
         if (delayTicks <= 0) {
             playNow(level, target, soundId);
             return;
@@ -65,6 +76,6 @@ public final class CardDeploySoundScheduler {
         if (pending.isEmpty()) PENDING.remove(level);
     }
 
-    private record Pending(long dueGameTime, ResourceLocation soundId, BlockPos target) {
+    private record Pending(long dueGameTime, ResourceLocation soundId, Vec3 target) {
     }
 }

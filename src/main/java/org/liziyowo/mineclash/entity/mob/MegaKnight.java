@@ -15,7 +15,6 @@ import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,6 +32,7 @@ import org.liziyowo.mineclash.card.CardDefinition;
 import org.liziyowo.mineclash.card.CardDeploymentGroup;
 import org.liziyowo.mineclash.card.CardSummonAware;
 import org.liziyowo.mineclash.entity.ai.GenericAttackGoal;
+import org.liziyowo.mineclash.entity.ai.SummonOrders;
 import org.liziyowo.mineclash.network.CameraShakePayload;
 import org.liziyowo.mineclash.network.ShockwavePayload;
 import org.liziyowo.mineclash.util.SplashUtils;
@@ -103,7 +103,6 @@ public class MegaKnight extends ClashMob implements CardSummonAware {
         goalSelector.addGoal(2,new LookAtPlayerGoal(this, Player.class, 6.0F));
         goalSelector.addGoal(3,new RandomStrollGoal(this,1.0D));
         goalSelector.addGoal(4,new RandomLookAroundGoal(this));
-        targetSelector.addGoal(0, new HurtByTargetGoal(this));
         super.registerGoals();
     }
 
@@ -215,7 +214,7 @@ public class MegaKnight extends ClashMob implements CardSummonAware {
         public boolean canUse() {
             target = this.megaKnight.getTarget();
             if (target != null && target.isAlive()) {
-                if (!megaKnight.canTargetByState(target))return false;
+                if (!SummonOrders.legal(megaKnight, target)) return false;
                 if (!megaKnight.onGround())return false;
                 if (megaKnight.meleeGoal.isAttacking())return false;
                 double dh = megaKnight.position().subtract(target.position()).horizontalDistance();
@@ -227,7 +226,9 @@ public class MegaKnight extends ClashMob implements CardSummonAware {
 
         @Override
         public boolean canContinueToUse() {
-            return (target != null && target.isAlive() && state == AttackState.PRE_ATTACK)
+            // Once in flight, finish the landing. Before launch, honour target changes.
+            return (target != null && state == AttackState.PRE_ATTACK && (tickCounts >= 20
+                    || target == megaKnight.getTarget() && SummonOrders.legal(megaKnight, target)))
                     || (state == AttackState.POST_ATTACK && postAttackTicks>0);
         }
 

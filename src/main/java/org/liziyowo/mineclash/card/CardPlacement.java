@@ -4,103 +4,246 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
-/**
- * 卡牌落点、朝向与地面搜索的共享逻辑。服务端真正放置单位与客户端预览都使用这里，
- * 避免两边算出的阵型位置不一致。
- */
+/** Continuous targeting and formation packing. Both logical sides use the same block collision shapes. */
 public final class CardPlacement {
+    /** Legacy distance now used only for a ray that hits nothing. */
     public static final double CAST_RANGE = 12.0D;
-    public static final int FLOOR_SEARCH = 4;
-    /** 优先留在原高度，其次向下一格、向上一格，依次扩大搜索。 */
-    public static final int[] UNIT_FLOOR_OFFSETS = {0, -1, 1, -2, 2, -3, 3, -4, 4};
+    private static final double EPS = 1.0e-5;
+    private static final double[] AIR_LEVELS = {1, .72, .43, .2, 0};
+    private static final double[] NUDGE = {.19, .39, .64, 1, 1.5, 2.1};
 
-    private CardPlacement() {
-    }
+    private CardPlacement() {}
 
-    /**
-     * 服务端落点：从玩家视线寻找落点下面第一块坚实地面。
-     */
-    public static @Nullable BlockPos findTarget(Level level, Entity caster) {
-        return findTarget(level, caster, caster.getEyePosition(), caster.getViewVector(1.0F));
-    }
-
-    /** 客户端预览用的插值视线版本。 */
-    public static @Nullable BlockPos findTarget(Level level, Entity caster, float partialTick) {
-        return findTarget(level, caster, caster.getEyePosition(partialTick), caster.getViewVector(partialTick));
-    }
-
-    private static @Nullable BlockPos findTarget(Level level, Entity caster, Vec3 eye, Vec3 view) {
-        Vec3 end = eye.add(view.scale(CAST_RANGE));
-        BlockHitResult hit = level.clip(new ClipContext(
-                eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
-        if (hit.getType() != HitResult.Type.BLOCK) return null;
-
-        BlockPos start = hit.getBlockPos().relative(hit.getDirection());
-        for (int drop = 0; drop <= FLOOR_SEARCH; drop++) {
-            BlockPos pos = start.below(drop);
-            if (!level.isInWorldBounds(pos)) return null;
-            BlockState state = level.getBlockState(pos);
-            if (state.getCollisionShape(level, pos).isEmpty()) continue;
-            if (!state.isFaceSturdy(level, pos, Direction.UP)) return null;
-            return pos.above();
+    /** Trace in short sections up to the vanilla view horizon. Never request a new chunk to aim. */
+    public static Vec3 aim(Entity caster, float partial) {
+        Level level = caster.level();
+        Vec3 eye = caster.getEyePosition(partial);
+        Vec3 direction = caster.getViewVector(partial);
+        Vec3 from = eye;
+        Vec3 fallback = eye.add(direction.scale(CAST_RANGE));
+        for (int i=1; i<=32; i++) {
+            Vec3 to = eye.add(direction.scale(i*16.0));
+            if (!loaded(level,from,to)) {
+                // Keep the visible part of this last section near a chunk boundary.
+                for (int j=1;j<=16;j++) {
+                    Vec3 p = eye.add(direction.scale((i-1)*16.0+j));
+                    if (!loaded(level,from,p)) break;
+                    Vec3 hit = trace(level,caster,from,p);
+                    if (hit!=null) return hit;
+                    from=p;
+                }
+                break;
+            }
+            Vec3 hit = trace(level,caster,from,to);
+            if (hit!=null) return hit;
+            if (to.y < level.getMinBuildHeight() || to.y>level.getMaxBuildHeight()) break;
+            from=to;
         }
-        return null;
+        if (!level.hasChunkAt(BlockPos.containing(fallback))) fallback=from;
+        Vec3 start=bound(level,fallback,.01,1);
+        var ground=level.clip(new ClipContext(start,start.add(0,-32,0),ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.ANY,caster));
+        return ground.getType()==HitResult.Type.MISS ? start : ground.getLocation();
     }
 
-    /** 把局部坐标按施放者朝向旋转成世界坐标；Y 只是目标高度，供调用方继续找地面。 */
-    public static Vec3 horizontal(BlockPos target, Entity caster, LocalOffset localOffset) {
-        double yaw = Math.toRadians(caster.getYRot());
-        double forwardX = -Math.sin(yaw);
-        double forwardZ = Math.cos(yaw);
-        double rightX = -Math.cos(yaw);
-        double rightZ = -Math.sin(yaw);
-        double x = target.getX() + 0.5D + rightX * localOffset.x() + forwardX * localOffset.z();
-        double z = target.getZ() + 0.5D + rightZ * localOffset.x() + forwardZ * localOffset.z();
-        return new Vec3(x, target.getY(), z);
+    private static boolean loaded(Level world,Vec3 from,Vec3 to) {
+        var a=BlockPos.containing(from);
+        var b=BlockPos.containing(to);
+        return world.getWorldBorder().isWithinBounds(b)
+                && world.hasChunksAt(Math.min(a.getX(),b.getX()),Math.min(a.getZ(),b.getZ()),
+                                     Math.max(a.getX(),b.getX()),Math.max(a.getZ(),b.getZ()));
     }
 
-    /**
-     * Resolve against the same real bounding box on both logical sides. The
-     * preview passes an untracked client entity. No entity is added here.
-     */
-    public static boolean place(Level level,net.minecraft.world.entity.LivingEntity living,
-                                Entity caster,BlockPos target,LocalOffset offset) {
-        Vec3 pos=horizontal(target,caster,offset);
-        for (int dy:UNIT_FLOOR_OFFSETS) {
-            int feetY=target.getY()+dy;
-            BlockPos floor=new BlockPos(Mth.floor(pos.x()),feetY-1,Mth.floor(pos.z()));
-            if(!level.isInWorldBounds(floor) || !level.hasChunkAt(floor)
-                    || !level.getBlockState(floor).isFaceSturdy(level,floor,Direction.UP)) continue;
-            living.moveTo(pos.x(),feetY,pos.z(),caster.getYRot(),0);
-            living.setYHeadRot(caster.getYRot());
-            living.setYBodyRot(caster.getYRot());
-            if (level.getWorldBorder().isWithinBounds(living.getBoundingBox()) && level.noCollision(living)) return true;
+    private static @Nullable Vec3 trace(Level world,Entity actor,Vec3 from,Vec3 to) {
+        if (to.distanceToSqr(from)<1e-12) return null;
+        var r=world.clip(new ClipContext(from,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.ANY,actor));
+        if (r.getType()==HitResult.Type.MISS) return null;
+        var n=r.getDirection();
+        return r.getLocation().add(n.getStepX()*EPS, n==Direction.DOWN?-EPS:0, n.getStepZ()*EPS);
+    }
+
+    /** Kept for add-ons that need the selected block, never used to snap an entity. */
+    public static BlockPos findTarget(Level level,Entity caster) { return findTarget(level,caster,1); }
+    public static BlockPos findTarget(Level level,Entity caster,float partial) {
+        return BlockPos.containing(aim(caster,partial));
+    }
+
+    public static Vec3 horizontal(Vec3 center, float heading, LocalOffset local) {
+        double a=Math.toRadians(heading), sin=Math.sin(a), cos=Math.cos(a);
+        return center.add(-cos*local.x()-sin*local.z(),0,-sin*local.x()+cos*local.z());
+    }
+
+    public static Vec3 horizontal(BlockPos block,Entity caster,LocalOffset local) {
+        return horizontal(Vec3.atBottomCenterOf(block),caster.getYRot(),local);
+    }
+
+    public static void place(LivingEntity unit,Vec3 anchor,float yaw,LocalOffset offset) {
+        var point=ground(unit,anchor,horizontal(anchor,yaw,offset));
+        unit.moveTo(point.x,point.y,point.z,yaw,0);
+        unit.setYHeadRot(yaw);
+        unit.setYBodyRot(yaw);
+    }
+
+    /** Old API for callers which only have a block. Hand casts always use the exact hit point. */
+    public static boolean place(Level world,LivingEntity unit,Entity owner,BlockPos target,LocalOffset offset) {
+        place(unit,Vec3.atBottomCenterOf(target),owner.getYRot(),offset);
+        return true;
+    }
+
+    public static Vec3 ground(LivingEntity unit,Vec3 center,Vec3 preferred) {
+        return seat(unit,center,preferred,false);
+    }
+
+    public static Vec3 air(LivingEntity unit,Vec3 center,Vec3 preferred) {
+        return seat(unit,center,preferred,true);
+    }
+
+    private static Vec3 seat(LivingEntity unit, Vec3 center, Vec3 preferred, boolean flying) {
+        Level world=unit.level();
+        double half=unit.getBbWidth()*.5;
+        double height=unit.getBbHeight();
+        Vec3 anchor=bound(world,center,half,height);
+        Vec3 wanted=bound(world,preferred,half,height);
+        Vec3 result=trySeat(unit,anchor,wanted,flying);
+        if (result!=null) return result;
+
+        // Entity overlap is intentional. In a doorway the blocked wing can collapse onto
+        // the middle without displacing the other ranks or rejecting an entire card.
+        Vec3 middle=new Vec3(anchor.x,flying?wanted.y:anchor.y,anchor.z);
+        if (wanted.x!=middle.x || wanted.z!=middle.z) {
+            Vec3 inside=trySeat(unit,anchor,middle,flying);
+            if (inside!=null) {
+                double lo=0, hi=1;
+                for(int i=0;i<5;i++) {
+                    double t=(lo+hi)*.5;
+                    var test=trySeat(unit,anchor,middle.lerp(wanted,t),flying);
+                    if(test==null) hi=t;
+                    else { lo=t; inside=test; }
+                }
+                return inside;
+            }
         }
-        return false;
+
+        // A wall hit is on its surface. Nudge just enough to clear the actual body.
+        Vec3 adjusted=slide(unit,anchor);
+        if (adjusted!=null) {
+            var point=trySeat(unit,adjusted,adjusted.add(0,middle.y-anchor.y,0),flying);
+            if (point!=null) return point;
+        }
+        for (double d:NUDGE) {
+            for (int i=0;i<8;i++) {
+                double a=i*Math.PI/4;
+                Vec3 point=middle.add(d*Math.cos(a),0,d*Math.sin(a));
+                // Don't push a formation across a wall when only vertical clearance is missing.
+                if (!reachable(unit,anchor,point)) continue;
+                Vec3 seat=trySeat(unit,anchor,point,flying);
+                if (seat!=null)return seat;
+            }
+        }
+        // Oversized units in a sealed or very low space can emerge above the obstruction.
+        for (int i=0;i<8;i++) {
+            Vec3 up=bound(world,anchor.add(0,i,0),half,height);
+            if (clear(unit,up)) return up;
+        }
+        if(world.hasChunkAt(BlockPos.containing(anchor))) {
+            int top=world.getHeight(Heightmap.Types.MOTION_BLOCKING,Mth.floor(anchor.x),Mth.floor(anchor.z));
+            return bound(world,new Vec3(anchor.x,top,anchor.z),half,height);
+        }
+        return anchor;
     }
 
-    /**
-     * 预览用的地面高度。和真正放置时使用相同的地面搜索顺序，但不检查实体碰撞，
-     * 最终能否放下仍由服务端决定。
-     */
-    public static @Nullable Integer findPreviewFeetY(Level level, BlockPos target, Entity caster,
-                                                     LocalOffset localOffset) {
-        Vec3 pos = horizontal(target, caster, localOffset);
-        for (int dy : UNIT_FLOOR_OFFSETS) {
-            int feetY = target.getY() + dy;
-            BlockPos floorPos = new BlockPos(Mth.floor(pos.x()), feetY - 1, Mth.floor(pos.z()));
-            if (!level.isInWorldBounds(floorPos)) continue;
-            if (!level.getBlockState(floorPos).isFaceSturdy(level, floorPos, Direction.UP)) continue;
-            return feetY;
+    private static Vec3 bound(Level w,Vec3 p,double half,double height) {
+        var border=w.getWorldBorder();
+        return new Vec3(Mth.clamp(p.x,border.getMinX()+half+EPS,border.getMaxX()-half-EPS),
+                Mth.clamp(p.y,w.getMinBuildHeight()+EPS,w.getMaxBuildHeight()-height-EPS),
+                Mth.clamp(p.z,border.getMinZ()+half+EPS,border.getMaxZ()-half-EPS));
+    }
+
+    private static boolean clear(LivingEntity unit,Vec3 position) {
+        Level w=unit.level();
+        AABB box=unit.getBoundingBox().move(position.subtract(unit.position())).deflate(EPS);
+        if (box.minY<w.getMinBuildHeight() || box.maxY>w.getMaxBuildHeight()
+                || !w.getWorldBorder().isWithinBounds(box)
+                || !w.hasChunksAt(BlockPos.containing(box.minX,box.minY,box.minZ),
+                                  BlockPos.containing(box.maxX,box.maxY,box.maxZ))) return false;
+        // Players, mobs and other members of this card do not block placement.
+        return !w.getBlockCollisions(unit,box).iterator().hasNext();
+    }
+
+    private static @Nullable Vec3 trySeat(LivingEntity unit,Vec3 center,Vec3 p,boolean flying) {
+        Level level=unit.level();
+        if (!level.hasChunkAt(BlockPos.containing(p))) return null;
+        if (flying) {
+            for (double f:AIR_LEVELS) {
+                Vec3 at=new Vec3(p.x,center.y+(p.y-center.y)*f,p.z);
+                if (clear(unit,at) && reachable(unit,center,at)) return at;
+            }
+            return null;
         }
-        return null;
+        Vec3 feet=surface(level,unit,p);
+        if (feet==null) {
+            if (p.distanceToSqr(center)>EPS) return null;
+            feet=p;
+        }
+        if (clear(unit,feet)) return reachable(unit,center,feet)?feet:null;
+        // Step over an edge that clips the feet, including fractional slabs and snow.
+        var box=unit.getBoundingBox().move(feet.subtract(unit.position())).deflate(EPS);
+        double step=feet.y;
+        for (var shape:level.getBlockCollisions(unit,box)) {
+            double highest=shape.max(Direction.Axis.Y);
+            if (highest-feet.y>1.01) return null;
+            step=Math.max(step,highest);
+        }
+        Vec3 raised=new Vec3(feet.x,step,feet.z);
+        return step>feet.y && clear(unit,raised) && reachable(unit,center,raised)?raised:null;
+    }
+
+    private static boolean reachable(LivingEntity unit,Vec3 a,Vec3 b) {
+        if (a.distanceToSqr(b)<.04) return true;
+        // A line across the formation prevents a wide rank spawning through a thin wall.
+        double top=Math.max(a.y,b.y)+.2;
+        Vec3 from=new Vec3(a.x,Math.min(top,a.y+1.08),a.z);
+        Vec3 end=new Vec3(b.x,Math.min(top,b.y+1.08),b.z);
+        return unit.level().clip(new ClipContext(from,end,ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE,unit)).getType()==HitResult.Type.MISS;
+    }
+
+    private static @Nullable Vec3 surface(Level world,Entity actor,Vec3 point) {
+        var hit=world.clip(new ClipContext(point.add(0,1.025,0),point.add(0,-4,0),
+                ClipContext.Block.COLLIDER,ClipContext.Fluid.ANY,actor));
+        if(hit.getType()==HitResult.Type.MISS || hit.isInside())return null;
+        return new Vec3(point.x,hit.getLocation().y,point.z);
+    }
+
+    private static @Nullable Vec3 slide(LivingEntity unit,Vec3 center) {
+        AABB box=unit.getBoundingBox().move(center.subtract(unit.position())).deflate(EPS);
+        Vec3 best=null;
+        double distance=Double.MAX_VALUE;
+        for(var shape:unit.level().getBlockCollisions(unit,box)) {
+            AABB b=shape.bounds();
+            Vec3[] offsets={new Vec3(b.minX-box.maxX-EPS,0,0),new Vec3(b.maxX-box.minX+EPS,0,0),
+                    new Vec3(0,0,b.minZ-box.maxZ-EPS),new Vec3(0,0,b.maxZ-box.minZ+EPS)};
+            // Never move an oversized body through a whole wall to find an empty cell.
+            double radius=unit.getBbWidth()*.5+.04;
+            for(Vec3 move:offsets) if (move.lengthSqr()<=radius*radius && move.lengthSqr()<distance && clear(unit,center.add(move))) {
+                best=center.add(move);
+                distance=move.lengthSqr();
+            }
+        }
+        return best;
+    }
+
+    public static @Nullable Integer findPreviewFeetY(Level level, BlockPos target,Entity caster,LocalOffset offset) {
+        var point=surface(level,caster,horizontal(target,caster,offset));
+        return point==null?null:Mth.floor(point.y);
     }
 }

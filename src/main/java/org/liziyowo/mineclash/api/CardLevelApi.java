@@ -3,6 +3,8 @@ package org.liziyowo.mineclash.api;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.BiConsumer;
+import java.util.function.BiPredicate;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntToDoubleFunction;
 import java.util.function.Predicate;
@@ -10,6 +12,9 @@ import java.util.function.Predicate;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import org.liziyowo.mineclash.entity.ai.SummonOrders;
+import org.liziyowo.mineclash.entity.mob.ClashMob;
 import net.neoforged.fml.InterModComms;
 import net.neoforged.fml.event.lifecycle.InterModEnqueueEvent;
 import org.jetbrains.annotations.Nullable;
@@ -48,6 +53,11 @@ public final class CardLevelApi {
                     "bind", (BiConsumer<LivingEntity, CompoundTag>) CardLevelApi::accept,
                     "controller", (Function<Entity, UUID>) CRLeveled::controller,
                     "detached", (Predicate<Entity>) SummonTeams::detached,
+                    // Selection must consider the same hard limits as the attack goal.
+                    "combat/v1", Map.of(
+                            "combatants", (Consumer<Predicate<LivingEntity>>) SummonOrders::partnerCombatants,
+                            "canEngage", (BiPredicate<Mob, LivingEntity>) (unit, candidate) ->
+                                    !(unit instanceof ClashMob) || SummonOrders.legal(unit, candidate)),
                     "stats", TroopStats.export(), "hand/v1", HandPartner.capabilities()));
         }
     }

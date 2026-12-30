@@ -14,7 +14,6 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
-import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
@@ -103,7 +102,6 @@ public class EliteMusketeer extends ClashMob {
         goalSelector.addGoal(3,new RandomStrollGoal(this,1.0D));
         goalSelector.addGoal(2,new LookAtPlayerGoal(this, Player.class, 6.0F));
         goalSelector.addGoal(3,new RandomLookAroundGoal(this));
-        targetSelector.addGoal(0, new HurtByTargetGoal(this));
         super.registerGoals();
     }
 

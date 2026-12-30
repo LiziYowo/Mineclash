@@ -9,6 +9,7 @@ import org.liziyowo.mineclash.util.TargetUtils;
 import org.liziyowo.mineclash.util.TeamUtils;
 
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * 这里只选目标。走位归攻击和跟随 Goal 管理。
@@ -21,6 +22,15 @@ public final class SummonOrders {
     private static final int AVENGE_TICKS = 100;
 
     private SummonOrders() {}
+
+    private static volatile Predicate<LivingEntity> combatants;
+
+    static boolean partnerLinked() { return combatants != null; }
+
+    /** Optional provider identity, not permission to attack. The team, state and reach checks still apply. */
+    public static void partnerCombatants(Predicate<LivingEntity> test) {
+        combatants = java.util.Objects.requireNonNull(test);
+    }
 
     public static final class Watch {
         private UUID target;
@@ -55,7 +65,10 @@ public final class SummonOrders {
         LivingEntity designated = master instanceof Mob mob && mob.isAlive() ? mob.getTarget() : null;
         boolean confirmed = servant.watch().confirmed(designated);
         LivingEntity own = servant.getTarget();
-        if (valid(servant, own, KEEP_RANGE)) return own;
+        // Player orders extend beyond ordinary retention. Let the card selector expire
+        // that lock, instead of clearing it just before the attack goal ticks.
+        double limit = CardTargeting.controlled(servant) ? CardOrders.REACH : KEEP_RANGE;
+        if (valid(servant, own, limit)) return own;
         if (master != null && master.tickCount - master.getLastHurtByMobTimestamp() <= AVENGE_TICKS) {
             LivingEntity attacker = master.getLastHurtByMob();
             if (valid(servant, attacker, KEEP_RANGE)) return attacker;
@@ -67,8 +80,8 @@ public final class SummonOrders {
         return candidate != null && servant.distanceToSqr(candidate) <= range * range && legal(servant, candidate);
     }
 
-    /** 生成类别只描述自然刷怪。另一模组的战斗单位也能是 CREATURE。
-     * 这里只处理已经发生的交战或队长命令，绝不扫描和平生物开新战。 */
+    /** Hard limits only. For player cards the selector decides hostility, including explicit
+     * orders and hostile teams. Spawn category is not evidence of a card's allegiance. */
     public static boolean legal(LivingEntity self, @Nullable LivingEntity candidate) {
         return candidate != null && candidate != self && self.level() == candidate.level()
                 && candidate.isAlive() && candidate.isAttackable() && !candidate.isInvulnerable()
@@ -76,15 +89,16 @@ public final class SummonOrders {
                 && !SquadRelations.shadow(candidate)
                 && !self.isAlliedTo(candidate) && !candidate.isAlliedTo(self)
                 && !TeamUtils.isInSameTeam(self, candidate)
-                && !isPeaceful(candidate)
+                && (self instanceof ClashMob troop && CardTargeting.controlled(troop)
+                        ? !CardTargeting.protectedTarget(troop, candidate) : !isPeaceful(candidate))
                 && (!(self instanceof ClashMob clashMob) || clashMob.canTargetByState(candidate))
                 && self.canAttack(candidate);
     }
 
-    /** 无仇恨的和平生物（按刷怪类别判断），不主动打。 */
+    /** Spawn categories alone do not determine whether a summoned troop is a civilian. */
     private static boolean isPeaceful(LivingEntity entity) {
         return switch (entity.getType().getCategory()) {
-            case CREATURE, WATER_CREATURE, AMBIENT, WATER_AMBIENT -> true;
+            case CREATURE, WATER_CREATURE, AMBIENT, WATER_AMBIENT -> combatants == null || !combatants.test(entity);
             default -> false;
         };
     }

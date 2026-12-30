@@ -11,6 +11,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.phys.Vec3;
 import org.liziyowo.mineclash.api.CardLevelApi;
 import org.liziyowo.mineclash.api.LevelMode;
 import org.liziyowo.mineclash.unit.ClashUnit;
@@ -25,9 +26,8 @@ import java.util.Set;
  * 释放一张卡牌：按玩家视线找到落点，按卡牌定义在落点周围生成全部单位，并以 CARD 模式绑定玩家。
  *
  * <p>所有判断都在服务端完成。卡牌必须属于玩家当前的出战牌组且已解锁。
- * 部署位置以落点为原点，按施放者朝向旋转；每个位置都会在落点上下有限范围内寻找
- * 可站立的地面并检查碰撞。只要定义中的一个单位无法放下，整张卡牌就失败且不扣圣水，
- * 避免出现只生成一半单位的情况。部署组可以通过 {@code leader_group} 关联同一张卡里的
+ * 部署位置以落点为原点，按施放者朝向旋转；落点保留坐标小数。地形挡住某个位置时
+ * 仅将受阻成员挪向中心，允许单位共享位置。费用在全队加入成功后才结算。部署组可以通过 {@code leader_group} 关联同一张卡里的
  * 队长单位，随从会继承队长的队伍、控制者和可选的归属关系。成功生成后播放卡牌部署音效，
  * 为每个生物登记通用的部署状态；实现 {@link CardSummonAware} 的生物使用自己的登场逻辑，
  * 其余生物不执行额外登场效果。每个部署组的 {@code sound} 可配置该组的释放音效。如果卡牌位于觉醒栏/万能栏，
@@ -83,8 +83,8 @@ public final class CardCasting {
         }
         definition=play.shown();
         ServerLevel world=player.serverLevel();
-        BlockPos target=CardPlacement.findTarget(world,player);
-        if (target==null || !player.mayInteract(world,target)) {
+        Vec3 target=CardPlacement.aim(player,1);
+        if (!world.hasChunkAt(BlockPos.containing(target)) || !player.mayInteract(world,BlockPos.containing(target))) {
             fail(player,"no_target");
             return false;
         }
@@ -119,9 +119,12 @@ public final class CardCasting {
                     fail(player, "invalid");
                     return false;
                 }
-                if (!CardPlacement.place(world, living, player, target, localOffset)) {
+                CardPlacement.place(living,target,player.getYRot(),localOffset);
+                if (!world.hasChunkAt(living.blockPosition()) || !player.mayInteract(world,living.blockPosition())) {
                     living.discard();
-                    continue;
+                    discard(planned);
+                    fail(player,"no_target");
+                    return false;
                 }
                 planned.add(living);
                 groupUnits.add(living);
