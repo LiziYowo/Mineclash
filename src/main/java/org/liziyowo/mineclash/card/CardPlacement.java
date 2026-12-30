@@ -68,6 +68,26 @@ public final class CardPlacement {
     }
 
     /**
+     * Resolve against the same real bounding box on both logical sides. The
+     * preview passes an untracked client entity. No entity is added here.
+     */
+    public static boolean place(Level level,net.minecraft.world.entity.LivingEntity living,
+                                Entity caster,BlockPos target,LocalOffset offset) {
+        Vec3 pos=horizontal(target,caster,offset);
+        for (int dy:UNIT_FLOOR_OFFSETS) {
+            int feetY=target.getY()+dy;
+            BlockPos floor=new BlockPos(Mth.floor(pos.x()),feetY-1,Mth.floor(pos.z()));
+            if(!level.isInWorldBounds(floor) || !level.hasChunkAt(floor)
+                    || !level.getBlockState(floor).isFaceSturdy(level,floor,Direction.UP)) continue;
+            living.moveTo(pos.x(),feetY,pos.z(),caster.getYRot(),0);
+            living.setYHeadRot(caster.getYRot());
+            living.setYBodyRot(caster.getYRot());
+            if (level.getWorldBorder().isWithinBounds(living.getBoundingBox()) && level.noCollision(living)) return true;
+        }
+        return false;
+    }
+
+    /**
      * 预览用的地面高度。和真正放置时使用相同的地面搜索顺序，但不检查实体碰撞，
      * 最终能否放下仍由服务端决定。
      */

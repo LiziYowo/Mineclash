@@ -82,8 +82,18 @@ public final class CardCollection {
         return profile(player).unlocked();
     }
 
+    /** Temporarily missing partner cards stay in the save. Do not send unusable slots to a solo client. */
+    private static boolean dormant(ResourceLocation id) {
+        return (id.getNamespace().equals("clashspell") || id.getNamespace().equals("royalespells"))
+                && CardDefinitions.cardOrNull(id)==null;
+    }
+
     public static List<ResourceLocation> deck(Player player) {
-        return profile(player).deck();
+        var deck = profile(player).deck();
+        for (var id : deck) {
+            if (dormant(id)) return deck.stream().filter(c -> !dormant(c)).toList();
+        }
+        return deck;
     }
 
     /** 该卡在当前牌组中的位置；不在牌组中时为 -1。 */
@@ -133,8 +143,14 @@ public final class CardCollection {
 
     /** 卡牌当前等级。卡牌等级系统尚未接入，先使用稀有度下限。 */
     public static int level(Player player, ResourceLocation cardId) {
+        var entry=org.liziyowo.mineclash.api.HandPartner.card(cardId);
+        if (entry!=null && player instanceof ServerPlayer server) return entry.level().applyAsInt(server);
         CardDefinition definition = CardDefinitions.cardOrNull(cardId);
-        return definition == null ? 1 : CardDefinitions.rarity(definition).minLevel();
+        if (definition==null) return 1;
+        int base=CardDefinitions.rarity(definition).minLevel();
+        if (player instanceof ServerPlayer server)
+            return org.liziyowo.mineclash.api.HandPartner.nativeLevel(server,cardId,base);
+        return base;
     }
 
     public static double elixir(Player player) {
@@ -210,14 +226,19 @@ public final class CardCollection {
     /** 登录时补上默认牌组并清理已不存在的卡，随后把牌组同步给客户端。 */
     public static void initializeOnLogin(ServerPlayer player) {
         CardProfile current = profile(player);
+        CardProfile migrated = current.resolveRenames(id -> CardDefinitions.cardOrNull(id)!=null);
+        if (migrated != current) {
+            player.setData(CardAttachments.CARD_PROFILE.get(), migrated);
+            current = migrated;
+        }
         CardProfile updated = current;
         if (!current.deckInitialized()) {
             updated = current.withDeck(defaultDeck(player));
         } else {
             List<ResourceLocation> cleaned = new ArrayList<>();
             for (ResourceLocation cardId : current.deck()) {
-            if (cleaned.size() >= CardDeckRules.cardSlots(player)) break;
-                if (isUnlocked(player, cardId) && !cleaned.contains(cardId)) cleaned.add(cardId);
+                if (cleaned.size() >= CardDeckRules.cardSlots(player)) break;
+                if ((dormant(cardId) || isUnlocked(player, cardId)) && !cleaned.contains(cardId)) cleaned.add(cardId);
             }
             if (!cleaned.equals(current.deck())) updated = current.withDeck(cleaned);
         }
@@ -238,6 +259,7 @@ public final class CardCollection {
     /** 同步已解锁卡牌集合；测试阶段 {@link #TEST_ALL_UNLOCKED} 为 true 时包含全部已定义卡牌。 */
     public static void syncCollection(ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, new SyncCardCollectionPayload(unlockedCards(player)));
+        org.liziyowo.mineclash.network.SyncHandStatePayload.refresh(player);
     }
 
     /** 默认牌组：已解锁卡牌按稀有度下限、id 排序后取前 9 张。 */

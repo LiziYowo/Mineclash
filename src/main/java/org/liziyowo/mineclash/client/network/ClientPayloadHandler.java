@@ -74,6 +74,7 @@ public final class ClientPayloadHandler {
 
     public static void handleSyncCardDefinitions(SyncCardDefinitionsPayload payload) {
         CardDefinitions.applySync(payload.cards(), payload.rarities());
+        org.liziyowo.mineclash.client.card.CardFrameGeometry.clearCache();
     }
 
     public static void handleSyncCardDeck(SyncCardDeckPayload payload) {
@@ -90,6 +91,10 @@ public final class ClientPayloadHandler {
 
     public static void handleSyncEvolutionCycles(SyncEvolutionCyclesPayload payload) {
         ClientCardState.setEvolutionCycles(payload.cycles());
+    }
+
+    public static void handleHandState(org.liziyowo.mineclash.network.SyncHandStatePayload payload) {
+        ClientCardState.acknowledge(payload);
     }
 
     public static void handleSyncCardCollection(SyncCardCollectionPayload payload) {

@@ -496,7 +496,7 @@ public final class VolumetricVfxRenderer {
     }
 
     /** 每趟快照一次真实 GL 状态，finally 精确恢复（含 FBO/viewport/混合/cull/纹理单元/着色器）。 */
-    private static final class State {
+    static final class State {
         final boolean depthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
         final boolean depthWrite = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
         final boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);

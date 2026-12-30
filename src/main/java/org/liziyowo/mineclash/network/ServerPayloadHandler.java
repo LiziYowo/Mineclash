@@ -73,7 +73,8 @@ public final class ServerPayloadHandler {
 
     public static void handleCastCard(CastCardPayload payload, IPayloadContext context) {
         if (context.player() instanceof ServerPlayer player) {
-            CardCasting.cast(player, payload.card());
+            boolean accepted = CardCasting.cast(player, payload.card());
+            SyncHandStatePayload.result(player, payload.card(), accepted);
         }
     }
 

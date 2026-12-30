@@ -102,6 +102,7 @@ public final class CardDefinitionEvents {
                 }
             });
 
+            org.liziyowo.mineclash.api.HandPartner.include(loadedCards);
             CardDefinitions.applyReload(loadedCards, loadedRarities);
         }
 

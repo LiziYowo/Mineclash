@@ -1,7 +1,6 @@
 package org.liziyowo.mineclash.card;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -9,7 +8,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -63,27 +61,36 @@ public final class CardCasting {
             fail(player, "cooldown", String.format(Locale.ROOT, "%.1f", remaining / 20.0D));
             return false;
         }
-        if (!CardCollection.hasElixir(player, definition.elixirCost())) {
-            fail(player, "not_enough_elixir", definition.elixirCost());
+        int slot=deck.indexOf(cardId);
+        var play=CardPlay.resolve(player,cardId,slot,CardCollection.evolutionCycles(player,cardId),LAST.get(player));
+        if (play==null || !CardCollection.isUnlocked(player,play.face())) {
+            fail(player,"invalid");
+            return false;
+        }
+        if (!CardCollection.hasElixir(player,play.cost())) {
+            fail(player,"not_enough_elixir",play.cost());
             return false;
         }
 
-        ServerLevel world = player.serverLevel();
-        BlockPos target = CardPlacement.findTarget(world, player);
-        if (target == null) {
-            fail(player, "no_target");
+        // A linked spell uses its own collision, effect and skill code. Its provider
+        // debits the shared profile on success. Never spend that elixir a second time.
+        var linked=org.liziyowo.mineclash.api.HandPartner.card(play.face());
+        if (linked!=null) {
+            var action=org.liziyowo.mineclash.api.HandPartner.card(cardId);
+            if (action==null || !action.cast(player,play)) return false;
+            if (player.isCreative()) CardCollection.spendElixir(player,play.cost());
+            success(player,play,slot,now);
+            return true;
+        }
+        definition=play.shown();
+        ServerLevel world=player.serverLevel();
+        BlockPos target=CardPlacement.findTarget(world,player);
+        if (target==null || !player.mayInteract(world,target)) {
+            fail(player,"no_target");
             return false;
         }
-
-        int deckSlot = deck.indexOf(cardId);
-        CardSlotType slotType = CardDeckRules.slotType(player, deckSlot);
-        CardEvolution evolution = definition.evolution().orElse(null);
-        boolean evolutionEligible = slotType.evolutionCapable() && evolution != null;
-        boolean useEvolution = evolutionEligible
-                && CardCollection.evolutionCycles(player, cardId) >= evolution.cycles();
-        List<CardDeploymentGroup> groups = useEvolution
-                ? evolution.deploy().orElse(definition.deployment())
-                : definition.deployment();
+        boolean useEvolution=play.evolved();
+        List<CardDeploymentGroup> groups=play.groups();
 
         for (CardDeploymentGroup group : groups) {
             if (!BuiltInRegistries.ENTITY_TYPE.containsKey(group.unit())) {
@@ -113,7 +120,7 @@ public final class CardCasting {
                     fail(player, "invalid");
                     return false;
                 }
-                if (!placeUnit(world, living, player, target, localOffset)) {
+                if (!CardPlacement.place(world, living, player, target, localOffset)) {
                     living.discard();
                     continue;
                 }
@@ -131,7 +138,7 @@ public final class CardCasting {
             return false;
         }
 
-        int cardLevel = CardCollection.level(player, cardId);
+        int cardLevel = CardCollection.level(player,play.face())+(play.mirror()?1:0);
         for (LivingEntity living : planned) {
             if (living instanceof Mob mob) {
                 mob.finalizeSpawn(world, world.getCurrentDifficultyAt(living.blockPosition()),
@@ -183,33 +190,21 @@ public final class CardCasting {
             }
         }
 
-        CardCollection.spendElixir(player, definition.elixirCost());
-        CardCollection.recordEvolutionPlay(player, cardId, useEvolution, evolutionEligible);
-        CardCooldowns.start(player, cardId, definition.cooldownTicks(), now);
-        CardCooldowns.sync(player);
+        CardCollection.spendElixir(player,play.cost());
+        success(player,play,slot,now);
         return true;
     }
 
-    /**
-     * 把单位放到局部坐标 {@code localOffset} 对应的世界横坐标处，并在落点高度附近找一个
-     * 有坚实顶面的地面。落点本身也使用同一套逻辑，所以单单位卡牌同样会在目标正下方
-     * 被挡住时尝试附近可站立的位置。
-     */
-    private static boolean placeUnit(ServerLevel world, LivingEntity living, ServerPlayer player, BlockPos target,
-                                     LocalOffset localOffset) {
-        Vec3 pos = CardPlacement.horizontal(target, player, localOffset);
-        for (int dy : CardPlacement.UNIT_FLOOR_OFFSETS) {
-            int feetY = target.getY() + dy;
-            BlockPos floorPos = new BlockPos(Mth.floor(pos.x()), feetY - 1, Mth.floor(pos.z()));
-            if (!world.isInWorldBounds(floorPos)) continue;
-            if (!world.getBlockState(floorPos).isFaceSturdy(world, floorPos, Direction.UP)) continue;
-            living.moveTo(pos.x(), feetY, pos.z(), player.getYRot(), 0.0F);
-            living.setYHeadRot(player.getYRot());
-            if (world.noCollision(living)) {
-                return true;
-            }
-        }
-        return false;
+    private static final java.util.Map<ServerPlayer,ResourceLocation> LAST=new java.util.WeakHashMap<>();
+    public static java.util.Optional<ResourceLocation> previous(ServerPlayer player) {
+        return java.util.Optional.ofNullable(LAST.get(player));
+    }
+    static void clear(ServerPlayer p) { LAST.remove(p); }
+    private static void success(ServerPlayer player,CardPlay play,int slot,long now){
+        if(!play.mirror() && !play.skill()) LAST.put(player,play.face());
+        if (!play.skill()) CardCollection.recordEvolutionPlay(player,play.requested(),play.charged(),play.eligible(player,slot));
+        CardCooldowns.start(player,play.requested(),play.action().cooldownTicks(),now);
+        CardCooldowns.sync(player);
     }
 
     private static void discard(List<LivingEntity> entities) {

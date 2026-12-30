@@ -144,6 +144,7 @@ public class CRClientEvents {
         // 世界渲染完成后：先画体积雾特效，再画头顶 HUD
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             VolumetricVfxRenderer.renderLevel(event);
+            CardDeploymentPreviewRenderer.render(event);
             renderHealthBars(event);
             return;
         }
@@ -162,7 +163,7 @@ public class CRClientEvents {
             ZapBoltRenderer.render(clientLevel, camera, poseStack, bufferSource, partialTick);
             ZapImpactRenderer.render(clientLevel, camera, poseStack, bufferSource, partialTick);
             ShockwaveRenderer.render(camera, poseStack, bufferSource, partialTick);
-            CardDeploymentPreviewRenderer.render(mc, camera, poseStack, bufferSource, partialTick);
+
         }
 
         // 兜底提交电击视觉顶点

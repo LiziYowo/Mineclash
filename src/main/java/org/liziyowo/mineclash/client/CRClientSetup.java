@@ -10,6 +10,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
 import net.neoforged.neoforge.client.event.RegisterShadersEvent;
 import org.liziyowo.mineclash.MineClash;
+import org.liziyowo.mineclash.client.renderer.DeploymentMist;
+import org.liziyowo.mineclash.client.renderer.CardDeploymentPreviewRenderer;
 import org.liziyowo.mineclash.client.card.CardFrameGeometry;
 import org.liziyowo.mineclash.client.healthbar.BadgeBoostRenderer;
 import org.liziyowo.mineclash.client.healthbar.HealthBarStyleReloadListener;
@@ -31,6 +33,14 @@ public final class CRClientSetup {
 
     @SubscribeEvent
     public static void registerShaders(RegisterShadersEvent event) {
+        try {
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), MineClash.prefix("placement_mesh"),
+                    DefaultVertexFormat.POSITION_TEX_COLOR), DeploymentMist::meshShader);
+            event.registerShader(new ShaderInstance(event.getResourceProvider(), MineClash.prefix("placement_mist"),
+                    DefaultVertexFormat.POSITION), DeploymentMist::mistShader);
+        } catch (IOException e) {
+            LOGGER.error("Cannot load deployment shaders",e);
+        }
         try {
             ResourceLocation location = ResourceLocation.fromNamespaceAndPath(MineClash.MODID, "volumetric_vfx");
             event.registerShader(
@@ -55,6 +65,10 @@ public final class CRClientSetup {
         event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) TeamMasks::reload);
         event.registerReloadListener(
                 (net.minecraft.server.packs.resources.ResourceManagerReloadListener)
-                        resourceManager -> CardFrameGeometry.clearCache());
+                        resourceManager -> {
+                            CardFrameGeometry.clearCache();
+                            CardDeploymentPreviewRenderer.clear();
+                            DeploymentMist.release();
+                        });
     }
 }

@@ -35,6 +35,7 @@ public final class CardFrameGeometry {
 
     public static void clearCache() {
         CACHE.clear();
+        CardPaint.clear();
     }
 
     static Optional<Portrait> portrait(ResourceLocation frameTexture) {
