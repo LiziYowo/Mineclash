@@ -4,5 +4,13 @@
   "elixir_cost": 1,
   "cooldown": 20,
   "face": "mineclash:textures/card/face/witch.png",
-  "evolution": { "cycles": 1 }
+  "evolution": {
+    "cycles": 1,
+    "deploy": [
+      { "unit": "mineclash:witch", "count": 1, "formation": "point", "sound": "mineclash:card.witch.evolved_deploy" }
+    ]
+  },
+  "deploy": [
+    { "unit": "mineclash:witch", "count": 1, "formation": "point", "sound": "mineclash:card.witch.deploy" }
+  ]
 }

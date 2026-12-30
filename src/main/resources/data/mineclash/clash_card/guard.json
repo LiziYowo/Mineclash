@@ -1,10 +1,10 @@
-﻿{
+{
   "unit": "mineclash:guard",
   "rarity": "mineclash:epic",
   "elixir_cost": 1,
   "cooldown": 20,
   "face": "mineclash:textures/card/face/guard.png",
   "deploy": [
-    { "unit": "mineclash:guard", "count": 3, "formation": "triangle", "spacing": 0.8 }
+    { "unit": "mineclash:guard", "count": 3, "formation": "triangle", "spacing": 0.8, "sound": "mineclash:card.guard.deploy" }
   ]
 }

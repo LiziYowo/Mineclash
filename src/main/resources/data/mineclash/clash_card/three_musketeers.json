@@ -1,10 +1,10 @@
-﻿{
+{
   "unit": "mineclash:elite_musketeer",
   "rarity": "mineclash:rare",
   "elixir_cost": 1,
   "cooldown": 20,
   "face": "mineclash:textures/card/face/three_musketeers.png",
   "deploy": [
-    { "unit": "mineclash:elite_musketeer", "count": 3, "formation": "triangle", "spacing": 0.7 }
+    { "unit": "mineclash:elite_musketeer", "count": 3, "formation": "triangle", "spacing": 0.7, "sound": "mineclash:card.three_musketeers.deploy" }
   ]
 }

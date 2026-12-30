@@ -17,8 +17,8 @@ public final class CRPayloads {
     }
 
     public static void register(RegisterPayloadHandlersEvent event) {
-        // 12：加入玩家卡牌收藏同步与牌组编辑提交。
-        PayloadRegistrar registrar = event.registrar("12").executesOn(HandlerThread.MAIN);
+        // 13：移除卡牌 summon_effect，部署组支持 sound / end_sound。
+        PayloadRegistrar registrar = event.registrar("13").executesOn(HandlerThread.MAIN);
 
         registrar.playToClient(OpenMobEditorPayload.TYPE, OpenMobEditorPayload.STREAM_CODEC,
                 (payload, context) -> ClientPayloadHandler.handleOpenMobEditor(payload));

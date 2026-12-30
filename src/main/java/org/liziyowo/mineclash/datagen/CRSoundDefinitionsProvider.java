@@ -95,6 +95,37 @@ public class CRSoundDefinitionsProvider extends SoundDefinitionsProvider {
         generateNewSound(CRSoundEvents.EVOLVED_BOMBER_STEP,"entity/bomber/evolution/step");
         generateNewSound(CRSoundEvents.BARBARIAN_STEP,"entity/barbarians/step",6);
         generateNewSound(CRSoundEvents.BARBARIAN_ATTACK,"entity/barbarians/attack",7);
+        generateNewSound(CRSoundEvents.CARD_BARBARIANS_DEPLOY, "card/barbarians/deploy");
+        generateNewSound(CRSoundEvents.CARD_BARBARIANS_EVOLVED_DEPLOY, "card/barbarians/evolved_deploy");
+        generateNewSound(CRSoundEvents.CARD_BOMBER_DEPLOY, "card/bomber/deploy");
+        generateNewSound(CRSoundEvents.CARD_BOMBER_EVOLVED_DEPLOY, "card/bomber/evolved_deploy");
+        generateNewSound(CRSoundEvents.CARD_BOMBER_DEPLOY_END, "card/bomber/deploy_end");
+        generateNewSound(CRSoundEvents.CARD_ELITE_BARBARIANS_DEPLOY, "card/elite_barbarians/deploy");
+        generateNewSound(CRSoundEvents.CARD_GUARD_DEPLOY, "card/guard/deploy");
+        generateNewSound(CRSoundEvents.CARD_ICE_SPIRIT_DEPLOY, "card/ice_spirit/deploy", 2);
+        generateNewSound(CRSoundEvents.CARD_ICE_SPIRIT_EVOLVED_DEPLOY, "card/ice_spirit/evolved_deploy", 2);
+        generateNewSound(CRSoundEvents.CARD_MEGA_KNIGHT_DEPLOY, "card/mega_knight/deploy");
+        generateNewSound(CRSoundEvents.CARD_MEGA_KNIGHT_EVOLVED_DEPLOY, "card/mega_knight/evolved_deploy");
+        generateNewSound(CRSoundEvents.CARD_MINI_PEKKA_DEPLOY, "card/mini_pekka/deploy");
+        generateNewSound(CRSoundEvents.CARD_MINI_PEKKA_DEPLOY_END, "card/mini_pekka/deploy_end");
+        generateNewSound(CRSoundEvents.CARD_MONK_DEPLOY, "card/monk/deploy");
+        generateNewSound(CRSoundEvents.CARD_PEKKA_DEPLOY, "card/pekka/deploy");
+        generateNewSound(CRSoundEvents.CARD_PEKKA_EVOLVED_DEPLOY, "card/pekka/evolved_deploy");
+        generateNewSound(CRSoundEvents.CARD_PEKKA_DEPLOY_END, "card/pekka/deploy_end");
+        generateNewSound(CRSoundEvents.CARD_PEKKA_EVOLVED_DEPLOY_END, "card/pekka/evolved_deploy_end");
+        generateNewSound(CRSoundEvents.CARD_ROYAL_RECRUITS_DEPLOY, "card/royal_recruits/deploy");
+        generateNewSound(CRSoundEvents.CARD_SKELETON_ARMY_DEPLOY, "card/skeleton_army/deploy");
+        generateNewSound(CRSoundEvents.CARD_SKELETON_ARMY_EVOLVED_DEPLOY, "card/skeleton_army/evolved_deploy");
+        generateNewSound(CRSoundEvents.CARD_SKELETONS_DEPLOY, "card/skeletons/deploy");
+        generateNewSound(CRSoundEvents.CARD_SKELETONS_EVOLVED_DEPLOY, "card/skeletons/evolved_deploy");
+        generateNewSound(CRSoundEvents.CARD_SUPER_MINI_PEKKA_DEPLOY, "card/super_mini_pekka/deploy");
+        generateNewSound(CRSoundEvents.CARD_THREE_MUSKETEERS_DEPLOY, "card/three_musketeers/deploy");
+        generateNewSound(CRSoundEvents.CARD_VALKYRIE_DEPLOY, "card/valkyrie/deploy");
+        generateNewSound(CRSoundEvents.CARD_VALKYRIE_EVOLVED_DEPLOY, "card/valkyrie/evolved_deploy");
+        generateNewSound(CRSoundEvents.CARD_VALKYRIE_DEPLOY_END, "card/valkyrie/deploy_end");
+        generateNewSound(CRSoundEvents.CARD_WITCH_DEPLOY, "card/witch/deploy");
+        generateNewSound(CRSoundEvents.CARD_WITCH_EVOLVED_DEPLOY, "card/witch/evolved_deploy");
+        generateNewSound(CRSoundEvents.CARD_ZAPPIES_DEPLOY, "card/zappies/deploy");
     }
 
     public void generateNewSound(DeferredHolder<SoundEvent,SoundEvent> event, String baseSoundDirectory) {

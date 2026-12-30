@@ -4,9 +4,15 @@
   "elixir_cost": 1,
   "cooldown": 20,
   "face": "mineclash:textures/card/face/skeleton_army.png",
-  "evolution": { "cycles": 2 },
+  "evolution": {
+    "cycles": 2,
+    "deploy": [
+      { "unit": "mineclash:skeleton_servant", "count": 15, "formation": "scatter", "radius": 2.0, "leader_group": 1, "sound": "mineclash:card.skeleton_army.evolved_deploy" },
+      { "unit": "mineclash:skeleton_general", "count": 1, "formation": "point", "offset": [0.0, -2.2] }
+    ]
+  },
   "deploy": [
-    { "unit": "mineclash:skeleton_servant", "count": 15, "formation": "scatter", "radius": 2.0, "leader_group": 1 },
+    { "unit": "mineclash:skeleton_servant", "count": 15, "formation": "scatter", "radius": 2.0, "leader_group": 1, "sound": "mineclash:card.skeleton_army.deploy" },
     { "unit": "mineclash:skeleton_general", "count": 1, "formation": "point", "offset": [0.0, -2.2] }
   ]
 }

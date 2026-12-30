@@ -89,11 +89,6 @@ public final class CardDefinitionEvents {
                         throw new IllegalArgumentException("Unknown unit '" + definition.unit() + "'");
                     }
                     validateGroups(definition.deployment());
-                    definition.deploySound().ifPresent(sound -> {
-                        if (!BuiltInRegistries.SOUND_EVENT.containsKey(sound)) {
-                            throw new IllegalArgumentException("Unknown deployment sound '" + sound + "'");
-                        }
-                    });
                     definition.evolution().flatMap(CardEvolution::deploy)
                             .ifPresent(CardReloadListener::validateGroups);
                     loadedCards.put(id, definition);
@@ -111,16 +106,14 @@ public final class CardDefinitionEvents {
                 if (!BuiltInRegistries.ENTITY_TYPE.containsKey(group.unit())) {
                     throw new IllegalArgumentException("Unknown unit '" + group.unit() + "'");
                 }
-                CardSummonEffect effect = group.summonEffect().orElse(null);
-                if (effect == null) continue;
-                effect.sound().ifPresent(sound -> {
+                group.sound().ifPresent(sound -> {
                     if (!BuiltInRegistries.SOUND_EVENT.containsKey(sound)) {
-                        throw new IllegalArgumentException("Unknown summon effect sound '" + sound + "'");
+                        throw new IllegalArgumentException("Unknown deployment sound '" + sound + "'");
                     }
                 });
-                effect.evolvedSound().ifPresent(sound -> {
+                group.endSound().ifPresent(sound -> {
                     if (!BuiltInRegistries.SOUND_EVENT.containsKey(sound)) {
-                        throw new IllegalArgumentException("Unknown evolved summon effect sound '" + sound + "'");
+                        throw new IllegalArgumentException("Unknown deployment tail sound '" + sound + "'");
                     }
                 });
             }

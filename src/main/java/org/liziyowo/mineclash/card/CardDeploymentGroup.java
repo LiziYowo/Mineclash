@@ -42,9 +42,9 @@ import java.util.Optional;
  * 本组单位会以被引用组的第一个单位作为队长；被引用组必须只有一个单位，并且自身不能再引用队长。
  * 卡牌部署后会用该关系把随从绑定到队长（例如骷髅军团的 SkeletonServant 归属 General Gerry）。</p>
  *
- * <p>{@code summon_effect} 可选，描述该组每个单位被卡牌召唤时的通用登场效果。实现
- * {@link CardSummonAware} 的生物会优先使用自己的实体类逻辑；其余生物使用这里的配置。
- * 效果通过 {@link CardSummonEffect} 定义，与实体类无关。</p>
+ * <p>{@code sound} 可选，是释放该部署组时播放的音效事件；{@code end_sound} 可选，
+ * 是在该卡牌部署时长结束后播放的尾音。同一张卡的不同部署组可以分别指定音效；
+ * 未指定时该组不播放对应音效。</p>
  */
 public record CardDeploymentGroup(
         ResourceLocation unit,
@@ -55,7 +55,8 @@ public record CardDeploymentGroup(
         LocalOffset offset,
         List<LocalOffset> positions,
         int leaderGroup,
-        Optional<CardSummonEffect> summonEffect
+        Optional<ResourceLocation> sound,
+        Optional<ResourceLocation> endSound
 ) {
     public static final int MAX_COUNT = 64;
     public static final float MAX_OFFSET = 64.0F;
@@ -74,8 +75,8 @@ public record CardDeploymentGroup(
             LocalOffset.CODEC.listOf().optionalFieldOf("positions", List.of()).forGetter(CardDeploymentGroup::positions),
             Codec.intRange(-1, MAX_COUNT).optionalFieldOf("leader_group", -1)
                     .forGetter(CardDeploymentGroup::leaderGroup),
-            CardSummonEffect.CODEC.optionalFieldOf("summon_effect")
-                    .forGetter(CardDeploymentGroup::summonEffect)
+            ResourceLocation.CODEC.optionalFieldOf("sound").forGetter(CardDeploymentGroup::sound),
+            ResourceLocation.CODEC.optionalFieldOf("end_sound").forGetter(CardDeploymentGroup::endSound)
     ).apply(instance, CardDeploymentGroup::new));
 
     public CardDeploymentGroup {
@@ -83,7 +84,8 @@ public record CardDeploymentGroup(
         Objects.requireNonNull(formation, "formation");
         Objects.requireNonNull(offset, "offset");
         Objects.requireNonNull(positions, "positions");
-        Objects.requireNonNull(summonEffect, "summonEffect");
+        Objects.requireNonNull(sound, "sound");
+        Objects.requireNonNull(endSound, "endSound");
         if (leaderGroup < -1) {
             throw new IllegalArgumentException("Invalid card deployment leader_group: " + leaderGroup);
         }
@@ -198,7 +200,8 @@ public record CardDeploymentGroup(
 
     public static CardDeploymentGroup single(ResourceLocation unit) {
         return new CardDeploymentGroup(unit, 1, CardFormation.POINT,
-                DEFAULT_SPACING, DEFAULT_RADIUS, LocalOffset.ZERO, List.of(), -1, Optional.empty());
+                DEFAULT_SPACING, DEFAULT_RADIUS, LocalOffset.ZERO, List.of(), -1,
+                Optional.empty(), Optional.empty());
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -215,8 +218,8 @@ public record CardDeploymentGroup(
             buf.writeFloat(position.z());
         }
         buf.writeVarInt(leaderGroup + 1);
-        buf.writeBoolean(summonEffect.isPresent());
-        summonEffect.ifPresent(effect -> effect.encode(buf));
+        CardRarityDefinition.writeOptional(buf, sound);
+        CardRarityDefinition.writeOptional(buf, endSound);
     }
 
     public static CardDeploymentGroup decode(FriendlyByteBuf buf) {
@@ -235,10 +238,9 @@ public record CardDeploymentGroup(
             positions.add(new LocalOffset(buf.readFloat(), buf.readFloat()));
         }
         int leaderGroup = buf.readVarInt() - 1;
-        Optional<CardSummonEffect> summonEffect = buf.readBoolean()
-                ? Optional.of(CardSummonEffect.decode(buf))
-                : Optional.empty();
+        Optional<ResourceLocation> sound = CardRarityDefinition.readOptional(buf);
+        Optional<ResourceLocation> endSound = CardRarityDefinition.readOptional(buf);
         return new CardDeploymentGroup(unit, count, formation, spacing, radius, offset, positions, leaderGroup,
-                summonEffect);
+                sound, endSound);
     }
 }

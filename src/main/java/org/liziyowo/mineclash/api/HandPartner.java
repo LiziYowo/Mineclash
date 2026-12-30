@@ -75,7 +75,8 @@ public final class HandPartner {
 
     private static CardDeploymentGroup group(ResourceLocation type,int count) {
         if (count==1) return CardDeploymentGroup.single(type);
-        return new CardDeploymentGroup(type,count,CardFormation.LINE,1,2,LocalOffset.ZERO,List.of(),-1,Optional.empty());
+        return new CardDeploymentGroup(type,count,CardFormation.LINE,1,2,LocalOffset.ZERO,List.of(),-1,
+                Optional.empty(),Optional.empty());
     }
     @SuppressWarnings("unchecked")
     private static void register(Map<String,?> data) {
@@ -99,7 +100,7 @@ public final class HandPartner {
                 List.of(group(unit,count),group(ResourceLocation.parse(spec.getString("escort")),spec.getInt("escort_count")))
                 : List.of(group(unit,count));
         var card=new CardDefinition(unit,rarity,Optional.of(art),spec.getInt("cost"),spec.getInt("cooldown"),
-                0,Optional.empty(),base,evolution);
+                0,base,evolution);
         var entry=new Entry(id,card,spec.getBoolean("spell"),spec.getBoolean("projects"),
                 spec.getDouble("radius"),spec.getDouble("evo_radius"),spec.getDouble("run"),spec.getInt("skill"),
                 (BiPredicate<ServerPlayer,CompoundTag>)data.get("cast"),(Function<Player,Vec3>)data.get("aim"),

@@ -1,7 +1,10 @@
-﻿{
+{
   "unit": "mineclash:mini_pekka",
   "rarity": "mineclash:rare",
   "elixir_cost": 1,
   "cooldown": 20,
-  "face": "mineclash:textures/card/face/mini_pekka.png"
+  "face": "mineclash:textures/card/face/mini_pekka.png",
+  "deploy": [
+    { "unit": "mineclash:mini_pekka", "count": 1, "formation": "point", "sound": "mineclash:card.mini_pekka.deploy", "end_sound": "mineclash:card.mini_pekka.deploy_end" }
+  ]
 }

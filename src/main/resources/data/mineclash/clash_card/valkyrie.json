@@ -4,5 +4,13 @@
   "elixir_cost": 1,
   "cooldown": 20,
   "face": "mineclash:textures/card/face/valkyrie.png",
-  "evolution": { "cycles": 2 }
+  "evolution": {
+    "cycles": 2,
+    "deploy": [
+      { "unit": "mineclash:valkyrie", "count": 1, "formation": "point", "sound": "mineclash:card.valkyrie.evolved_deploy" }
+    ]
+  },
+  "deploy": [
+    { "unit": "mineclash:valkyrie", "count": 1, "formation": "point", "sound": "mineclash:card.valkyrie.deploy", "end_sound": "mineclash:card.valkyrie.deploy_end" }
+  ]
 }

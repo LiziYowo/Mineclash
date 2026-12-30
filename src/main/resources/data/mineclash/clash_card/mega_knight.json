@@ -4,5 +4,13 @@
   "elixir_cost": 1,
   "cooldown": 20,
   "face": "mineclash:textures/card/face/mega_knight.png",
-  "evolution": { "cycles": 1 }
+  "evolution": {
+    "cycles": 1,
+    "deploy": [
+      { "unit": "mineclash:mega_knight", "count": 1, "formation": "point", "sound": "mineclash:card.mega_knight.evolved_deploy" }
+    ]
+  },
+  "deploy": [
+    { "unit": "mineclash:mega_knight", "count": 1, "formation": "point", "sound": "mineclash:card.mega_knight.deploy" }
+  ]
 }

@@ -4,5 +4,13 @@
   "elixir_cost": 1,
   "cooldown": 20,
   "face": "mineclash:textures/card/face/ice_spirit.png",
-  "evolution": { "cycles": 2 }
+  "evolution": {
+    "cycles": 2,
+    "deploy": [
+      { "unit": "mineclash:ice_spirit", "count": 1, "formation": "point", "sound": "mineclash:card.ice_spirit.evolved_deploy" }
+    ]
+  },
+  "deploy": [
+    { "unit": "mineclash:ice_spirit", "count": 1, "formation": "point", "sound": "mineclash:card.ice_spirit.deploy" }
+  ]
 }

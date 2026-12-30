@@ -6,21 +6,20 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
-import net.minecraft.world.phys.Vec3;
 import org.liziyowo.mineclash.api.CardLevelApi;
 import org.liziyowo.mineclash.api.LevelMode;
 import org.liziyowo.mineclash.unit.ClashUnit;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * 释放一张卡牌：按玩家视线找到落点，按卡牌定义在落点周围生成全部单位，并以 CARD 模式绑定玩家。
@@ -31,7 +30,7 @@ import java.util.Locale;
  * 避免出现只生成一半单位的情况。部署组可以通过 {@code leader_group} 关联同一张卡里的
  * 队长单位，随从会继承队长的队伍、控制者和可选的归属关系。成功生成后播放卡牌部署音效，
  * 为每个生物登记通用的部署状态；实现 {@link CardSummonAware} 的生物使用自己的登场逻辑，
- * 其余生物使用卡牌数据中的通用 {@code summon_effect}。如果卡牌位于觉醒栏/万能栏，
+ * 其余生物不执行额外登场效果。每个部署组的 {@code sound} 可配置该组的释放音效。如果卡牌位于觉醒栏/万能栏，
  * 且已经完成觉醒循环，则使用觉醒形态并在成功出牌后清空该卡循环；卡牌冷却始终生效。</p>
  */
 public final class CardCasting {
@@ -177,15 +176,24 @@ public final class CardCasting {
             return false;
         }
         linkGroupLeaders(groups, plannedByGroup);
-        playDeploySound(world, target, definition);
+        Set<ResourceLocation> playedDeploySounds = new HashSet<>();
+        Set<ResourceLocation> scheduledDeployEnds = new HashSet<>();
+        int deployTicks = definition.deployTicks();
         for (int index = 0; index < groups.size(); index++) {
             CardDeploymentGroup group = groups.get(index);
-            CardSummonEffect effect = group.summonEffect().orElse(null);
+            group.sound().ifPresent(sound -> {
+                if (playedDeploySounds.add(sound)) {
+                    CardDeploySoundScheduler.playNow(world, target, sound);
+                }
+            });
+            group.endSound().ifPresent(sound -> {
+                if (scheduledDeployEnds.add(sound)) {
+                    CardDeploySoundScheduler.schedule(world, target, sound, deployTicks);
+                }
+            });
             for (LivingEntity unit : plannedByGroup.get(index)) {
                 if (unit instanceof CardSummonAware aware) {
                     aware.onCardSummoned(player, definition, group);
-                } else if (effect != null) {
-                    CardSummonEffects.apply(world, unit, effect);
                 }
             }
         }
@@ -232,14 +240,6 @@ public final class CardCasting {
                 CardLevelApi.inherit(leader, follower);
             }
         }
-    }
-
-    private static void playDeploySound(ServerLevel world, BlockPos target, CardDefinition definition) {
-        ResourceLocation soundId = definition.deploySound().orElse(CardDefinition.DEFAULT_DEPLOY_SOUND);
-        SoundEvent sound = BuiltInRegistries.SOUND_EVENT.getOptional(soundId).orElse(null);
-        if (sound == null) return;
-        world.playSound(null, target.getX() + 0.5D, target.getY(), target.getZ() + 0.5D,
-                sound, SoundSource.PLAYERS, 1.0F, 1.0F);
     }
 
     private static void fail(ServerPlayer player, String reason, Object... args) {

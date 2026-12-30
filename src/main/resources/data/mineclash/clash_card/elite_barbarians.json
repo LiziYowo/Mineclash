@@ -6,6 +6,6 @@
   "face": "mineclash:textures/card/face/elite_barbarian.png",
   "evolution": { "cycles": 1 },
   "deploy": [
-    { "unit": "mineclash:elite_barbarian", "count": 2, "formation": "line", "spacing": 0.9 }
+    { "unit": "mineclash:elite_barbarian", "count": 2, "formation": "line", "spacing": 0.9, "sound": "mineclash:card.elite_barbarians.deploy" }
   ]
 }

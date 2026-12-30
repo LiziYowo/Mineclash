@@ -4,5 +4,13 @@
   "elixir_cost": 1,
   "cooldown": 20,
   "face": "mineclash:textures/card/face/pekka.png",
-  "evolution": { "cycles": 1 }
+  "evolution": {
+    "cycles": 1,
+    "deploy": [
+      { "unit": "mineclash:pekka", "count": 1, "formation": "point", "sound": "mineclash:card.pekka.evolved_deploy", "end_sound": "mineclash:card.pekka.evolved_deploy_end" }
+    ]
+  },
+  "deploy": [
+    { "unit": "mineclash:pekka", "count": 1, "formation": "point", "sound": "mineclash:card.pekka.deploy", "end_sound": "mineclash:card.pekka.deploy_end" }
+  ]
 }

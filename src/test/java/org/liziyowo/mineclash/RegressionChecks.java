@@ -1,6 +1,7 @@
 package org.liziyowo.mineclash;
 
 import com.google.gson.JsonParser;
+import com.google.gson.JsonObject;
 import com.mojang.serialization.JsonOps;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
@@ -18,7 +19,6 @@ import org.liziyowo.mineclash.card.CardEvolution;
 import org.liziyowo.mineclash.card.CardFormation;
 import org.liziyowo.mineclash.card.CardProfile;
 import org.liziyowo.mineclash.card.CardRarityDefinition;
-import org.liziyowo.mineclash.card.CardSummonEffect;
 import org.liziyowo.mineclash.card.CardSlotType;
 import org.liziyowo.mineclash.card.LocalOffset;
 import org.liziyowo.mineclash.entity.health.HealthLayer;
@@ -45,6 +45,7 @@ public final class RegressionChecks {
         deploymentState();
         profiles();
         bundledCards();
+        bundledDeploySounds();
         bundledFrames();
         checked += org.liziyowo.mineclash.client.card.HandLayoutChecks.run();
         System.out.println("MineClash regression checks passed: " + checked);
@@ -112,6 +113,79 @@ public final class RegressionChecks {
             } catch (RuntimeException e) {
                 check(false, "bundled card parse " + file.getFileName() + ": " + e);
             }
+        }
+    }
+
+    private static void bundledDeploySounds() {
+        JsonObject sounds;
+        try {
+            sounds = JsonParser.parseString(Files.readString(Path.of(
+                    "src/generated/resources/assets/mineclash/sounds.json"))).getAsJsonObject();
+        } catch (java.io.IOException e) {
+            check(false, "bundled sounds.json read: " + e);
+            return;
+        } catch (RuntimeException e) {
+            check(false, "bundled sounds.json parse: " + e);
+            return;
+        }
+        Path directory = Path.of("src/main/resources/data/mineclash/clash_card");
+        List<Path> files;
+        try (Stream<Path> stream = Files.list(directory)) {
+            files = stream.filter(path -> path.getFileName().toString().endsWith(".json"))
+                    .sorted()
+                    .toList();
+        } catch (java.io.IOException e) {
+            check(false, "bundled deploy sound card directory: " + e);
+            return;
+        }
+        for (Path file : files) {
+            try {
+                CardDefinition definition = CardDefinition.CODEC.parse(JsonOps.INSTANCE,
+                        JsonParser.parseString(Files.readString(file))).result().orElseThrow();
+                checkDeploySoundGroups(definition.deployment(),
+                        "bundled deploy sound " + file.getFileName(), sounds);
+                definition.evolution().flatMap(CardEvolution::deploy).ifPresent(groups ->
+                        checkDeploySoundGroups(groups,
+                                "bundled evolved deploy sound " + file.getFileName(), sounds));
+            } catch (java.io.IOException e) {
+                check(false, "bundled deploy sound read " + file.getFileName() + ": " + e);
+            } catch (RuntimeException e) {
+                check(false, "bundled deploy sound parse " + file.getFileName() + ": " + e);
+            }
+        }
+    }
+
+    private static void checkDeploySoundGroups(List<CardDeploymentGroup> groups, String rule,
+                                               JsonObject sounds) {
+        boolean configured = false;
+        for (CardDeploymentGroup group : groups) {
+            if (group.sound().isPresent()) {
+                configured = true;
+                checkDeploySoundEvent(group.sound().get(), rule + " start", sounds);
+            }
+            group.endSound().ifPresent(sound -> checkDeploySoundEvent(sound, rule + " tail", sounds));
+        }
+        check(configured, rule + " configured");
+    }
+
+    private static void checkDeploySoundEvent(net.minecraft.resources.ResourceLocation soundId,
+                                             String rule, JsonObject sounds) {
+        check(soundId.getNamespace().equals(MineClash.MODID), rule + " namespace");
+        check(sounds.has(soundId.getPath()), rule + " event exists");
+        if (!sounds.has(soundId.getPath())) return;
+        var files = sounds.getAsJsonObject(soundId.getPath()).getAsJsonArray("sounds");
+        check(files != null && files.size() > 0, rule + " event has files");
+        if (files == null) return;
+        if (soundId.getPath().equals("card.ice_spirit.deploy")
+                || soundId.getPath().equals("card.ice_spirit.evolved_deploy")) {
+            check(files.size() == 2, rule + " has all variants");
+        }
+        for (var element : files) {
+            var soundFile = net.minecraft.resources.ResourceLocation.parse(element.getAsString());
+            check(soundFile.getNamespace().equals(MineClash.MODID), rule + " file namespace");
+            Path path = Path.of("src/main/resources/assets/mineclash/sounds")
+                    .resolve(soundFile.getPath() + ".ogg");
+            check(Files.isRegularFile(path), rule + " file exists " + soundFile);
         }
     }
 
@@ -227,39 +301,35 @@ public final class RegressionChecks {
         check(fallback.unit().equals(single.unit()) && fallback.count() == 1
                 && fallback.formation() == CardFormation.POINT, "legacy card deployment fallback");
         check(fallback.leaderGroup() == -1, "legacy card has no leader group");
-        check(fallback.summonEffect().isEmpty(), "legacy card has no summon effect");
+        check(fallback.sound().isEmpty(), "legacy card has no deploy sound");
         check(fallback.localPositions().equals(List.of(LocalOffset.ZERO)), "legacy card point position");
 
         CardDefinition mixed = CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
                 "{\"unit\":\"mineclash:rascal_boy\",\"rarity\":\"mineclash:common\","
                         + "\"cooldown\":40,\"deploy_time\":30,"
-                        + "\"deploy_sound\":\"minecraft:entity.enderman.teleport\","
                         + "\"evolution\":{\"cycles\":2,\"face\":\"minecraft:textures/card/face/evolved.png\","
                         + "\"deploy\":[{\"unit\":\"mineclash:rascal_boy\",\"count\":1,"
                         + "\"formation\":\"point\"}]},\"deploy\":["
                         + "{\"unit\":\"mineclash:rascal_boy\",\"count\":1,\"formation\":\"custom\","
                         + "\"positions\":[[0.0,0.5]],"
-                        + "\"summon_effect\":{\"type\":\"slam\",\"radius\":2.2,\"damage_multiplier\":1.6,"
-                        + "\"knockback\":0.6,\"sound\":\"mineclash:entity.mega_knight.heavy_hit\"}},"
+                        + "\"sound\":\"mineclash:card.rascal_boy.deploy\","
+                        + "\"end_sound\":\"mineclash:card.rascal_boy.deploy_end\"},"
                         + "{\"unit\":\"mineclash:rascal_girl\",\"count\":2,\"formation\":\"line\","
                         + "\"spacing\":0.8,\"offset\":[0.0,-0.4],\"leader_group\":0}]}"))
                 .result().orElseThrow();
         check(mixed.deployment().size() == 2, "mixed deployment groups");
         check(mixed.cooldownTicks() == 40, "card cooldown parsed");
         check(mixed.deployTicks() == 30, "card deploy time parsed");
-        check(mixed.deploySound().map(id -> id.getPath().equals("entity.enderman.teleport")).orElse(false),
-                "card deploy sound parsed");
         check(mixed.deployment().get(0).unit().getPath().equals("rascal_boy"), "mixed group one unit");
         check(mixed.deployment().get(1).unit().getPath().equals("rascal_girl"), "mixed group two unit");
         check(mixed.deployment().get(1).localPositions().size() == 2, "mixed line group count");
         check(mixed.deployment().get(1).leaderGroup() == 0, "leader group is parsed");
-        CardSummonEffect slam = mixed.deployment().get(0).summonEffect().orElseThrow();
-        check(slam.type() == CardSummonEffect.Type.SLAM
-                        && Math.abs(slam.radius() - 2.2F) < 1.0E-5F
-                        && Math.abs(slam.damageMultiplier() - 1.6F) < 1.0E-5F
-                        && Math.abs(slam.knockback() - 0.6F) < 1.0E-5F
-                        && slam.sound().map(id -> id.getPath().equals("entity.mega_knight.heavy_hit")).orElse(false),
-                "card summon slam effect parsed");
+        check(mixed.deployment().get(0).sound()
+                        .map(id -> id.getPath().equals("card.rascal_boy.deploy")).orElse(false),
+                "card deploy group sound parsed");
+        check(mixed.deployment().get(0).endSound()
+                        .map(id -> id.getPath().equals("card.rascal_boy.deploy_end")).orElse(false),
+                "card deploy group tail sound parsed");
         check(mixed.evolution().orElseThrow().cycles() == 2
                         && mixed.evolution().orElseThrow().face().isPresent()
                         && mixed.evolution().orElseThrow().deploy().orElseThrow().size() == 1,
@@ -270,7 +340,6 @@ public final class RegressionChecks {
         CardDefinition repriced = mixed.withRarity(mixed.rarity().withPath("epic"));
         check(repriced.deployment().equals(mixed.deployment())
                         && repriced.deployTicks() == mixed.deployTicks()
-                        && repriced.deploySound().equals(mixed.deploySound())
                         && repriced.cooldownTicks() == mixed.cooldownTicks()
                         && repriced.evolution().equals(mixed.evolution()),
                 "rarity replacement keeps deployment settings");
@@ -320,21 +389,9 @@ public final class RegressionChecks {
                 "custom positions use group offset");
 
         CardDeploymentGroup zap = group("{\"unit\":\"mineclash:zappies\",\"count\":1,"
-                + "\"formation\":\"point\",\"summon_effect\":{\"type\":\"zap\",\"radius\":1.5,"
-                + "\"damage\":10.0,\"stun_ticks\":10,"
-                + "\"evolved_sound\":\"mineclash:entity.zap.attack\"}}");
-        CardSummonEffect zapEffect = zap.summonEffect().orElseThrow();
-        check(zapEffect.type() == CardSummonEffect.Type.ZAP
-                        && Math.abs(zapEffect.flatDamage() - 10.0F) < 1.0E-5F
-                        && zapEffect.stunTicks() == 10
-                        && zapEffect.evolvedSound().isPresent(),
-                "card summon zap effect parsed");
-        check(rejectedDeployment("{\"unit\":\"mineclash:zappies\",\"count\":1,"
-                        + "\"formation\":\"point\",\"summon_effect\":{\"type\":\"unknown\"}}"),
-                "unknown summon effect type is rejected");
-        check(rejectedDeployment("{\"unit\":\"mineclash:zappies\",\"count\":1,"
-                        + "\"formation\":\"point\",\"summon_effect\":{\"type\":\"slam\",\"radius\":0.0}}"),
-                "summon effect radius must be positive");
+                + "\"formation\":\"point\",\"sound\":\"mineclash:card.zappies.deploy\"}");
+        check(zap.sound().map(id -> id.getPath().equals("card.zappies.deploy")).orElse(false),
+                "deployment group sound parsed");
 
         check(rejectedDeployment("{\"unit\":\"mineclash:barbarian\",\"count\":4,\"formation\":\"star\"}"),
                 "star formation requires five units");
@@ -426,16 +483,20 @@ public final class RegressionChecks {
         check(card.elixirCost() == CardDefinition.DEFAULT_ELIXIR_COST, "card default elixir cost");
         check(card.cooldownTicks() == CardDefinition.DEFAULT_COOLDOWN_TICKS, "card default cooldown");
         check(card.deployTicks() == CardDefinition.DEFAULT_DEPLOY_TICKS, "card default deploy time");
-        check(card.deploySound().isEmpty(), "card default deploy sound");
+        check(card.deployment().size() == 1 && card.deployment().get(0).sound().isEmpty(),
+                "card default deploy sound absent");
         check(card.evolution().isEmpty(), "card default evolution absent");
 
         CardDefinition priced = CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
                 "{\"unit\":\"mineclash:barbarian\",\"rarity\":\"mineclash:common\","
                         + "\"elixir_cost\":5,\"deploy_time\":30,"
-                        + "\"deploy_sound\":\"minecraft:entity.enderman.teleport\"}")).result().orElseThrow();
+                        + "\"deploy\":[{\"unit\":\"mineclash:barbarian\",\"count\":1,"
+                        + "\"formation\":\"point\",\"sound\":\"mineclash:card.barbarians.deploy\"}]}"))
+                .result().orElseThrow();
         check(priced.elixirCost() == 5, "card elixir cost");
         check(priced.deployTicks() == 30
-                        && priced.deploySound().orElseThrow().getPath().equals("entity.enderman.teleport"),
+                        && priced.deployment().get(0).sound().orElseThrow().getPath()
+                        .equals("card.barbarians.deploy"),
                 "card custom deploy settings");
         check(CardDefinition.CODEC.parse(JsonOps.INSTANCE, JsonParser.parseString(
                         "{\"unit\":\"mineclash:barbarian\",\"rarity\":\"mineclash:common\",\"cooldown\":40}"))

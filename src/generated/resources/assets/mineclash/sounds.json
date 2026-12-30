@@ -1,4 +1,161 @@
 {
+  "card.barbarians.deploy": {
+    "sounds": [
+      "mineclash:card/barbarians/deploy"
+    ]
+  },
+  "card.barbarians.evolved_deploy": {
+    "sounds": [
+      "mineclash:card/barbarians/evolved_deploy"
+    ]
+  },
+  "card.bomber.deploy": {
+    "sounds": [
+      "mineclash:card/bomber/deploy"
+    ]
+  },
+  "card.bomber.deploy_end": {
+    "sounds": [
+      "mineclash:card/bomber/deploy_end"
+    ]
+  },
+  "card.bomber.evolved_deploy": {
+    "sounds": [
+      "mineclash:card/bomber/evolved_deploy"
+    ]
+  },
+  "card.elite_barbarians.deploy": {
+    "sounds": [
+      "mineclash:card/elite_barbarians/deploy"
+    ]
+  },
+  "card.guard.deploy": {
+    "sounds": [
+      "mineclash:card/guard/deploy"
+    ]
+  },
+  "card.ice_spirit.deploy": {
+    "sounds": [
+      "mineclash:card/ice_spirit/deploy1",
+      "mineclash:card/ice_spirit/deploy2"
+    ]
+  },
+  "card.ice_spirit.evolved_deploy": {
+    "sounds": [
+      "mineclash:card/ice_spirit/evolved_deploy1",
+      "mineclash:card/ice_spirit/evolved_deploy2"
+    ]
+  },
+  "card.mega_knight.deploy": {
+    "sounds": [
+      "mineclash:card/mega_knight/deploy"
+    ]
+  },
+  "card.mega_knight.evolved_deploy": {
+    "sounds": [
+      "mineclash:card/mega_knight/evolved_deploy"
+    ]
+  },
+  "card.mini_pekka.deploy": {
+    "sounds": [
+      "mineclash:card/mini_pekka/deploy"
+    ]
+  },
+  "card.mini_pekka.deploy_end": {
+    "sounds": [
+      "mineclash:card/mini_pekka/deploy_end"
+    ]
+  },
+  "card.monk.deploy": {
+    "sounds": [
+      "mineclash:card/monk/deploy"
+    ]
+  },
+  "card.pekka.deploy": {
+    "sounds": [
+      "mineclash:card/pekka/deploy"
+    ]
+  },
+  "card.pekka.deploy_end": {
+    "sounds": [
+      "mineclash:card/pekka/deploy_end"
+    ]
+  },
+  "card.pekka.evolved_deploy": {
+    "sounds": [
+      "mineclash:card/pekka/evolved_deploy"
+    ]
+  },
+  "card.pekka.evolved_deploy_end": {
+    "sounds": [
+      "mineclash:card/pekka/evolved_deploy_end"
+    ]
+  },
+  "card.royal_recruits.deploy": {
+    "sounds": [
+      "mineclash:card/royal_recruits/deploy"
+    ]
+  },
+  "card.skeleton_army.deploy": {
+    "sounds": [
+      "mineclash:card/skeleton_army/deploy"
+    ]
+  },
+  "card.skeleton_army.evolved_deploy": {
+    "sounds": [
+      "mineclash:card/skeleton_army/evolved_deploy"
+    ]
+  },
+  "card.skeletons.deploy": {
+    "sounds": [
+      "mineclash:card/skeletons/deploy"
+    ]
+  },
+  "card.skeletons.evolved_deploy": {
+    "sounds": [
+      "mineclash:card/skeletons/evolved_deploy"
+    ]
+  },
+  "card.super_mini_pekka.deploy": {
+    "sounds": [
+      "mineclash:card/super_mini_pekka/deploy"
+    ]
+  },
+  "card.three_musketeers.deploy": {
+    "sounds": [
+      "mineclash:card/three_musketeers/deploy"
+    ]
+  },
+  "card.valkyrie.deploy": {
+    "sounds": [
+      "mineclash:card/valkyrie/deploy"
+    ]
+  },
+  "card.valkyrie.deploy_end": {
+    "sounds": [
+      "mineclash:card/valkyrie/deploy_end"
+    ]
+  },
+  "card.valkyrie.evolved_deploy": {
+    "sounds": [
+      "mineclash:card/valkyrie/evolved_deploy"
+    ]
+  },
+  "card.witch.deploy": {
+    "sounds": [
+      "mineclash:card/witch/deploy"
+    ]
+  },
+  "card.witch.evolved_deploy": {
+    "sounds": [
+      "mineclash:card/witch/evolved_deploy"
+    ]
+  },
+  "card.zappies.deploy": {
+    "sounds": [
+      "mineclash:card/zappies/deploy"
+    ]
+  },
   "entity.barbarian.attack": {
     "sounds": [
       "mineclash:entity/barbarians/attack1",

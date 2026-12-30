@@ -90,6 +90,38 @@ public class CRSoundEvents {
     public static final DeferredHolder<SoundEvent,SoundEvent> BARBARIAN_STEP = createEvent("entity.barbarian.step");
     public static final DeferredHolder<SoundEvent,SoundEvent> BARBARIAN_ATTACK = createEvent("entity.barbarian.attack");
 
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_BARBARIANS_DEPLOY = createEvent("card.barbarians.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_BARBARIANS_EVOLVED_DEPLOY = createEvent("card.barbarians.evolved_deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_BOMBER_DEPLOY = createEvent("card.bomber.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_BOMBER_EVOLVED_DEPLOY = createEvent("card.bomber.evolved_deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_BOMBER_DEPLOY_END = createEvent("card.bomber.deploy_end");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_ELITE_BARBARIANS_DEPLOY = createEvent("card.elite_barbarians.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_GUARD_DEPLOY = createEvent("card.guard.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_ICE_SPIRIT_DEPLOY = createEvent("card.ice_spirit.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_ICE_SPIRIT_EVOLVED_DEPLOY = createEvent("card.ice_spirit.evolved_deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_MEGA_KNIGHT_DEPLOY = createEvent("card.mega_knight.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_MEGA_KNIGHT_EVOLVED_DEPLOY = createEvent("card.mega_knight.evolved_deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_MINI_PEKKA_DEPLOY = createEvent("card.mini_pekka.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_MINI_PEKKA_DEPLOY_END = createEvent("card.mini_pekka.deploy_end");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_MONK_DEPLOY = createEvent("card.monk.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_PEKKA_DEPLOY = createEvent("card.pekka.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_PEKKA_EVOLVED_DEPLOY = createEvent("card.pekka.evolved_deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_PEKKA_DEPLOY_END = createEvent("card.pekka.deploy_end");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_PEKKA_EVOLVED_DEPLOY_END = createEvent("card.pekka.evolved_deploy_end");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_ROYAL_RECRUITS_DEPLOY = createEvent("card.royal_recruits.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_SKELETON_ARMY_DEPLOY = createEvent("card.skeleton_army.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_SKELETON_ARMY_EVOLVED_DEPLOY = createEvent("card.skeleton_army.evolved_deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_SKELETONS_DEPLOY = createEvent("card.skeletons.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_SKELETONS_EVOLVED_DEPLOY = createEvent("card.skeletons.evolved_deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_SUPER_MINI_PEKKA_DEPLOY = createEvent("card.super_mini_pekka.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_THREE_MUSKETEERS_DEPLOY = createEvent("card.three_musketeers.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_VALKYRIE_DEPLOY = createEvent("card.valkyrie.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_VALKYRIE_EVOLVED_DEPLOY = createEvent("card.valkyrie.evolved_deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_VALKYRIE_DEPLOY_END = createEvent("card.valkyrie.deploy_end");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_WITCH_DEPLOY = createEvent("card.witch.deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_WITCH_EVOLVED_DEPLOY = createEvent("card.witch.evolved_deploy");
+    public static final DeferredHolder<SoundEvent,SoundEvent> CARD_ZAPPIES_DEPLOY = createEvent("card.zappies.deploy");
+
 
     private static DeferredHolder<SoundEvent, SoundEvent> createEvent(String sound) {
         return SOUND_EVENTS.register(sound, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(MineClash.MODID,sound)));

@@ -6,6 +6,6 @@
   "face": "mineclash:textures/card/face/royal_recruits.png",
   "evolution": { "cycles": 1 },
   "deploy": [
-    { "unit": "mineclash:royal_recruits", "count": 6, "formation": "line", "spacing": 2.8 }
+    { "unit": "mineclash:royal_recruits", "count": 6, "formation": "line", "spacing": 2.8, "sound": "mineclash:card.royal_recruits.deploy" }
   ]
 }

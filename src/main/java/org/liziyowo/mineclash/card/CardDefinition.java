@@ -21,7 +21,7 @@ import java.util.Optional;
  * {@code cooldown} 是释放后的冷却时间（单位 tick，缺省 20）。
  * {@code deploy_time} 是部署时间（单位 tick，缺省 20，即皇室战争常规单位的 1 秒），
  * 部署期间单位已经出现在场上且可以被攻击，但不会移动或攻击。
- * {@code deploy_sound} 是放置卡牌时播放的音效事件；缺省使用通用音效。
+ * 每个部署组可选 {@code sound}，用于配置该组的释放音效。
  * {@code face} 是卡面贴图，每个卡牌各自提供。
  * {@code evolution} 可选，描述觉醒形态的循环次数、卡面和部署组覆盖。</p>
  */
@@ -32,7 +32,6 @@ public record CardDefinition(
         int elixirCost,
         int cooldownTicks,
         int deployTicks,
-        Optional<ResourceLocation> deploySound,
         List<CardDeploymentGroup> deployment,
         Optional<CardEvolution> evolution
 ) {
@@ -41,8 +40,6 @@ public record CardDefinition(
     public static final int MAX_COOLDOWN_TICKS = 20 * 60 * 60;
     public static final int DEFAULT_DEPLOY_TICKS = 20;
     public static final int MAX_DEPLOY_TICKS = 20 * 60;
-    public static final ResourceLocation DEFAULT_DEPLOY_SOUND =
-            ResourceLocation.withDefaultNamespace("entity.enderman.teleport");
     public static final int MAX_DEPLOYMENT_GROUPS = 64;
 
     public static final Codec<CardDefinition> CODEC = RecordCodecBuilder.create(instance -> instance.group(
@@ -55,7 +52,6 @@ public record CardDefinition(
                     .optionalFieldOf("cooldown", DEFAULT_COOLDOWN_TICKS).forGetter(CardDefinition::cooldownTicks),
             Codec.intRange(0, MAX_DEPLOY_TICKS)
                     .optionalFieldOf("deploy_time", DEFAULT_DEPLOY_TICKS).forGetter(CardDefinition::deployTicks),
-            ResourceLocation.CODEC.optionalFieldOf("deploy_sound").forGetter(CardDefinition::deploySound),
             CardDeploymentGroup.CODEC.listOf().optionalFieldOf("deploy", List.of())
                     .forGetter(CardDefinition::deployment),
             CardEvolution.CODEC.optionalFieldOf("evolution").forGetter(CardDefinition::evolution)
@@ -65,7 +61,6 @@ public record CardDefinition(
         Objects.requireNonNull(unit, "unit");
         Objects.requireNonNull(rarity, "rarity");
         Objects.requireNonNull(face, "face");
-        Objects.requireNonNull(deploySound, "deploySound");
         Objects.requireNonNull(deployment, "deployment");
         Objects.requireNonNull(evolution, "evolution");
         if (elixirCost < 0 || elixirCost > CardCollection.ELIXIR_MAX) {
@@ -89,7 +84,7 @@ public record CardDefinition(
     }
 
     public CardDefinition withRarity(ResourceLocation newRarity) {
-        return new CardDefinition(unit, newRarity, face, elixirCost, cooldownTicks, deployTicks, deploySound,
+        return new CardDefinition(unit, newRarity, face, elixirCost, cooldownTicks, deployTicks,
                 deployment, evolution);
     }
 
@@ -100,7 +95,6 @@ public record CardDefinition(
         buf.writeVarInt(elixirCost);
         buf.writeVarInt(cooldownTicks);
         buf.writeVarInt(deployTicks);
-        CardRarityDefinition.writeOptional(buf, deploySound);
         buf.writeVarInt(deployment.size());
         for (CardDeploymentGroup group : deployment) {
             group.encode(buf);
@@ -116,7 +110,6 @@ public record CardDefinition(
         int elixirCost = buf.readVarInt();
         int cooldownTicks = buf.readVarInt();
         int deployTicks = buf.readVarInt();
-        Optional<ResourceLocation> deploySound = CardRarityDefinition.readOptional(buf);
         int deploymentCount = buf.readVarInt();
         if (deploymentCount < 0 || deploymentCount > MAX_DEPLOYMENT_GROUPS) {
             throw new IllegalArgumentException("Invalid Clash card deployment group count: " + deploymentCount);
@@ -128,7 +121,7 @@ public record CardDefinition(
         Optional<CardEvolution> evolution = buf.readBoolean()
                 ? Optional.of(CardEvolution.decode(buf))
                 : Optional.empty();
-        return new CardDefinition(unit, rarity, face, elixirCost, cooldownTicks, deployTicks, deploySound,
+        return new CardDefinition(unit, rarity, face, elixirCost, cooldownTicks, deployTicks,
                 deployment, evolution);
     }
 
